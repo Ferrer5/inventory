@@ -1,0 +1,890 @@
+﻿using System;
+using System.Collections.Generic;
+using Microsoft.EntityFrameworkCore;
+using Pomelo.EntityFrameworkCore.MySql.Scaffolding.Internal;
+using inventoryweb.Models;
+using Monitor = inventoryweb.Models.Monitor;
+using Type = inventoryweb.Models.Type;
+
+namespace inventoryweb.Data;
+
+public partial class AppDbContext : DbContext
+{
+    public AppDbContext()
+    {
+    }
+
+    public AppDbContext(DbContextOptions<AppDbContext> options)
+        : base(options)
+    {
+    }
+
+    public virtual DbSet<Account> Accounts { get; set; }
+
+    public virtual DbSet<Avr> Avrs { get; set; }
+
+    public virtual DbSet<Borrow> Borrows { get; set; }
+
+    public virtual DbSet<Borrowlist> Borrowlists { get; set; }
+
+    public virtual DbSet<Bstatus> Bstatuses { get; set; }
+
+    public virtual DbSet<Cpu> Cpus { get; set; }
+
+    public virtual DbSet<DefectiveList> DefectiveLists { get; set; }
+
+    public virtual DbSet<Hdmi> Hdmis { get; set; }
+
+    public virtual DbSet<Information> Information { get; set; }
+
+    public virtual DbSet<Keyboard> Keyboards { get; set; }
+
+    public virtual DbSet<Lan> Lans { get; set; }
+
+    public virtual DbSet<Loc> Locs { get; set; }
+
+    public virtual DbSet<Monitor> Monitors { get; set; }
+
+    public virtual DbSet<Mouse> Mice { get; set; }
+
+    public virtual DbSet<Notification> Notifications { get; set; }
+
+    public virtual DbSet<Peripernalium> Peripernalia { get; set; }
+
+    public virtual DbSet<Powercord> Powercords { get; set; }
+
+    public virtual DbSet<PulloutList> PulloutLists { get; set; }
+
+    public virtual DbSet<Record> Records { get; set; }
+
+    public virtual DbSet<Report> Reports { get; set; }
+
+    public virtual DbSet<Status> Statuses { get; set; }
+
+    public virtual DbSet<Studentinfo> Studentinfos { get; set; }
+
+    public virtual DbSet<TemplateNewAsset> TemplateNewAssets { get; set; }
+
+    public virtual DbSet<TemplateNewAssetsPeri> TemplateNewAssetsPeris { get; set; }
+
+    public virtual DbSet<Type> Types { get; set; }
+
+    public virtual DbSet<TypePeri> TypePeris { get; set; }
+
+    public virtual DbSet<Unit> Units { get; set; }
+
+    public virtual DbSet<Yand> Yands { get; set; }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder
+            .UseCollation("utf8_general_ci")
+            .HasCharSet("utf8");
+
+        modelBuilder.Entity<Account>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("accounts");
+
+            entity.HasIndex(e => e.Userid, "userid");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(10) unsigned")
+                .HasColumnName("id");
+            entity.Property(e => e.Password)
+                .HasMaxLength(255)
+                .HasColumnName("password");
+            entity.Property(e => e.Userid)
+                .HasColumnType("int(11)")
+                .HasColumnName("userid");
+
+            entity.HasOne(d => d.User).WithMany(p => p.Accounts)
+                .HasForeignKey(d => d.Userid)
+                .HasConstraintName("accounts_ibfk_1");
+        });
+
+        modelBuilder.Entity<Avr>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("avrs");
+
+            entity.HasIndex(e => e.StatusId, "status_id");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(11)")
+                .HasColumnName("id");
+            entity.Property(e => e.Serialno)
+                .HasMaxLength(255)
+                .HasColumnName("serialno");
+            entity.Property(e => e.StatusId)
+                .HasColumnType("int(11)")
+                .HasColumnName("status_id");
+            entity.Property(e => e.Tag)
+                .HasMaxLength(255)
+                .HasColumnName("tag");
+
+            entity.HasOne(d => d.Status).WithMany(p => p.Avrs)
+                .HasForeignKey(d => d.StatusId)
+                .HasConstraintName("avrs_ibfk_1");
+        });
+
+        modelBuilder.Entity<Borrow>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("borrow");
+
+            entity.HasIndex(e => e.Borrowstatus, "borrowstatus");
+
+            entity.HasIndex(e => e.Picture, "picture");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(11)")
+                .HasColumnName("id");
+            entity.Property(e => e.Borrowstatus)
+                .HasColumnType("int(11)")
+                .HasColumnName("borrowstatus");
+            entity.Property(e => e.Datecreated)
+                .HasDefaultValueSql("current_timestamp()")
+                .HasColumnType("timestamp")
+                .HasColumnName("datecreated");
+            entity.Property(e => e.Materialborrowedname)
+                .HasMaxLength(255)
+                .HasColumnName("materialborrowedname");
+            entity.Property(e => e.Picture)
+                .HasColumnType("int(11)")
+                .HasColumnName("picture");
+            entity.Property(e => e.Quantity)
+                .HasColumnType("int(11)")
+                .HasColumnName("quantity");
+            entity.Property(e => e.Studentid)
+                .HasColumnType("int(11)")
+                .HasColumnName("studentid");
+
+            entity.HasOne(d => d.BorrowstatusNavigation).WithMany(p => p.Borrows)
+                .HasForeignKey(d => d.Borrowstatus)
+                .HasConstraintName("borrow_ibfk_1");
+
+            entity.HasOne(d => d.PictureNavigation).WithMany(p => p.Borrows)
+                .HasForeignKey(d => d.Picture)
+                .HasConstraintName("borrow_ibfk_2");
+        });
+
+        modelBuilder.Entity<Borrowlist>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("borrowlist");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(11)")
+                .HasColumnName("id");
+            entity.Property(e => e.Name)
+                .HasMaxLength(255)
+                .HasColumnName("name");
+            entity.Property(e => e.Pic).HasColumnName("pic");
+            entity.Property(e => e.Quantity)
+                .HasColumnType("int(11)")
+                .HasColumnName("quantity");
+        });
+
+        modelBuilder.Entity<Bstatus>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("bstatus");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(11)")
+                .HasColumnName("id");
+            entity.Property(e => e.Sts)
+                .HasMaxLength(50)
+                .HasColumnName("sts");
+        });
+
+        modelBuilder.Entity<Cpu>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("cpu");
+
+            entity.HasIndex(e => e.LocId, "loc_id");
+
+            entity.HasIndex(e => e.StatusId, "status_id");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(11)")
+                .HasColumnName("id");
+            entity.Property(e => e.Brand)
+                .HasMaxLength(255)
+                .HasColumnName("brand");
+            entity.Property(e => e.LocId)
+                .HasColumnType("int(11)")
+                .HasColumnName("loc_id");
+            entity.Property(e => e.Name)
+                .HasMaxLength(255)
+                .HasColumnName("name");
+            entity.Property(e => e.StatusId)
+                .HasColumnType("int(11)")
+                .HasColumnName("status_id");
+            entity.Property(e => e.Tag)
+                .HasMaxLength(255)
+                .HasColumnName("tag");
+
+            entity.HasOne(d => d.Status).WithMany(p => p.Cpus)
+                .HasForeignKey(d => d.StatusId)
+                .HasConstraintName("cpu_ibfk_1");
+        });
+
+        modelBuilder.Entity<DefectiveList>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("defective_list");
+
+            entity.HasIndex(e => e.StatusId, "status_id");
+
+            entity.HasIndex(e => e.TypeId, "type_id");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(11)")
+                .HasColumnName("id");
+            entity.Property(e => e.StatusId)
+                .HasColumnType("int(11)")
+                .HasColumnName("status_id");
+            entity.Property(e => e.TypeId)
+                .HasColumnType("int(11)")
+                .HasColumnName("type_id");
+
+            entity.HasOne(d => d.Status).WithMany(p => p.DefectiveLists)
+                .HasForeignKey(d => d.StatusId)
+                .HasConstraintName("defective_list_ibfk_2");
+
+            entity.HasOne(d => d.Type).WithMany(p => p.DefectiveLists)
+                .HasForeignKey(d => d.TypeId)
+                .HasConstraintName("defective_list_ibfk_1");
+        });
+
+        modelBuilder.Entity<Hdmi>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("hdmi");
+
+            entity.HasIndex(e => e.StatusId, "status_id");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(11)")
+                .HasColumnName("id");
+            entity.Property(e => e.Serialno)
+                .HasMaxLength(255)
+                .HasColumnName("serialno");
+            entity.Property(e => e.StatusId)
+                .HasColumnType("int(11)")
+                .HasColumnName("status_id");
+            entity.Property(e => e.Tag)
+                .HasMaxLength(255)
+                .HasColumnName("tag");
+
+            entity.HasOne(d => d.Status).WithMany(p => p.Hdmis)
+                .HasForeignKey(d => d.StatusId)
+                .HasConstraintName("hdmi_ibfk_1");
+        });
+
+        modelBuilder.Entity<Information>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("information");
+
+            entity.HasIndex(e => e.Status, "status");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(11)")
+                .HasColumnName("id");
+            entity.Property(e => e.Quantity)
+                .HasColumnType("int(11)")
+                .HasColumnName("quantity");
+            entity.Property(e => e.Status)
+                .HasColumnType("int(11)")
+                .HasColumnName("status");
+
+            entity.HasOne(d => d.StatusNavigation).WithMany(p => p.Information)
+                .HasForeignKey(d => d.Status)
+                .HasConstraintName("information_ibfk_1");
+        });
+
+        modelBuilder.Entity<Keyboard>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("keyboard");
+
+            entity.HasIndex(e => e.StatusId, "status_id");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(11)")
+                .HasColumnName("id");
+            entity.Property(e => e.Brand)
+                .HasMaxLength(255)
+                .HasColumnName("brand");
+            entity.Property(e => e.Serialno)
+                .HasMaxLength(255)
+                .HasColumnName("serialno");
+            entity.Property(e => e.StatusId)
+                .HasColumnType("int(11)")
+                .HasColumnName("status_id");
+            entity.Property(e => e.Tag)
+                .HasMaxLength(255)
+                .HasColumnName("tag");
+
+            entity.HasOne(d => d.Status).WithMany(p => p.Keyboards)
+                .HasForeignKey(d => d.StatusId)
+                .HasConstraintName("keyboard_ibfk_1");
+        });
+
+        modelBuilder.Entity<Lan>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("lan");
+
+            entity.HasIndex(e => e.StatusId, "status_id");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(11)")
+                .HasColumnName("id");
+            entity.Property(e => e.Serialno)
+                .HasMaxLength(255)
+                .HasColumnName("serialno");
+            entity.Property(e => e.StatusId)
+                .HasColumnType("int(11)")
+                .HasColumnName("status_id");
+            entity.Property(e => e.Tag)
+                .HasMaxLength(255)
+                .HasColumnName("tag");
+
+            entity.HasOne(d => d.Status).WithMany(p => p.Lans)
+                .HasForeignKey(d => d.StatusId)
+                .HasConstraintName("lan_ibfk_1");
+        });
+
+        modelBuilder.Entity<Loc>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("loc");
+
+            entity.HasIndex(e => e.Building, "building");
+
+            entity.HasIndex(e => e.Floor, "floor");
+
+            entity.HasIndex(e => e.Room, "room");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(11)")
+                .HasColumnName("id");
+            entity.Property(e => e.Building)
+                .HasDefaultValueSql("'NULL'")
+                .HasColumnName("building");
+            entity.Property(e => e.Floor)
+                .HasDefaultValueSql("'NULL'")
+                .HasColumnName("floor");
+            entity.Property(e => e.Room)
+                .HasDefaultValueSql("'NULL'")
+                .HasColumnName("room");
+        });
+
+        modelBuilder.Entity<Monitor>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("monitor");
+
+            entity.HasIndex(e => e.StatusId, "status_id");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(11)")
+                .HasColumnName("id");
+            entity.Property(e => e.Brand)
+                .HasMaxLength(255)
+                .HasColumnName("brand");
+            entity.Property(e => e.Serialno)
+                .HasMaxLength(255)
+                .HasColumnName("serialno");
+            entity.Property(e => e.StatusId)
+                .HasColumnType("int(11)")
+                .HasColumnName("status_id");
+            entity.Property(e => e.Tag)
+                .HasMaxLength(255)
+                .HasColumnName("tag");
+
+            entity.HasOne(d => d.Status).WithMany(p => p.Monitors)
+                .HasForeignKey(d => d.StatusId)
+                .HasConstraintName("monitor_ibfk_1");
+        });
+
+        modelBuilder.Entity<Mouse>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("mouse");
+
+            entity.HasIndex(e => e.StatusId, "status_id");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(11)")
+                .HasColumnName("id");
+            entity.Property(e => e.Brand)
+                .HasMaxLength(255)
+                .HasColumnName("brand");
+            entity.Property(e => e.Serialno)
+                .HasMaxLength(255)
+                .HasColumnName("serialno");
+            entity.Property(e => e.StatusId)
+                .HasColumnType("int(11)")
+                .HasColumnName("status_id");
+            entity.Property(e => e.Tag)
+                .HasMaxLength(255)
+                .HasColumnName("tag");
+
+            entity.HasOne(d => d.Status).WithMany(p => p.Mice)
+                .HasForeignKey(d => d.StatusId)
+                .HasConstraintName("mouse_ibfk_1");
+        });
+
+        modelBuilder.Entity<Notification>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("notifications");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(10) unsigned")
+                .HasColumnName("id");
+            entity.Property(e => e.Notif)
+                .HasMaxLength(500)
+                .HasColumnName("notif");
+            entity.Property(e => e.Read).HasColumnName("read");
+        });
+
+        modelBuilder.Entity<Peripernalium>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("peripernalia");
+
+            entity.HasIndex(e => e.AvrId, "avr_id");
+
+            entity.HasIndex(e => e.HdmiId, "hdmi_id");
+
+            entity.HasIndex(e => e.LanId, "lan_id");
+
+            entity.HasIndex(e => e.PowercordId, "powercord_id");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(11)")
+                .HasColumnName("id");
+            entity.Property(e => e.AvrId)
+                .HasColumnType("int(11)")
+                .HasColumnName("avr_id");
+            entity.Property(e => e.HdmiId)
+                .HasColumnType("int(11)")
+                .HasColumnName("hdmi_id");
+            entity.Property(e => e.LanId)
+                .HasColumnType("int(11)")
+                .HasColumnName("lan_id");
+            entity.Property(e => e.PowercordId)
+                .HasColumnType("int(11)")
+                .HasColumnName("powercord_id");
+
+            entity.HasOne(d => d.Avr).WithMany(p => p.Peripernalia)
+                .HasForeignKey(d => d.AvrId)
+                .HasConstraintName("peripernalia_ibfk_1");
+
+            entity.HasOne(d => d.Hdmi).WithMany(p => p.Peripernalia)
+                .HasForeignKey(d => d.HdmiId)
+                .HasConstraintName("peripernalia_ibfk_3");
+
+            entity.HasOne(d => d.Lan).WithMany(p => p.Peripernalia)
+                .HasForeignKey(d => d.LanId)
+                .HasConstraintName("peripernalia_ibfk_2");
+
+            entity.HasOne(d => d.Powercord).WithMany(p => p.Peripernalia)
+                .HasForeignKey(d => d.PowercordId)
+                .HasConstraintName("peripernalia_ibfk_4");
+        });
+
+        modelBuilder.Entity<Powercord>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("powercord");
+
+            entity.HasIndex(e => e.StatusId, "status_id");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(11)")
+                .HasColumnName("id");
+            entity.Property(e => e.Serialno)
+                .HasMaxLength(255)
+                .HasColumnName("serialno");
+            entity.Property(e => e.StatusId)
+                .HasColumnType("int(11)")
+                .HasColumnName("status_id");
+            entity.Property(e => e.Tag)
+                .HasMaxLength(255)
+                .HasColumnName("tag");
+
+            entity.HasOne(d => d.Status).WithMany(p => p.Powercords)
+                .HasForeignKey(d => d.StatusId)
+                .HasConstraintName("powercord_ibfk_1");
+        });
+
+        modelBuilder.Entity<PulloutList>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("pullout_list");
+
+            entity.HasIndex(e => e.InfoId, "info_id");
+
+            entity.HasIndex(e => e.LocationId, "location_id");
+
+            entity.HasIndex(e => e.TypeId, "type_id");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(11)")
+                .HasColumnName("id");
+            entity.Property(e => e.Date)
+                .HasMaxLength(255)
+                .HasColumnName("date");
+            entity.Property(e => e.InfoId)
+                .HasColumnType("int(11)")
+                .HasColumnName("info_id");
+            entity.Property(e => e.LocationId)
+                .HasColumnType("int(11)")
+                .HasColumnName("location_id");
+            entity.Property(e => e.TypeId)
+                .HasColumnType("int(11)")
+                .HasColumnName("type_id");
+
+            entity.HasOne(d => d.Info).WithMany(p => p.PulloutLists)
+                .HasForeignKey(d => d.InfoId)
+                .HasConstraintName("pullout_list_ibfk_3");
+
+            entity.HasOne(d => d.Location).WithMany(p => p.PulloutLists)
+                .HasForeignKey(d => d.LocationId)
+                .HasConstraintName("pullout_list_ibfk_4");
+
+            entity.HasOne(d => d.Type).WithMany(p => p.PulloutLists)
+                .HasForeignKey(d => d.TypeId)
+                .HasConstraintName("pullout_list_ibfk_2");
+        });
+
+        modelBuilder.Entity<Record>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("record");
+
+            entity.HasIndex(e => e.Borrowid, "borrowid");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(10) unsigned")
+                .HasColumnName("id");
+            entity.Property(e => e.Borrowid)
+                .HasColumnType("int(11)")
+                .HasColumnName("borrowid");
+            entity.Property(e => e.Dateissued)
+                .HasColumnType("timestamp")
+                .HasColumnName("dateissued");
+            entity.Property(e => e.Datereturned)
+                .HasColumnType("timestamp")
+                .HasColumnName("datereturned");
+            entity.Property(e => e.Releasedby)
+                .HasMaxLength(255)
+                .HasColumnName("releasedby");
+
+            entity.HasOne(d => d.Borrow).WithMany(p => p.Records)
+                .HasForeignKey(d => d.Borrowid)
+                .HasConstraintName("record_ibfk_1");
+        });
+
+        modelBuilder.Entity<Report>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("report");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(11)")
+                .HasColumnName("id");
+            entity.Property(e => e.Avr)
+                .HasColumnType("int(11)")
+                .HasColumnName("avr");
+            entity.Property(e => e.Camera)
+                .HasColumnType("int(11)")
+                .HasColumnName("camera");
+            entity.Property(e => e.Cpufans)
+                .HasColumnType("int(11)")
+                .HasColumnName("cpufans");
+            entity.Property(e => e.Keyboard)
+                .HasColumnType("int(11)")
+                .HasColumnName("keyboard");
+            entity.Property(e => e.Monitor)
+                .HasColumnType("int(11)")
+                .HasColumnName("monitor");
+            entity.Property(e => e.Mouse)
+                .HasColumnType("int(11)")
+                .HasColumnName("mouse");
+            entity.Property(e => e.NucOrIntel)
+                .HasColumnType("int(11)")
+                .HasColumnName("nuc_or_intel");
+            entity.Property(e => e.Powercord)
+                .HasColumnType("int(11)")
+                .HasColumnName("powercord");
+            entity.Property(e => e.Powersupply)
+                .HasColumnType("int(11)")
+                .HasColumnName("powersupply");
+            entity.Property(e => e.Room)
+                .HasColumnType("int(11)")
+                .HasColumnName("room");
+            entity.Property(e => e.Router)
+                .HasColumnType("int(11)")
+                .HasColumnName("router");
+            entity.Property(e => e.Speaker)
+                .HasColumnType("int(11)")
+                .HasColumnName("speaker");
+            entity.Property(e => e.Switch)
+                .HasColumnType("int(11)")
+                .HasColumnName("switch");
+            entity.Property(e => e.Unit)
+                .HasColumnType("int(11)")
+                .HasColumnName("unit");
+        });
+
+        modelBuilder.Entity<Status>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("status");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(11)")
+                .HasColumnName("id");
+            entity.Property(e => e.Status1)
+                .HasMaxLength(255)
+                .HasColumnName("status");
+        });
+
+        modelBuilder.Entity<Studentinfo>(entity =>
+        {
+            entity.HasKey(e => e.Studentid).HasName("PRIMARY");
+
+            entity.ToTable("studentinfo");
+
+            entity.HasIndex(e => e.Yearandsection, "fk_yearsec");
+
+            entity.Property(e => e.Studentid)
+                .ValueGeneratedNever()
+                .HasColumnType("int(11)")
+                .HasColumnName("studentid");
+            entity.Property(e => e.Email)
+                .HasMaxLength(255)
+                .HasColumnName("email");
+            entity.Property(e => e.Mobilenum)
+                .HasMaxLength(20)
+                .HasColumnName("mobilenum");
+            entity.Property(e => e.Studentfname)
+                .HasMaxLength(255)
+                .HasColumnName("studentfname");
+            entity.Property(e => e.Yearandsection)
+                .HasColumnType("int(10)")
+                .HasColumnName("yearandsection");
+
+            entity.HasOne(d => d.Student).WithOne(p => p.Studentinfo)
+                .HasForeignKey<Studentinfo>(d => d.Studentid)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("studentinfo_ibfk_1");
+
+            entity.HasOne(d => d.YearandsectionNavigation).WithMany(p => p.Studentinfos)
+                .HasForeignKey(d => d.Yearandsection)
+                .HasConstraintName("fk_yearsec");
+        });
+
+        modelBuilder.Entity<TemplateNewAsset>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("template_new_assets");
+
+            entity.HasIndex(e => e.StatusId, "status_id");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(11)")
+                .HasColumnName("id");
+            entity.Property(e => e.Brand)
+                .HasMaxLength(255)
+                .HasColumnName("brand");
+            entity.Property(e => e.Name)
+                .HasMaxLength(255)
+                .HasColumnName("name");
+            entity.Property(e => e.StatusId)
+                .HasColumnType("int(11)")
+                .HasColumnName("status_id");
+            entity.Property(e => e.Tag)
+                .HasMaxLength(255)
+                .HasColumnName("tag");
+
+            entity.HasOne(d => d.Status).WithMany(p => p.TemplateNewAssets)
+                .HasForeignKey(d => d.StatusId)
+                .HasConstraintName("template_new_assets_ibfk_1");
+        });
+
+        modelBuilder.Entity<TemplateNewAssetsPeri>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("template_new_assets_peri");
+
+            entity.HasIndex(e => e.StatusId, "status_id");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(11)")
+                .HasColumnName("id");
+            entity.Property(e => e.Name)
+                .HasMaxLength(255)
+                .HasColumnName("name");
+            entity.Property(e => e.StatusId)
+                .HasColumnType("int(11)")
+                .HasColumnName("status_id");
+            entity.Property(e => e.Tag)
+                .HasMaxLength(255)
+                .HasColumnName("tag");
+
+            entity.HasOne(d => d.Status).WithMany(p => p.TemplateNewAssetsPeris)
+                .HasForeignKey(d => d.StatusId)
+                .HasConstraintName("template_new_assets_peri_ibfk_1");
+        });
+
+        modelBuilder.Entity<Type>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("type");
+
+            entity.HasIndex(e => e.LocId, "loc_id");
+
+            entity.HasIndex(e => e.Type1, "type");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(11)")
+                .HasColumnName("id");
+            entity.Property(e => e.LocId)
+                .HasColumnType("int(11)")
+                .HasColumnName("loc_id");
+            entity.Property(e => e.Type1)
+                .HasColumnType("int(11)")
+                .HasColumnName("type");
+
+            entity.HasOne(d => d.Type1Navigation).WithMany(p => p.Types)
+                .HasForeignKey(d => d.Type1)
+                .HasConstraintName("type_ibfk_1");
+        });
+
+        modelBuilder.Entity<TypePeri>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("type_peri");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(11)")
+                .HasColumnName("id");
+            entity.Property(e => e.Type)
+                .HasMaxLength(255)
+                .HasColumnName("type");
+        });
+
+        modelBuilder.Entity<Unit>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("units");
+
+            entity.HasIndex(e => e.KeyboardId, "keyboard_id");
+
+            entity.HasIndex(e => e.LocationId, "location_id");
+
+            entity.HasIndex(e => e.MonitorId, "monitor_id");
+
+            entity.HasIndex(e => e.MouseId, "mouse_id");
+
+            entity.HasIndex(e => e.PeriId, "peri_id");
+
+            entity.HasIndex(e => e.StatusId, "status_id");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(11)")
+                .HasColumnName("id");
+            entity.Property(e => e.KeyboardId)
+                .HasColumnType("int(11)")
+                .HasColumnName("keyboard_id");
+            entity.Property(e => e.LocationId)
+                .HasColumnType("int(11)")
+                .HasColumnName("location_id");
+            entity.Property(e => e.MonitorId)
+                .HasColumnType("int(11)")
+                .HasColumnName("monitor_id");
+            entity.Property(e => e.MouseId)
+                .HasColumnType("int(11)")
+                .HasColumnName("mouse_id");
+            entity.Property(e => e.PeriId)
+                .HasColumnType("int(11)")
+                .HasColumnName("peri_id");
+            entity.Property(e => e.StatusId)
+                .HasColumnType("int(11)")
+                .HasColumnName("status_id");
+            entity.Property(e => e.Tags)
+                .HasMaxLength(255)
+                .HasColumnName("tags");
+
+            entity.HasOne(d => d.Keyboard).WithMany(p => p.Units)
+                .HasForeignKey(d => d.KeyboardId)
+                .HasConstraintName("units_ibfk_2");
+
+            entity.HasOne(d => d.Monitor).WithMany(p => p.Units)
+                .HasForeignKey(d => d.MonitorId)
+                .HasConstraintName("units_ibfk_1");
+
+            entity.HasOne(d => d.Mouse).WithMany(p => p.Units)
+                .HasForeignKey(d => d.MouseId)
+                .HasConstraintName("units_ibfk_3");
+
+            entity.HasOne(d => d.Peri).WithMany(p => p.Units)
+                .HasForeignKey(d => d.PeriId)
+                .HasConstraintName("units_ibfk_5");
+        });
+
+        modelBuilder.Entity<Yand>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("yands");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(10)")
+                .HasColumnName("id");
+            entity.Property(e => e.Yearandsection)
+                .HasMaxLength(50)
+                .HasColumnName("yearandsection");
+        });
+
+        OnModelCreatingPartial(modelBuilder);
+    }
+
+    partial void OnModelCreatingPartial(ModelBuilder modelBuilder);
+}
