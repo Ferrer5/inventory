@@ -1,8 +1,39 @@
+@model List<inventoryweb.Models.ViewModels.UnitViewModel>
+
 @{
     ViewData["Title"] = "Dashboard";
 }
 
-<div style="padding: 20px;">
-    <h1>Welcome to Dashboard</h1>
-    <p>This is your main dashboard page.</p>
-</div>
+<h1>Units</h1>
+
+<table border="1">
+    <thead>
+        <tr>
+            <th>Tag</th>
+            <th>Monitor</th>
+            <th>Keyboard</th>
+            <th>Mouse</th>
+            <th>AVR</th>
+            <th>HDMI</th>
+            <th>LAN</th>
+            <th>Powercord</th>
+            <th>Room</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var unit in Model)
+        {
+            <tr>
+                <td>@unit.Tag</td>
+                <td>@unit.MonitorTag (@unit.MonitorStatus)</td>
+                <td>@unit.KeyboardTag (@unit.KeyboardStatus)</td>
+                <td>@unit.MouseTag (@unit.MouseStatus)</td>
+                <td>@unit.AvrTag (@unit.AvrStatus)</td>
+                <td>@unit.HdmiTag (@unit.HdmiStatus)</td>
+                <td>@unit.LanTag (@unit.LanStatus)</td>
+                <td>@unit.PowercordTag (@unit.PowercordStatus)</td>
+                <td>@unit.RoomNo</td>
+            </tr>
+        }
+    </tbody>
+</table>
