@@ -817,7 +817,7 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => e.KeyboardId, "keyboard_id");
 
-            entity.HasIndex(e => e.LocationId, "location_id");
+            entity.HasIndex(e => e.Room, "Room");
 
             entity.HasIndex(e => e.MonitorId, "monitor_id");
 
@@ -833,9 +833,9 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.KeyboardId)
                 .HasColumnType("int(11)")
                 .HasColumnName("keyboard_id");
-            entity.Property(e => e.LocationId)
+            entity.Property(e => e.Room)
                 .HasColumnType("int(11)")
-                .HasColumnName("location_id");
+                .HasColumnName("room");
             entity.Property(e => e.MonitorId)
                 .HasColumnType("int(11)")
                 .HasColumnName("monitor_id");
