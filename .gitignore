@@ -480,6 +480,8 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
-o b j /  
- b i n /  
+
+obj/
+bin/
+
  
