@@ -15,7 +15,7 @@ public partial class Unit
 
     public int? MouseId { get; set; }
 
-    public int? LocationId { get; set; }
+    public int? Room { get; set; }
 
     public int? PeriId { get; set; }
 

@@ -2,6 +2,7 @@ namespace inventoryweb.Models.ViewModels;
 
 public class UnitViewModel
 {
+    public int? Id { get; set; }
     public string? Tag { get; set; }
     
     public string? MonitorTag { get; set; }
