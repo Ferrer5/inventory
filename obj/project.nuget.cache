@@ -1,5 +1,6 @@
 {
   "version": 2,
+<<<<<<< HEAD
   "dgSpecHash": "m/A7QtY3tRk=",
   "success": true,
   "projectFilePath": "C:\\Users\\nicol\\VScode\\inventoryweb\\inventoryweb.csproj",
@@ -31,5 +32,11 @@
     "C:\\Users\\nicol\\.nuget\\packages\\system.composition.runtime\\7.0.0\\system.composition.runtime.7.0.0.nupkg.sha512",
     "C:\\Users\\nicol\\.nuget\\packages\\system.composition.typedparts\\7.0.0\\system.composition.typedparts.7.0.0.nupkg.sha512"
   ],
+=======
+  "dgSpecHash": "imkzFRvjR40=",
+  "success": true,
+  "projectFilePath": "C:\\Users\\Kheven\\Inventory\\Inventory.csproj",
+  "expectedPackageFiles": [],
+>>>>>>> fda55c30fa4025059e49bd908897b9d9b7285fca
   "logs": []
 }

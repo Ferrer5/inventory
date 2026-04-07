@@ -1,6 +1,7 @@
 {
   "version": 3,
   "targets": {
+<<<<<<< HEAD
     "net10.0": {
       "Humanizer.Core/2.14.1": {
         "type": "package",
@@ -1979,10 +1980,21 @@
   },
   "packageFolders": {
     "C:\\Users\\nicol\\.nuget\\packages\\": {}
+=======
+    "net10.0": {}
+  },
+  "libraries": {},
+  "projectFileDependencyGroups": {
+    "net10.0": []
+  },
+  "packageFolders": {
+    "C:\\Users\\Kheven\\.nuget\\packages\\": {}
+>>>>>>> fda55c30fa4025059e49bd908897b9d9b7285fca
   },
   "project": {
     "version": "1.0.0",
     "restore": {
+<<<<<<< HEAD
       "projectUniqueName": "C:\\Users\\nicol\\VScode\\inventoryweb\\inventoryweb.csproj",
       "projectName": "inventoryweb",
       "projectPath": "C:\\Users\\nicol\\VScode\\inventoryweb\\inventoryweb.csproj",
@@ -1991,12 +2003,25 @@
       "projectStyle": "PackageReference",
       "configFilePaths": [
         "C:\\Users\\nicol\\AppData\\Roaming\\NuGet\\NuGet.Config"
+=======
+      "projectUniqueName": "C:\\Users\\Kheven\\Inventory\\Inventory.csproj",
+      "projectName": "Inventory",
+      "projectPath": "C:\\Users\\Kheven\\Inventory\\Inventory.csproj",
+      "packagesPath": "C:\\Users\\Kheven\\.nuget\\packages\\",
+      "outputPath": "C:\\Users\\Kheven\\Inventory\\obj\\",
+      "projectStyle": "PackageReference",
+      "configFilePaths": [
+        "C:\\Users\\Kheven\\AppData\\Roaming\\NuGet\\NuGet.Config"
+>>>>>>> fda55c30fa4025059e49bd908897b9d9b7285fca
       ],
       "originalTargetFrameworks": [
         "net10.0"
       ],
       "sources": {
+<<<<<<< HEAD
         "C:\\Program Files\\dotnet\\library-packs": {},
+=======
+>>>>>>> fda55c30fa4025059e49bd908897b9d9b7285fca
         "https://api.nuget.org/v3/index.json": {}
       },
       "frameworks": {
@@ -2020,6 +2045,7 @@
     "frameworks": {
       "net10.0": {
         "targetAlias": "net10.0",
+<<<<<<< HEAD
         "dependencies": {
           "Microsoft.EntityFrameworkCore.Design": {
             "include": "Runtime, Build, Native, ContentFiles, Analyzers, BuildTransitive",
@@ -2032,6 +2058,8 @@
             "version": "[9.0.0, )"
           }
         },
+=======
+>>>>>>> fda55c30fa4025059e49bd908897b9d9b7285fca
         "imports": [
           "net461",
           "net462",
