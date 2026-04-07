@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
-using Inventory.Models;
+using inventoryweb.Models;
 
 namespace Inventory.Controllers;
 
