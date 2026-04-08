@@ -1,3 +1,4 @@
+using AspNetCoreGeneratedDocument;
 using Microsoft.AspNetCore.Mvc;
 
 namespace inventoryweb.Controllers
@@ -6,7 +7,7 @@ namespace inventoryweb.Controllers
     {
         public IActionResult Index()
         {
-            return View();
+            return View("fulllist");
         }
     }
 }
