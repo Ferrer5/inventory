@@ -15,11 +15,11 @@ public partial class Unit
 
     public int? MouseId { get; set; }
 
-    public int? Room { get; set; }
-
     public int? PeriId { get; set; }
 
     public int? StatusId { get; set; }
+
+    public int? Room { get; set; }
 
     public virtual Keyboard? Keyboard { get; set; }
 
