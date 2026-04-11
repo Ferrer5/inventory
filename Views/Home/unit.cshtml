@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Unit</title>
+  <link rel="stylesheet" href="unit.css">
+</head>
+<body>
+  <header>
+    <div class="left">
+      <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQd6n8vViTIwVsxFd540-Ai8MLg9SV5HXUCWg&s" alt="logo" style="border-radius:20px; height:40px; width:40px;">
+      <h1>CTU - GINATILAN EXTENSION CAMPUS</h1>
+    </div>
+    <img src="https://cdn-icons-png.flaticon.com/512/3239/3239948.png" alt="calendar" style="height:20px; width:20px; filter:invert(100%);">
+  </header>
+
+  <div class="main">
+    <nav class="sidebar">
+      <div class="nav-btn">
+        <img src="https://cdn-icons-png.flaticon.com/512/1828/1828765.png" alt="Dashboard">
+      </div>
+      <div class="nav-btn">
+        <img src="https://cdn-icons-png.flaticon.com/512/9741/9741124.png" alt="Full List">
+      </div>
+      <div class="nav-btn active-nav">
+        <img src="https://cdn-icons-png.flaticon.com/512/3576/3576777.png" alt="Unit">
+      </div>
+      <div class="nav-btn">
+        <img src="https://cdn-icons-png.flaticon.com/512/1321/1321938.png" alt="Report">
+      </div>
+      <div class="nav-btn">
+        <img src="https://cdn-icons-png.flaticon.com/512/5525/5525088.png" alt="Borrow">
+      </div>
+    </nav>
+
+    <div class="content">
+      <div class="search-header">
+        <div class="search-wrapper">
+          <span class="icon">
+            <img src="https://cdn-icons-png.flaticon.com/128/54/54481.png" alt="search" style="height:16px; width:16px;">
+          </span>
+          <input type="text" id="searchInput" placeholder="ex. Tag / Mouse / CPU / Room...">
+        </div>
+        <div class="side-icons">
+          <div class="side-icon-btn" id="edit-grid-btn" title="Toggle edit mode">
+            <img src="https://cdn-icons-png.flaticon.com/128/891/891754.png" alt="edit-grid">
+          </div>
+          <div class="side-icon-btn" id="pull-out-btn" title="Toggle pull-out mode">
+            <img src="https://cdn-icons-png.flaticon.com/128/7258/7258092.png" alt="pull-out">
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="units">
+          <thead>
+            <tr>
+              <th>PC Set</th>
+              <th>Monitor</th>
+              <th>Keyboard</th>
+              <th>Mouse</th>
+              <th>Room</th>
+              <th>LAN</th>
+              <th>AVR</th>
+              <th>HDMI</th>
+              <th>Powercord</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="no-drag">PC-001</td>
+              <td>M-LGU-110725-01 <span class="status-dot"></span></td>
+              <td>K-LGU-110725-01 <span class="status-dot"></span></td>
+              <td>M-LGU-110725-01 <span class="status-dot"></span></td>
+              <td class="no-drag">1</td>
+              <td>LAN-LGU-110725-01 <span class="status-dot"></span></td>
+              <td>A-LGU-110725-01 <span class="status-dot"></span></td>
+              <td>HDMI-LGU-110725-01 <span class="status-dot"></span></td>
+              <td>PCM-LGU-110725-01 <span class="status-dot"></span></td>
+            </tr>
+            <tr>
+              <td class="no-drag">PC-002</td>
+              <td>M-LGU-110725-01 <span class="status-dot"></span></td>
+              <td>K-LGU-110725-01 <span class="status-dot"></span></td>
+              <td>M-LGU-110725-01 <span class="status-dot"></span></td>
+              <td class="no-drag">1</td>
+              <td>LAN-LGU-110725-01 <span class="status-dot"></span></td>
+              <td>A-LGU-110725-01 <span class="status-dot"></span></td>
+              <td>HDMI-LGU-110725-01 <span class="status-dot"></span></td>
+              <td>PCM-LGU-110725-02 <span class="status-dot"></span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pull-out popup -->
+  <div id="popup-overlay" class="popup-overlay">
+    <div class="popup-box">
+      <p class="popup-label">Enter new value</p>
+      <input id="popup-input" class="popup-input" type="text" placeholder="e.g. M-LGU-110725-02">
+      <div class="popup-actions">
+        <button id="popup-cancel" class="popup-btn cancel">Cancel</button>
+        <button id="popup-confirm" class="popup-btn confirm">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="unit.js"></script>
+</body>
+</html>
