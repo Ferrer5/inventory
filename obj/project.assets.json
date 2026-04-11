@@ -2336,24 +2336,25 @@
     ]
   },
   "packageFolders": {
-    "C:\\Users\\Kheven\\.nuget\\packages\\": {}
+    "C:\\Users\\nicol\\.nuget\\packages\\": {}
   },
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\Users\\Kheven\\Inventory\\inventoryweb.csproj",
+      "projectUniqueName": "C:\\Users\\nicol\\VScode\\inventoryweb\\inventoryweb.csproj",
       "projectName": "inventoryweb",
-      "projectPath": "C:\\Users\\Kheven\\Inventory\\inventoryweb.csproj",
-      "packagesPath": "C:\\Users\\Kheven\\.nuget\\packages\\",
-      "outputPath": "C:\\Users\\Kheven\\Inventory\\obj\\",
+      "projectPath": "C:\\Users\\nicol\\VScode\\inventoryweb\\inventoryweb.csproj",
+      "packagesPath": "C:\\Users\\nicol\\.nuget\\packages\\",
+      "outputPath": "C:\\Users\\nicol\\VScode\\inventoryweb\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
-        "C:\\Users\\Kheven\\AppData\\Roaming\\NuGet\\NuGet.Config"
+        "C:\\Users\\nicol\\AppData\\Roaming\\NuGet\\NuGet.Config"
       ],
       "originalTargetFrameworks": [
         "net10.0"
       ],
       "sources": {
+        "C:\\Program Files\\dotnet\\library-packs": {},
         "https://api.nuget.org/v3/index.json": {}
       },
       "frameworks": {

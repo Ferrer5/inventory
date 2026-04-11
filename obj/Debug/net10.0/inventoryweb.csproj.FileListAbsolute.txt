@@ -410,3 +410,5 @@ C:\Users\Kheven\Inventory\bin\Debug\net10.0\runtimes\win\lib\net6.0\System.Secur
 C:\Users\Kheven\Inventory\bin\Debug\net10.0\runtimes\win\lib\net6.0\System.Windows.Extensions.dll
 C:\Users\Kheven\Inventory\obj\Debug\net10.0\compressed\moxo4ykl9s-{0}-qikh7ap4fe-qikh7ap4fe.gz
 C:\Users\Kheven\Inventory\obj\Debug\net10.0\compressed\vz8orth11i-{0}-2srm2tr8ix-2srm2tr8ix.gz
+C:\Users\nicol\VScode\inventoryweb\obj\Debug\net10.0\compressed\vus1itpilz-{0}-5ipweew5fc-5ipweew5fc.gz
+C:\Users\nicol\VScode\inventoryweb\obj\Debug\net10.0\compressed\1rukexo6rf-{0}-5ipweew5fc-5ipweew5fc.gz
