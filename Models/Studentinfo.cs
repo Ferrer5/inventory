@@ -15,9 +15,11 @@ public partial class Studentinfo
 
     public int? Yearandsection { get; set; }
 
-    public virtual ICollection<Account> Accounts { get; set; } = new List<Account>();
+    public string? Studentmname { get; set; }
 
-    public virtual Borrow Student { get; set; } = null!;
+    public string? Studentlname { get; set; }
+
+    public virtual ICollection<Account> Accounts { get; set; } = new List<Account>();
 
     public virtual Yand? YearandsectionNavigation { get; set; }
 }

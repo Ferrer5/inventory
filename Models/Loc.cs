@@ -12,6 +12,4 @@ public partial class Loc
     public string? Building { get; set; }
 
     public string? Floor { get; set; }
-
-    public virtual ICollection<PulloutList> PulloutLists { get; set; } = new List<PulloutList>();
 }

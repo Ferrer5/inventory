@@ -11,13 +11,11 @@ public partial class PulloutList
 
     public string? Date { get; set; }
 
-    public int? LocationId { get; set; }
-
     public int? InfoId { get; set; }
 
-    public virtual Information? Info { get; set; }
+    public int? Room { get; set; }
 
-    public virtual Loc? Location { get; set; }
+    public virtual Information? Info { get; set; }
 
     public virtual Type? Type { get; set; }
 }
