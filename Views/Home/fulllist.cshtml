@@ -4,11 +4,7 @@
   <meta charset="UTF-8">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<<<<<<< HEAD
-  <link href="https://fonts.googleapis.com/css2?family=Roboto&display=swap" rel="stylesheet">
-=======
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
->>>>>>> 9ab2f8c1ba483f855c906b3bfcb67f129251f018
   <link rel="stylesheet" href="~/css/fulllist.css">
   <title>Document</title>
 </head>
@@ -60,7 +56,11 @@
               <div id="overlay-card-lower">
                 <form id="add-asset-box">
                   <p>Type</p>
-                  <input class="add-asset-input" type="text" name="type" required>
+                  <input type="hidden" name="type" id="type-item-input" value="">
+                  <div id="add-type-select">
+                      <p class="selected" id="type-selected">Select Type</p>
+                      <div class="option" style="display:none;"></div>
+                  </div>
                   <p>Tag</p>
                   <input class="add-asset-input" type="text" pattern="[A-Za-z0-9-]+" name="tag" required>
                   <p>Serial Number</p>
@@ -188,16 +188,6 @@
           </table>
     
     </div>
-<<<<<<< HEAD
-    
-    
-    
-    
-    
-    
-  </div>
-=======
->>>>>>> 9ab2f8c1ba483f855c906b3bfcb67f129251f018
   <script src="~/js/fulllist.js"></script>
 </body>
 </html>

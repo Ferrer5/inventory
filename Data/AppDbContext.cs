@@ -1,19 +1,13 @@
 ﻿using System;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
-using Pomelo.EntityFrameworkCore.MySql.Scaffolding.Internal;
 using inventoryweb.Models;
 using Monitor = inventoryweb.Models.Monitor;
 using Type = inventoryweb.Models.Type;
-
 namespace inventoryweb.Data;
 
 public partial class AppDbContext : DbContext
 {
-    public AppDbContext()
-    {
-    }
-
     public AppDbContext(DbContextOptions<AppDbContext> options)
         : base(options)
     {
@@ -87,7 +81,7 @@ public partial class AppDbContext : DbContext
 
             entity.ToTable("accounts");
 
-            entity.HasIndex(e => e.Userid, "userid");
+            entity.HasIndex(e => e.Userid, "accounts_ibfk_1");
 
             entity.Property(e => e.Id)
                 .HasColumnType("int(10) unsigned")
@@ -138,7 +132,7 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => e.Borrowstatus, "borrowstatus");
 
-            entity.HasIndex(e => e.Picture, "picture");
+            entity.HasIndex(e => e.ItemId, "itemid");
 
             entity.Property(e => e.Id)
                 .HasColumnType("int(11)")
@@ -150,12 +144,12 @@ public partial class AppDbContext : DbContext
                 .HasDefaultValueSql("current_timestamp()")
                 .HasColumnType("timestamp")
                 .HasColumnName("datecreated");
-            entity.Property(e => e.Materialborrowedname)
-                .HasMaxLength(255)
-                .HasColumnName("materialborrowedname");
-            entity.Property(e => e.Picture)
+            entity.Property(e => e.Deadline)
+                .HasColumnType("timestamp")
+                .HasColumnName("deadline");
+            entity.Property(e => e.ItemId)
                 .HasColumnType("int(11)")
-                .HasColumnName("picture");
+                .HasColumnName("item_id");
             entity.Property(e => e.Quantity)
                 .HasColumnType("int(11)")
                 .HasColumnName("quantity");
@@ -167,8 +161,8 @@ public partial class AppDbContext : DbContext
                 .HasForeignKey(d => d.Borrowstatus)
                 .HasConstraintName("borrow_ibfk_1");
 
-            entity.HasOne(d => d.PictureNavigation).WithMany(p => p.Borrows)
-                .HasForeignKey(d => d.Picture)
+            entity.HasOne(d => d.Item).WithMany(p => p.Borrows)
+                .HasForeignKey(d => d.ItemId)
                 .HasConstraintName("borrow_ibfk_2");
         });
 
@@ -551,8 +545,6 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => e.InfoId, "info_id");
 
-            entity.HasIndex(e => e.LocationId, "location_id");
-
             entity.HasIndex(e => e.TypeId, "type_id");
 
             entity.Property(e => e.Id)
@@ -564,9 +556,9 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.InfoId)
                 .HasColumnType("int(11)")
                 .HasColumnName("info_id");
-            entity.Property(e => e.LocationId)
+            entity.Property(e => e.Room)
                 .HasColumnType("int(11)")
-                .HasColumnName("location_id");
+                .HasColumnName("room");
             entity.Property(e => e.TypeId)
                 .HasColumnType("int(11)")
                 .HasColumnName("type_id");
@@ -574,10 +566,6 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.Info).WithMany(p => p.PulloutLists)
                 .HasForeignKey(d => d.InfoId)
                 .HasConstraintName("pullout_list_ibfk_3");
-
-            entity.HasOne(d => d.Location).WithMany(p => p.PulloutLists)
-                .HasForeignKey(d => d.LocationId)
-                .HasConstraintName("pullout_list_ibfk_4");
 
             entity.HasOne(d => d.Type).WithMany(p => p.PulloutLists)
                 .HasForeignKey(d => d.TypeId)
@@ -701,14 +689,15 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.Studentfname)
                 .HasMaxLength(255)
                 .HasColumnName("studentfname");
+            entity.Property(e => e.Studentlname)
+                .HasMaxLength(255)
+                .HasColumnName("studentlname");
+            entity.Property(e => e.Studentmname)
+                .HasMaxLength(255)
+                .HasColumnName("studentmname");
             entity.Property(e => e.Yearandsection)
                 .HasColumnType("int(10)")
                 .HasColumnName("yearandsection");
-
-            entity.HasOne(d => d.Student).WithOne(p => p.Studentinfo)
-                .HasForeignKey<Studentinfo>(d => d.Studentid)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("studentinfo_ibfk_1");
 
             entity.HasOne(d => d.YearandsectionNavigation).WithMany(p => p.Studentinfos)
                 .HasForeignKey(d => d.Yearandsection)
@@ -817,8 +806,6 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => e.KeyboardId, "keyboard_id");
 
-            entity.HasIndex(e => e.Room, "Room");
-
             entity.HasIndex(e => e.MonitorId, "monitor_id");
 
             entity.HasIndex(e => e.MouseId, "mouse_id");
@@ -833,9 +820,6 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.KeyboardId)
                 .HasColumnType("int(11)")
                 .HasColumnName("keyboard_id");
-            entity.Property(e => e.Room)
-                .HasColumnType("int(11)")
-                .HasColumnName("room");
             entity.Property(e => e.MonitorId)
                 .HasColumnType("int(11)")
                 .HasColumnName("monitor_id");
@@ -845,6 +829,9 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.PeriId)
                 .HasColumnType("int(11)")
                 .HasColumnName("peri_id");
+            entity.Property(e => e.Room)
+                .HasColumnType("int(11)")
+                .HasColumnName("room");
             entity.Property(e => e.StatusId)
                 .HasColumnType("int(11)")
                 .HasColumnName("status_id");
