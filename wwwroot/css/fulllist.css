@@ -2,7 +2,7 @@
 
 :root {
   --font:Roboto, sans-serif;
-  --black:#d6258d;
+  --black:#282828;
   --gap1:8px;
   --gap2:16px;
   --gap3:32px;
@@ -30,7 +30,9 @@ p {
   justify-content:space-between; 
   margin: 0px ;
   padding: 0px ;
-  padding: 6.5px 24px;
+  padding: 6px 16px;
+  width:100%;
+  box-sizing:border-box;
 }
 
 #header, .left {
@@ -57,8 +59,8 @@ p {
 }
 
 #side-bar img {
-  height:27px;
-  width:27px;
+  height:22px;
+  width:22px;
 }
 
 #container {
@@ -72,13 +74,17 @@ p {
   box-shadow:0 3px 7px 0 rgba(0,0,0,.25);
   border:.6px solid #DCDCDD;
   border-radius:16px;
-  height:100vh;
+  height: 100%;
+  max-height: 651px;
+  
+  
 }
 
 
 #main-content-header .MCHleft {
   display:flex;
   gap: var(--gap1);
+  align-items:center;
 }
 
 #main-content-header {
@@ -87,19 +93,18 @@ p {
   align-items:center;
 }
 
-.MCHleft form{
-  margin:11px 8px;
-  padding:0;
-  display: flex;
-  align-items: center;
-  border-radius:18px;
-  height:38px;
-  width:100%;
-  max-width:800px;
-  box-shadow:0 1px 4px 0 rgba(0,0,0,.25);
-  border:.6px solid #DCDCDD;
-  gap:8px;
-
+.MCHleft form {
+    margin: 9px 2px 9px 10px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    border-radius: 18px;
+    height: 32px;
+    width: 100%;
+    max-width: 700px;
+    box-shadow: 0 1px 4px 0 rgba(0, 0, 0, .25);
+    border: .6px solid #DCDCDD;
+    gap: 8px;
 }
 
 .MCHleft input {
@@ -107,35 +112,36 @@ p {
   outline: none;
   background: transparent;
   width:700px;
+  font-size:10.5px;
 }
 
 .MCHleft .active,
 .MCHleft .inactive,
 .MCHleft .defect {
-  height:30px;
+  height:24px;
   display: inline-flex;
   align-items: center;       
   justify-content: center;   
-  padding: 0 13px 2px 13px;          
-  font-size: 13px;
+  padding: 0 14px;          
+  font-size: 8.5px;
   border-radius: 16px;
-  margin:15px 0;
+  margin:9.75px 0;
   color:#2F2F2F;
   border:0.6px solid #DCDCDD;
 }
 
 
 .MCHright .newasset {
-  margin:11px 15px;
-  font-size:14.4px;
+  margin:9px 15px;
+  font-size:11px;
   border-radius:12px;
-  padding:0 20px;
+  padding:0 19px;
   background:#282828;
   display:flex;
   align-items:center;
   font-weight:100;
   color:white;
-  height:39px;
+  height:32px;
 }
 
 
@@ -374,7 +380,7 @@ p {
 #overlay-card {
   display:flex;
   flex-direction:column;
-  max-height:70vh;
+  max-height:70%;
   scrollbar-width:none;
 }
 
@@ -399,22 +405,24 @@ p {
 #category {
   display:flex;
   gap:64px;
-  padding:12px 32px;
-  font-size:14px;
+  padding:10px 32px;
+  font-size:12px;
   color:#969696;
 }
 
 #table th{
   color:#727272;
-  font-size:13px;
+  font-size:10px;
   padding:8px 16px;
   background:#EFEFEF;
+  font-size:9.5px;
 }
 
 #table td {
   color:#161616;
   font-size:15px;
-  padding:10px 16px;
+  padding:5px 16px;
+  font-size:12px;
 }
 
 #table th, #table td {
@@ -430,15 +438,31 @@ p {
 
 #table{
   width:100%;
+  max-height:536px;
+  overflow:hidden;
+}
+
+#table tbody {
+  display:block;
+  max-height:436px;   
+  overflow-y:auto;
+}
+
+#table thead, 
+#table tbody tr {
+  display: table;
+  width: 100%;
+  table-layout: fixed;
 }
 
 .status {
-  display: inline-flex;
-  align-items: center;
-  font-size: 14.5px;
-  padding: 8px 16px;
-  border-radius: 12px;
-  font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    font-size: 12px;
+    padding: 6px 14px;
+    border-radius: 12px;
+    margin: 2px;
+    font-weight: 450;
 }
 
 
@@ -466,6 +490,7 @@ p {
 #category div.active-category {
     font-weight: 600;
     border-bottom: 2px solid black;
+    color:var(--black);
 }
 
 .MCHleft p.active-status {

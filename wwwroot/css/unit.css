@@ -98,7 +98,7 @@ h1 {
 }
 
 .search-wrapper input {
-  width: 100%;
+  width: 770px;
   padding: 10px 15px 10px 38px;
   border: 2px solid #ddd;
   border-radius: 25px;
@@ -194,7 +194,6 @@ tr:hover td {
   vertical-align: middle;
 }
 
-/* Edit / drag mode */
 .side-icon-btn.active-edit {
   background: #e8f0fe;
   box-shadow: 0 0 0 2px #4285f4;
@@ -215,7 +214,6 @@ td.drag-over {
   background: #e8f0fe;
 }
 
-/* Pull-out mode */
 td.pullout-mode {
   cursor: pointer;
 }
@@ -243,7 +241,6 @@ td.pulled-out {
   cursor: pointer;
 }
 
-/* Popup */
 .popup-overlay {
   display: none;
   position: fixed;
@@ -272,6 +269,12 @@ td.pulled-out {
   font-size: 14px;
   font-weight: 600;
   color: #282828;
+  margin: 0;
+}
+
+.confirm-sub {
+  font-size: 12px;
+  color: #666;
   margin: 0;
 }
 
@@ -322,5 +325,3 @@ td.pulled-out {
 .popup-btn.confirm:hover {
   background: #3367d6;
 }
-
-/*yow*/
