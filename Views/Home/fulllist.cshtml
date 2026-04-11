@@ -4,7 +4,11 @@
   <meta charset="UTF-8">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<<<<<<< HEAD
   <link href="https://fonts.googleapis.com/css2?family=Roboto&display=swap" rel="stylesheet">
+=======
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+>>>>>>> 9ab2f8c1ba483f855c906b3bfcb67f129251f018
   <link rel="stylesheet" href="~/css/fulllist.css">
   <title>Document</title>
 </head>
@@ -24,29 +28,29 @@
       <div id=side-bar>
        <img src="https://cdn-icons-png.flaticon.com/512/1828/1828765.png" alt="dashboard" >
        <img src="https://cdn-icons-png.flaticon.com/512/9741/9741124.png" alt="full-list">
-       <img src="https://cdn-icons-png.flaticon.com/512/3576/3576777.png " alt="unit">
+       <img class ="current-page"src="https://cdn-icons-png.flaticon.com/512/3576/3576777.png " alt="unit">
        <img src="https://cdn-icons-png.flaticon.com/512/1321/1321938.png " alt="report">
        <img src="https://cdn-icons-png.flaticon.com/512/5525/5525088.png " alt="barrow" style="height:32px; width:32px;">
       </div>
-    </div>
+    </div>  
   
-    <div id="main-content">
+  <div id="main-content">
       <div id="main-content-header">
         <div class="MCHleft">
-          <form action="/search" method="GET">
-            <img src="https://cdn-icons-png.flaticon.com/512/17216/17216943.png" alt="searchicon" style="height:20px; width:20px;  padding-left:10px;">
+          <form action="/search" method="GET" >
+            <img src="https://cdn-icons-png.flaticon.com/512/17216/17216943.png" alt="searchicon" style="height:20px; width:20px; padding-left:20px;">
             <input type="text" name="find" placeholder="ex. Tag/Mouse/CPU/Room....">
           </form>
-          <p class="active"> <span style="color:#38a169;">&#9679; &nbsp;</span> Active</p>
-          <p class="inactive"> <span style="color:#e53e3e;">&#9679; &nbsp; </span> Inactive</p>
-          <p class="defect"> <span style="color:#718096;">&#9679; &nbsp;</span> Defect</p>
+          <p class="active">Active</p>
+          <p class="inactive"> Inactive</p>
+          <p class="defect">Defect</p>
         </div>
         <div class="MCHright">
-          <button class="newasset">Add New Asset</button>
-          
-          
-          
-          <div id="overlay">
+          <button type="button" class="newasset">Add New Asset</button>
+        </div>
+    </div>
+    
+    <div id="overlay" style="display:none;">
             <div id="overlay-card">
                <div id="overlay-card-header">
                <p id="item"class="active">Register Item</p>
@@ -72,58 +76,59 @@
                   </div>
                   <div id="item-button">
                    
-                   <button  class="discard-changes" style="background:#E2E0E0; ">Cancel</button>
-                   <button id="save-item" style="background:black; color:white;">Save</button>
+                   <button type="button" class="discard-changes" style="background:#E2E0E0; ">Cancel</button>
+                   <button type="button" id="save-item" style="background:black; color:white;">Save</button>
                   </div>
                 </form>
                 
                 <form id="add-unit-box">
-                  <p>No.</p>
-                  <input class="add-unit-input" type="number" value="001" readonly>
-                  <p>Monitor</p>
-                  <input class="add-unit-input" type="text" pattern="[A-Za-z0-9-]+" name="monitor" required>
-                  <p>Keyboard</p>
-                  <input class="add-unit-input" type="text" pattern="[A-Za-z0-9-]+" name="keyboard" required>
-                  <p>Mouse</p>
-                  <input class="add-unit-input" type="text" pattern="[A-Za-z0-9-]+" name="mouse" required>
-                  <p>Room</p>
-                  <input  type="hidden" name="room" id="status-unit-input" value="1" >
-                  <div id="add-unit-select">
-                    <p class="selected" value="1">1</p>
-                    <div class="option">
-                      <p class="select" value="1">1</p>
-                      <p class="select" value="2">2</p>
-                      <p class="select" value="3">3</p>
-                    </div>
-                  </div>
-                  <div id="unit-button-container">
-                    <button id="next-unit" type ="button"style="background:black; color:white;">Next</button>
-                  </div>
-                </form>
-                
-                
-                
-                
-                
-                
-                
-                
-                
-                
-                <form id="add-unit-box2">
-                  <p>LAN</p>
-                  <input class="add-unit-input2" type="text" pattern="[A-Za-z0-9-]+" required>
-                  <p>AVR</p>
-                  <input class="add-unit-input2" type="text" pattern="[A-Za-z0-9-]+" name="monitor" required>
-                  <p>HDMI</p>
-                  <input class="add-unit-input2" type="text" pattern="[A-Za-z0-9-]+" name="keyboard" required>
-                  <p>Powercord</p>
-                  <input class="add-unit-input2" type="text" pattern="[A-Za-z0-9-]+" name="mouse" required>
-                  <div id="unit-button">
-                   <button id="back" style="background:#E2E0E0; ">Back</button>
-                   <button id="save-unit" style="background:black; color:white;">Save</button>
-                  </div>
-                </form>
+  <div class="row">
+    <div class="field">
+      <p>No.</p>
+      <input class="add-unit-input" type="number" value="001" readonly>
+    </div>
+
+    <div class="field">
+      <p>Room</p>
+      <input type="hidden" name="room" id="status-unit-input" value="1">
+      <div id="add-unit-select">
+        <p class="selected" value="1">1</p>
+        <div class="option">
+          <p class="select" value="1">1</p>
+          <p class="select" value="2">2</p>
+          <p class="select" value="3">3</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p>Monitor</p>
+  <input class="add-unit-input" type="text" name="monitor" required>
+
+  <p>Keyboard</p>
+  <input class="add-unit-input" type="text" name="keyboard" required>
+
+  <p>Mouse</p>
+  <input class="add-unit-input" type="text" name="mouse" required>
+
+  <p>LAN</p>
+  <input class="add-unit-input" type="text" name="lan" required>
+
+  <p>AVR</p>
+  <input class="add-unit-input" type="text" name="avr" required>
+
+  <p>HDMI</p>
+  <input class="add-unit-input" type="text" name="hdmi" required>
+
+  <p>Powercord</p>
+  <input class="add-unit-input" type="text" name="powercord" required>
+
+  <div id="unit-button">
+    <button type="button" class="discard-changes" style="background:#E2E0E0;">Cancel</button>
+    <button type="button" id="save-unit" style="background:black; color:white;">Save</button>
+  </div>
+</form>
+                   
               </div>
               
               <div id="save-data">
@@ -135,7 +140,7 @@
               changes? This will update the current<br>
               record.</p>
             <div id="item-save-button">
-              <button class="discard-save" style="background:#E2E0E0; ">Cancel</button>
+              <button type="button" class="discard-save" style="background:#E2E0E0; ">Cancel</button>
               <button id="confirm-save-unit" style="background:#1E40AF; color:white;">Save</button>
             </div>
           </div>
@@ -150,57 +155,40 @@
               changes? This will update the current<br>
               record.</p>
             <div id="item-discard-button">
-              <button  id="goback"style="background:#E2E0E0; ">Keep editing</button>
-              <button id="confirm-discard-unit" style="background:#991B1B; color:white;">Discard</button>
+              <button type="button" id="goback"style="background:#E2E0E0; ">Keep editing</button>
+              <button type="button" id="confirm-discard-unit" style="background:#991B1B; color:white;">Discard</button>
             </div>
           </div>
-              
-              
-              
-              
-              
-              
-              
-              
-            </div>
-          </div>     
-
-          
-          
-          
-          
-          
-          
-          
-          
-          
-          
-        </div>
-     </div>
-      
-      
-      <div id="main-content-center">
-          <div id="main-content-sidebar">
-            <div id="sidebar-label"></div>
+            
+    
+  </div>
+  </div>
+    
+    <hr class="hr">
+    
+    <div id="main-content-categories">
+            <div id="category"></div>
           </div>
-        <div id="table">
+    <hr class="hr">
+    <div id="table">
           <table>
             <thead>
               <tr>
-                <th>&nbsp;</th>
                 <th>No.</th>
+                <th>Category</th>
                 <th>Tag</th>
                 <th>Serial Number</th>
-                <th>Status</th>
+                <th>Unit No.</th>
+                <th style="padding-left:64px;">Status</th>
               </tr>
             </thead>
             <tbody id="table-body">
               
             </tbody>
           </table>
-        </div>
-        </div>
+    
     </div>
+<<<<<<< HEAD
     
     
     
@@ -208,6 +196,8 @@
     
     
   </div>
+=======
+>>>>>>> 9ab2f8c1ba483f855c906b3bfcb67f129251f018
   <script src="~/js/fulllist.js"></script>
 </body>
 </html>
