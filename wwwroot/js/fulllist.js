@@ -254,59 +254,177 @@ function resetTabs() {
   document.getElementById("item").classList.add("active");
 }
 
+let allData = [];
+let activeCategory = "All";
+let activeStatus = null;
 
-const data = [{name:"All"},{name: "Mouse"},{name: "Keyboard"}];
+function renderTable() {
+    const tbody = document.getElementById("table-body");
+    tbody.innerHTML = "";
 
-const categories = document.getElementById("category");
+    let filtered = allData;
 
-data.forEach(categ => {
-  const div = document.createElement("div");
-  
-  div.textContent = categ.name;
-  categories.appendChild(div);
-})
+    if (activeCategory !== "All") {
+        filtered = filtered.filter(entry =>
+            entry.item.category.toLowerCase() === activeCategory.toLowerCase()
+        );
+    }
 
+    if (activeStatus) {
+        filtered = filtered.filter(entry =>
+            entry.item.status.toLowerCase() === activeStatus.toLowerCase()
+        );
+    }
 
-const data_td = [
-  {no: 1, category:"LAN", tag:"123", serial:"321", unit_no:"101",status:"active"},{no:2, category:"LAN", tag:"456", serial:"654", unit_no:"102", status:"inactive"}, {no:2, category:"LAN", tag:"123", serial:"543", unit_no:"103", status:"defect"}
-];
+    filtered.forEach((entry, index) => {
+        const d = entry.item;
+        const row = document.createElement("tr");
 
-const tbody = document.getElementById("table-body");
+        const no = document.createElement("td");
+        no.textContent = index + 1;
+        row.appendChild(no);
 
-data_td.forEach(data => {
-  const row = document.createElement("tr");
-  
-  const tdcheckbox = document.createElement("td");
-  const checkbox = document.createElement("input");
-  
-  const no = document.createElement("td");
-  no.textContent = (data.no);
-  row.appendChild(no);
-  
-  const category = document.createElement("td");
-  category.textContent = (data.category);
-  row.appendChild(category);
-  
-  const tag = document.createElement("td");
-  tag.textContent = (data.tag);
-  row.appendChild(tag);
-  
-  const serial = document.createElement("td");
-  serial.textContent = (data.serial);
-  row.appendChild(serial);
-  
-  const unit_no = document.createElement("td");
-  unit_no.textContent = (data.unit_no);
-  row.appendChild(unit_no);
-  
-  const statusTd = document.createElement("td");
+        const category = document.createElement("td");
+        category.textContent = d.category.charAt(0).toUpperCase() + d.category.slice(1).toLowerCase();
+        row.appendChild(category);
 
-const statusSpan = document.createElement("span");
-statusSpan.textContent = data.status;
-statusSpan.classList.add("status", data.status.toLowerCase());
+        const tag = document.createElement("td");
+        tag.textContent = d.tag;
+        row.appendChild(tag);
 
-statusTd.appendChild(statusSpan);
-row.appendChild(statusTd);
-  
-  tbody.appendChild(row);
+        const serial = document.createElement("td");
+        serial.textContent = d.serial;
+        row.appendChild(serial);
+
+        const unit_no = document.createElement("td");
+        unit_no.textContent = d.unit_no ?? "-";
+        row.appendChild(unit_no);
+
+        const statusTd = document.createElement("td");
+        const statusSpan = document.createElement("span");
+        statusSpan.textContent = d.status;
+        statusSpan.classList.add("status", d.status.toLowerCase());
+        statusTd.appendChild(statusSpan);
+        row.appendChild(statusTd);
+
+        tbody.appendChild(row);
+    });
+}
+
+async function makeform(type) {
+    if (type === "item") {
+        const payload = {
+            type: document.getElementById("type-item-input").value,
+            tag: document.querySelector("#add-asset-box input[name='tag']").value,
+            serial: document.querySelector("#add-asset-box input[name='serial']").value,
+            status: document.getElementById("status-item-input").value
+        };
+
+        const confirm_save = document.getElementById("confirm-save-unit");
+        confirm_save.addEventListener("click", async () => {
+            const response = await fetch("/api/inventory/additem", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+
+            if (response.ok) {
+                document.querySelector("#add-asset-box input[name='tag']").value = "";
+                document.querySelector("#add-asset-box input[name='serial']").value = "";
+                document.getElementById("type-item-input").value = "";
+                document.getElementById("type-selected").textContent = "Select Type";
+                selectedi.textContent = "Inactive";
+                status_inputi.value = "inactive";
+
+                overlay.style.display = "none";
+                resetTabs();
+                await loadData();
+            } else {
+                alert("Failed to save item.");
+            }
+        }, { once: true });
+    }
+}
+
+async function loadCategories() {
+    const categories = document.getElementById("category");
+    const response = await fetch("/api/inventory/categories");
+    const data = await response.json();
+    categories.innerHTML = "";
+
+    const allDiv = document.createElement("div");
+    allDiv.textContent = "All";
+    allDiv.classList.add("active-category");
+    allDiv.addEventListener("click", () => {
+        document.querySelectorAll("#category div").forEach(d => d.classList.remove("active-category"));
+        allDiv.classList.add("active-category");
+        activeCategory = "All";
+        renderTable();
+    });
+    categories.appendChild(allDiv);
+
+    data.forEach(categ => {
+        const div = document.createElement("div");
+        div.textContent = categ.name.charAt(0).toUpperCase() + categ.name.slice(1).toLowerCase();
+        div.addEventListener("click", () => {
+            document.querySelectorAll("#category div").forEach(d => d.classList.remove("active-category"));
+            div.classList.add("active-category");
+            activeCategory = categ.name;
+            renderTable();
+        });
+        categories.appendChild(div);
+
+        const typeOption = document.createElement("p");
+        typeOption.textContent = categ.name.charAt(0).toUpperCase() + categ.name.slice(1).toLowerCase();
+        typeOption.classList.add("select");
+        typeOption.setAttribute("value", categ.name);
+        document.querySelector("#add-type-select .option").appendChild(typeOption);
+    });
+
+    const type_select_box = document.getElementById("add-type-select");
+    const type_selected = document.getElementById("type-selected");
+    const type_input = document.getElementById("type-item-input");
+    const type_options = type_select_box.querySelector(".option");
+
+    type_select_box.addEventListener("click", (e) => {
+        e.stopPropagation();
+        type_options.style.display = type_options.style.display === "none" ? "block" : "none";
+    });
+
+    type_select_box.querySelectorAll(".select").forEach(opt => {
+        opt.addEventListener("click", () => {
+            type_selected.textContent = opt.textContent;
+            type_input.value = opt.getAttribute("value");
+        });
+    });
+
+    document.addEventListener("click", (e) => {
+        if (!type_select_box.contains(e.target)) {
+            type_options.style.display = "none";
+        }
+    });
+}
+loadCategories();
+
+async function loadData() {
+    const response = await fetch("/api/inventory/list");
+    allData = await response.json();
+    renderTable();
+}
+loadData();
+
+document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect").forEach(btn => {
+    btn.addEventListener("click", () => {
+        const clicked = btn.textContent.trim().toLowerCase();
+        if (activeStatus === clicked) {
+            activeStatus = null;
+            btn.classList.remove("active-status");
+        } else {
+            document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect")
+                .forEach(b => b.classList.remove("active-status"));
+            activeStatus = clicked;
+            btn.classList.add("active-status");
+        }
+        renderTable();
+    });
 });

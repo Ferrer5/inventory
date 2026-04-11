@@ -462,3 +462,13 @@ p {
 }
 
 
+/*I added this*/ 
+#category div.active-category {
+    font-weight: 600;
+    border-bottom: 2px solid black;
+}
+
+.MCHleft p.active-status {
+    font-weight: 600;
+    outline: 2px solid currentColor;
+}

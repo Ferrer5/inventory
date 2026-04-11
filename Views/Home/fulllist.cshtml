@@ -56,7 +56,11 @@
               <div id="overlay-card-lower">
                 <form id="add-asset-box">
                   <p>Type</p>
-                  <input class="add-asset-input" type="text" name="type" required>
+                  <input type="hidden" name="type" id="type-item-input" value="">
+                  <div id="add-type-select">
+                      <p class="selected" id="type-selected">Select Type</p>
+                      <div class="option" style="display:none;"></div>
+                  </div>
                   <p>Tag</p>
                   <input class="add-asset-input" type="text" pattern="[A-Za-z0-9-]+" name="tag" required>
                   <p>Serial Number</p>
