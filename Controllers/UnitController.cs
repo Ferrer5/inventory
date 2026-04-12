@@ -30,35 +30,35 @@ public class UnitController : ControllerBase
         .Include(u => u.Peri).ThenInclude(p => p!.Powercord).ThenInclude(pc => pc!.Status)
         .ToListAsync();
 
-    var result = units.Select(u => new {
-        id = u.Id,
-        pc_set = "PC-" + u.Id.ToString("D3"),
-        room = u.Room,
-        monitor_id = u.MonitorId,
-        monitor = u.Monitor?.Tag,
-        monitor_status = u.Monitor?.Status?.Status1,
-        keyboard_id = u.KeyboardId,
-        keyboard = u.Keyboard?.Tag,
-        keyboard_status = u.Keyboard?.Status?.Status1,
-        mouse_id = u.MouseId,
-        mouse = u.Mouse?.Tag,
-        mouse_status = u.Mouse?.Status?.Status1,
-        peri_id = u.PeriId,
-        lan_id = u.Peri?.LanId,
-        lan = u.Peri?.Lan?.Tag,
-        lan_status = u.Peri?.Lan?.Status?.Status1,
-        avr_id = u.Peri?.AvrId,
-        avr = u.Peri?.Avr?.Tag,
-        avr_status = u.Peri?.Avr?.Status?.Status1,
-        hdmi_id = u.Peri?.HdmiId,
-        hdmi = u.Peri?.Hdmi?.Tag,
-        hdmi_status = u.Peri?.Hdmi?.Status?.Status1,
-        powercord_id = u.Peri?.PowercordId,
-        powercord = u.Peri?.Powercord?.Tag,
-        powercord_status = u.Peri?.Powercord?.Status?.Status1,
-    }).ToList();
+        var result = units.Select(u => new {
+            id = u.Id,
+            pc_set = "PC-" + u.Id.ToString("D3"),
+            room = u.Room,
+            monitor_id = u.MonitorId,
+            monitor = u.Monitor?.Tag,
+            monitor_status = u.Monitor?.Status?.Status1,
+            keyboard_id = u.KeyboardId,
+            keyboard = u.Keyboard?.Tag,
+            keyboard_status = u.Keyboard?.Status?.Status1,
+            mouse_id = u.MouseId,
+            mouse = u.Mouse?.Tag,
+            mouse_status = u.Mouse?.Status?.Status1,
+            peri_id = u.PeriId,
+            lan_id = u.Peri?.LanId,
+            lan = u.Peri?.Lan?.Tag,
+            lan_status = u.Peri?.Lan?.Status?.Status1,
+            avr_id = u.Peri?.AvrId,
+            avr = u.Peri?.Avr?.Tag,
+            avr_status = u.Peri?.Avr?.Status?.Status1,
+            hdmi_id = u.Peri?.HdmiId,
+            hdmi = u.Peri?.Hdmi?.Tag,
+            hdmi_status = u.Peri?.Hdmi?.Status?.Status1,
+            powercord_id = u.Peri?.PowercordId,
+            powercord = u.Peri?.Powercord?.Tag,
+            powercord_status = u.Peri?.Powercord?.Status?.Status1,
+        }).ToList();
 
-    return Ok(result);
+        return Ok(result);
 
     }
 
