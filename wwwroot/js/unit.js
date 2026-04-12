@@ -131,32 +131,10 @@ table.addEventListener('drop', async e => {
   const td = e.target.closest('td');
   if (!td || !editMode || td === dragSrc) return;
   if (td.cellIndex !== dragColIndex) return;
-<<<<<<< HEAD
-=======
-
-  const srcHTML = dragSrc.innerHTML;
-  dragSrc.innerHTML = td.innerHTML;
-  td.innerHTML = srcHTML;
-  table.querySelectorAll('td').forEach(c => c.classList.remove('drag-over'));
-
-  const unitAId = parseInt(dragSrc.closest('tr').dataset.unitId);
-  const unitBId = parseInt(td.closest('tr').dataset.unitId);
-
-  const headers = [...table.querySelectorAll('thead th')];
-  const column = headers[dragColIndex].textContent.trim().toLowerCase();
-
-  await fetch('/api/unit/swap', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ unitAId, unitBId, column })
-  });
-});
->>>>>>> af28daffd0430a80d18cc973d65b6405f65146c4
 
   const srcText = dragSrc.innerText.trim();
   const destText = td.innerText.trim();
 
-<<<<<<< HEAD
   showConfirm(
     'Are you sure to Swap?',
     '"' + srcText + '" and "' + destText + '" will be swapped.',
@@ -167,40 +145,6 @@ table.addEventListener('drop', async e => {
       table.querySelectorAll('td').forEach(c => c.classList.remove('drag-over'));
     }
   );
-=======
-  pullOutMode = !pullOutMode;
-  pullOutBtn.classList.toggle('active-edit', pullOutMode);
-  const cells = table.querySelectorAll('tbody td');
-  cells.forEach(td => td.classList.toggle('pullout-mode', pullOutMode));
-});
-
-table.addEventListener('click', async e => {
-  const td = e.target.closest('td');
-  if (!td) return;
-
-  if (e.target.classList.contains('plus-icon')) {
-    openPopup(td);
-    return;
-  }
-
-  if (!pullOutMode) return;
-  if (td.classList.contains('no-drag')) return;
-  if (td.classList.contains('pulled-out')) return; // already pulled out
-
-  td.dataset.original = td.innerHTML;
-  td.innerHTML = '<span class="plus-icon">+</span>';
-  td.classList.add('pulled-out');
-
-  const unitId = parseInt(td.closest('tr').dataset.unitId);
-  const headers = [...table.querySelectorAll('thead th')];
-  const column = headers[td.cellIndex].textContent.trim().toLowerCase();
-
-  await fetch('/api/unit/pullout', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ unitId, column })
-  });
->>>>>>> af28daffd0430a80d18cc973d65b6405f65146c4
 });
 
 async function openPopup(td) {
@@ -286,7 +230,6 @@ overlay.addEventListener('click', e => {
   if (e.target === overlay) closePopup();
 });
 
-<<<<<<< HEAD
 searchInput.addEventListener('input', () => {
   const query = searchInput.value.trim().toLowerCase();
   const rows = table.querySelectorAll('tbody tr');
@@ -302,41 +245,3 @@ searchInput.addEventListener('input', () => {
     row.style.display = match ? '' : 'none';
   });
 });
-=======
-async function loadUnits() {
-  const response = await fetch("/api/unit/list");
-  const data = await response.json();
-  const tbody = document.querySelector("table.units tbody");
-  tbody.innerHTML = "";
-
-  data.forEach(u => {
-    const row = document.createElement("tr");
-    row.dataset.unitId = u.id;
-
-    function makeCell(tag, status, noDrag = false) {
-    const td = document.createElement("td");
-    if (noDrag) td.classList.add("no-drag");
-    if (tag) {
-      td.innerHTML = `${tag} <span class="status-dot ${status ? status.toLowerCase() : ''}"></span>`;
-    } else {
-      td.innerHTML = `<span class="plus-icon">+</span>`;
-      td.classList.add('pulled-out');
-    }
-    return td;
-}
-
-    row.appendChild(Object.assign(document.createElement("td"), { textContent: u.pc_set, className: "no-drag" }));
-    row.appendChild(Object.assign(document.createElement("td"), { textContent: u.room ?? "-", className: "no-drag" }));
-    row.appendChild(makeCell(u.monitor, u.monitor_status));
-    row.appendChild(makeCell(u.keyboard, u.keyboard_status));
-    row.appendChild(makeCell(u.mouse, u.mouse_status));
-    row.appendChild(makeCell(u.lan, u.lan_status));
-    row.appendChild(makeCell(u.avr, u.avr_status));
-    row.appendChild(makeCell(u.hdmi, u.hdmi_status));
-    row.appendChild(makeCell(u.powercord, u.powercord_status));
-
-    tbody.appendChild(row);
-  });
-}
-loadUnits();
->>>>>>> af28daffd0430a80d18cc973d65b6405f65146c4
