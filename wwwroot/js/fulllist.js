@@ -257,6 +257,8 @@ function resetTabs() {
 let allData = [];
 let activeCategory = "All";
 let activeStatus = null;
+let currentPage = 1;
+const rowsPerPage = 20;
 
 function renderTable() {
     const tbody = document.getElementById("table-body");
@@ -276,12 +278,17 @@ function renderTable() {
         );
     }
 
-    filtered.forEach((entry, index) => {
+    // 👉 PAGINATION LOGIC
+    const start = (currentPage - 1) * rowsPerPage;
+    const end = start + rowsPerPage;
+    const paginatedData = filtered.slice(start, end);
+
+    paginatedData.forEach((entry, index) => {
         const d = entry.item;
         const row = document.createElement("tr");
 
         const no = document.createElement("td");
-        no.textContent = index + 1;
+        no.textContent = start + index + 1; // keeps numbering correct
         row.appendChild(no);
 
         const category = document.createElement("td");
@@ -309,7 +316,32 @@ function renderTable() {
 
         tbody.appendChild(row);
     });
+
+    renderPagination(filtered.length);
 }
+
+function renderPagination(totalItems) {
+    const totalPages = Math.ceil(totalItems / rowsPerPage);
+
+    document.getElementById("pageInfo").textContent =
+        `Page ${currentPage} of ${totalPages}`;
+
+    document.getElementById("prevPage").disabled = currentPage === 1;
+    document.getElementById("nextPage").disabled = currentPage === totalPages;
+}
+
+// BUTTON EVENTS
+document.getElementById("prevPage").addEventListener("click", () => {
+    if (currentPage > 1) {
+        currentPage--;
+        renderTable();
+    }
+});
+
+document.getElementById("nextPage").addEventListener("click", () => {
+    currentPage++;
+    renderTable();
+});
 
 async function makeform(type) {
     if (type === "item") {
@@ -359,6 +391,7 @@ async function loadCategories() {
         document.querySelectorAll("#category div").forEach(d => d.classList.remove("active-category"));
         allDiv.classList.add("active-category");
         activeCategory = "All";
+        currentPage = 1;
         renderTable();
     });
     categories.appendChild(allDiv);

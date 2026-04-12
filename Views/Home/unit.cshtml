@@ -76,7 +76,6 @@
     </div>
   </div>
 
-  <!-- Pull-out popup -->
   <div id="popup-overlay" class="popup-overlay">
     <div class="popup-box">
       <p class="popup-label">Enter new value</p>
@@ -84,6 +83,17 @@
       <div class="popup-actions">
         <button id="popup-cancel" class="popup-btn cancel">Cancel</button>
         <button id="popup-confirm" class="popup-btn confirm">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="confirm-overlay" class="popup-overlay">
+    <div class="popup-box">
+      <p class="popup-label" id="confirm-message">Are you sure?</p>
+      <p class="confirm-sub" id="confirm-sub"></p>
+      <div class="popup-actions">
+        <button id="confirm-no" class="popup-btn cancel">Cancel</button>
+        <button id="confirm-yes" class="popup-btn confirm">Yes, proceed</button>
       </div>
     </div>
   </div>
