@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using inventoryweb.Data;
 using inventoryweb.Models;
-using Microsoft.EntityFrameworkCore;
 using Monitor = inventoryweb.Models.Monitor;
 
 namespace inventoryweb.Controllers;
@@ -30,35 +30,35 @@ public class UnitController : ControllerBase
         .Include(u => u.Peri).ThenInclude(p => p!.Powercord).ThenInclude(pc => pc!.Status)
         .ToListAsync();
 
-    var result = units.Select(u => new {
-        id = u.Id,
-        pc_set = "PC-" + u.Id.ToString("D3"),
-        room = u.Room,
-        monitor_id = u.MonitorId,
-        monitor = u.Monitor?.Tag,
-        monitor_status = u.Monitor?.Status?.Status1,
-        keyboard_id = u.KeyboardId,
-        keyboard = u.Keyboard?.Tag,
-        keyboard_status = u.Keyboard?.Status?.Status1,
-        mouse_id = u.MouseId,
-        mouse = u.Mouse?.Tag,
-        mouse_status = u.Mouse?.Status?.Status1,
-        peri_id = u.PeriId,
-        lan_id = u.Peri?.LanId,
-        lan = u.Peri?.Lan?.Tag,
-        lan_status = u.Peri?.Lan?.Status?.Status1,
-        avr_id = u.Peri?.AvrId,
-        avr = u.Peri?.Avr?.Tag,
-        avr_status = u.Peri?.Avr?.Status?.Status1,
-        hdmi_id = u.Peri?.HdmiId,
-        hdmi = u.Peri?.Hdmi?.Tag,
-        hdmi_status = u.Peri?.Hdmi?.Status?.Status1,
-        powercord_id = u.Peri?.PowercordId,
-        powercord = u.Peri?.Powercord?.Tag,
-        powercord_status = u.Peri?.Powercord?.Status?.Status1,
-    }).ToList();
+        var result = units.Select(u => new {
+            id = u.Id,
+            pc_set = "PC-" + u.Id.ToString("D3"),
+            room = u.Room,
+            monitor_id = u.MonitorId,
+            monitor = u.Monitor?.Tag,
+            monitor_status = u.Monitor?.Status?.Status1,
+            keyboard_id = u.KeyboardId,
+            keyboard = u.Keyboard?.Tag,
+            keyboard_status = u.Keyboard?.Status?.Status1,
+            mouse_id = u.MouseId,
+            mouse = u.Mouse?.Tag,
+            mouse_status = u.Mouse?.Status?.Status1,
+            peri_id = u.PeriId,
+            lan_id = u.Peri?.LanId,
+            lan = u.Peri?.Lan?.Tag,
+            lan_status = u.Peri?.Lan?.Status?.Status1,
+            avr_id = u.Peri?.AvrId,
+            avr = u.Peri?.Avr?.Tag,
+            avr_status = u.Peri?.Avr?.Status?.Status1,
+            hdmi_id = u.Peri?.HdmiId,
+            hdmi = u.Peri?.Hdmi?.Tag,
+            hdmi_status = u.Peri?.Hdmi?.Status?.Status1,
+            powercord_id = u.Peri?.PowercordId,
+            powercord = u.Peri?.Powercord?.Tag,
+            powercord_status = u.Peri?.Powercord?.Status?.Status1,
+        }).ToList();
 
-    return Ok(result);
+        return Ok(result);
 
     }
 
@@ -156,49 +156,49 @@ public class UnitController : ControllerBase
                     .Select(m => new { id = m.Id, tag = m.Tag })
                     .ToListAsync();
                 return Ok(monitors);
-    
+
             case "keyboard":
                 var keyboards = await _context.Keyboards
                     .Where(k => !_context.Units.Any(u => u.KeyboardId == k.Id))
                     .Select(k => new { id = k.Id, tag = k.Tag })
                     .ToListAsync();
                 return Ok(keyboards);
-    
+
             case "mouse":
                 var mice = await _context.Mice
                     .Where(m => !_context.Units.Any(u => u.MouseId == m.Id))
                     .Select(m => new { id = m.Id, tag = m.Tag })
                     .ToListAsync();
                 return Ok(mice);
-    
+
             case "lan":
                 var lans = await _context.Lans
                     .Where(l => !_context.Peripernalia.Any(p => p.LanId == l.Id))
                     .Select(l => new { id = l.Id, tag = l.Tag })
                     .ToListAsync();
                 return Ok(lans);
-    
+
             case "avr":
                 var avrs = await _context.Avrs
                     .Where(a => !_context.Peripernalia.Any(p => p.AvrId == a.Id))
                     .Select(a => new { id = a.Id, tag = a.Tag })
                     .ToListAsync();
                 return Ok(avrs);
-    
+
             case "hdmi":
                 var hdmis = await _context.Hdmis
                     .Where(h => !_context.Peripernalia.Any(p => p.HdmiId == h.Id))
                     .Select(h => new { id = h.Id, tag = h.Tag })
                     .ToListAsync();
                 return Ok(hdmis);
-    
+
             case "powercord":
                 var powercords = await _context.Powercords
                     .Where(p => !_context.Peripernalia.Any(pp => pp.PowercordId == p.Id))
                     .Select(p => new { id = p.Id, tag = p.Tag })
                     .ToListAsync();
                 return Ok(powercords);
-    
+
             default:
                 return BadRequest("Unknown column");
         }

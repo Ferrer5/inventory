@@ -7,7 +7,7 @@ namespace inventoryweb.Controllers
     {
         public IActionResult Index()
         {
-            return View("unit");
+            return View("fulllist");
         }
     }
 }

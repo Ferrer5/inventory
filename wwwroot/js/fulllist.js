@@ -4,7 +4,6 @@ const optionsi = select_item_box.querySelector(".option");
 const selecti = select_item_box.querySelectorAll(".select");
 const status_inputi = document.getElementById("status-item-input");
 
-
 select_item_box.addEventListener("click", (a) => {
   a.stopPropagation();
   optionsi.style.display = optionsi.style.display === "none" ? "block" : "none"
@@ -22,13 +21,6 @@ document.addEventListener("click", (a) => {
     optionsi.style.display="none";
   }
 });
-
-
-
-
-
-
-
 
 const button_overlay = document.querySelector(".newasset");
 const overlay = document.getElementById("overlay");
@@ -56,10 +48,8 @@ button_overlay.addEventListener("click", (a) => {
   item.style.display = "block";
   unit.style.display = "none";
   save_data.style.display = "none";
-  discard_changes.style.display ="none";
+  discard_changes.style.display = "none";
 })
-
-
 
 tab.forEach(tabs => {
   tabs.addEventListener("click", () => {
@@ -71,30 +61,14 @@ tab.forEach(tabs => {
       save_data.style.display = "none";
       item.style.display = "block";
     }
-    else if (tabs.id ==="unit") {
-      item.style.display ="none"
+    else if (tabs.id === "unit") {
+      item.style.display = "none";
       save_data.style.display = "none";
       unit.style.display = "block";
+      initUnitDropdowns();
     }
   });
 });
-
-
-
-
-
-/*
-save_item.addEventListener("click", (e) =>{
-  e.preventDefault();
-  makeform("item");
-})
-
-save_unit.addEventListener("click", (e) => {
-  e.preventDefault();
-  e.stopPropagation();
-  makeform("unit");
-})
-*/
 
 let last_view = "item";
 
@@ -108,32 +82,23 @@ close.forEach(click => {
   });
 });
 
-
-
 cancel_save.addEventListener("click", (e) => {
   e.preventDefault();
   e.stopPropagation();
-  save_data.style.display ="none";
-  
+  save_data.style.display = "none";
   enableHeader();
-  
   if(last_view === "item") item.style.display = "block";
   else if(last_view === "unit") unit.style.display = "block";
 })
 
-
-
 back.addEventListener("click", (e) => {
   e.preventDefault();
-  discard_changes.style.display ="none"
-  
+  discard_changes.style.display = "none";
   enableHeader();
-  
   if(last_view === "item") item.style.display = "block";
   else if(last_view === "unit") unit.style.display = "block";
   else if(last_view === "save_data") save_data.style.display = "flex";
 })
-
 
 function hasInput() {
   const active_form = 
@@ -142,16 +107,12 @@ function hasInput() {
   
   if(!active_form) return false;
   
+  //  removed selectedu reference
   const hasTyped = [...active_form.querySelectorAll("input:not([type='hidden']):not([readonly])")]
                     .some(input => input.value.trim() !== "");
 
-  const dropdownChanged = selectedi.textContent.trim() === "Active" || 
-                          selectedu.textContent.trim() !== "1";
-
-  return hasTyped || dropdownChanged; 
-  
+  return hasTyped;
 }
-
 
 close.forEach(click => {
   click.addEventListener("click", (e) => {
@@ -166,7 +127,6 @@ close.forEach(click => {
       unit.style.display = "none";
       save_data.style.display = "none";
       discard_changes.style.display = "flex"; 
-      
       overlayHeader.classList.add("overlay-disabled");
     } else {
       resetTabs();
@@ -175,16 +135,12 @@ close.forEach(click => {
   });
 });
 
-
-
-
 save_item.addEventListener("click", (e) => {
   e.preventDefault();
   last_view = "item";
   item.style.display = "none";
   unit.style.display = "none";
   save_data.style.display = "flex";
-  
   overlayHeader.classList.add("overlay-disabled");
   makeform("item");
 });
@@ -195,58 +151,33 @@ save_unit.addEventListener("click", (e) => {
   unit.style.display = "none";
   item.style.display = "none";
   save_data.style.display = "flex";
-  
   overlayHeader.classList.add("overlay-disabled");
   makeform("unit");
 });
 
-
-
-
-
-const select_unit_box = document.getElementById("add-unit-select");
-const selectedu = select_unit_box.querySelector(".selected");
-const optionsu = select_unit_box.querySelector(".option");
-const selectu = select_unit_box.querySelectorAll(".select");
-const status_inputu = document.getElementById("status-unit-input");
-
-
-select_unit_box.addEventListener("click", (a) => {
-  a.stopPropagation();
-  optionsu.style.display = optionsu.style.display === "none" ? "block" : "none"
-})
-
-selectu.forEach(select => {
-  select.addEventListener("click", () => {
-    selectedu.textContent = select.textContent;
-    status_inputu.value = select.getAttribute("value");
-  });
-});
-
-document.addEventListener("click", (a) => {
-  if(!select_unit_box.contains(a.target)) {
-    optionsu.style.display="none";
-  }
-});
-
+//  removed old select_unit_box, selectedu, optionsu, selectu, status_inputu code
 
 confirm_discard.addEventListener("click", (a) => {
   a.preventDefault();
   
   document.querySelectorAll("#add-asset-box input, #add-unit-box input")
     .forEach(input => {
-    if(input.type !== "hidden" && !input.readOnly) input.value = "";
-  });
+      if(input.type !== "hidden" && !input.readOnly) input.value = "";
+    });
   
+  //  removed selectedu reset
   selectedi.textContent = "Inactive";
   status_inputi.value = "inactive";
-  selectedu.textContent = "1";
-  status_inputu.value = "1";
+
+  //  reset unit dropdowns
+  document.querySelectorAll('.unit-dropdown').forEach(d => {
+    d.querySelector('.unit-search').value = '';
+    d.querySelector('.unit-selected-id').value = '';
+    d.dataset.selectedId = '';
+  });
   
   resetTabs();
-  
   overlay.style.display = "none";
-  
 })
 
 function resetTabs() {
@@ -278,7 +209,6 @@ function renderTable() {
         );
     }
 
-    // 👉 PAGINATION LOGIC
     const start = (currentPage - 1) * rowsPerPage;
     const end = start + rowsPerPage;
     const paginatedData = filtered.slice(start, end);
@@ -288,7 +218,7 @@ function renderTable() {
         const row = document.createElement("tr");
 
         const no = document.createElement("td");
-        no.textContent = start + index + 1; // keeps numbering correct
+        no.textContent = start + index + 1;
         row.appendChild(no);
 
         const category = document.createElement("td");
@@ -322,15 +252,11 @@ function renderTable() {
 
 function renderPagination(totalItems) {
     const totalPages = Math.ceil(totalItems / rowsPerPage);
-
-    document.getElementById("pageInfo").textContent =
-        `Page ${currentPage} of ${totalPages}`;
-
+    document.getElementById("pageInfo").textContent = `Page ${currentPage} of ${totalPages}`;
     document.getElementById("prevPage").disabled = currentPage === 1;
     document.getElementById("nextPage").disabled = currentPage === totalPages;
 }
 
-// BUTTON EVENTS
 document.getElementById("prevPage").addEventListener("click", () => {
     if (currentPage > 1) {
         currentPage--;
@@ -367,12 +293,57 @@ async function makeform(type) {
                 document.getElementById("type-selected").textContent = "Select Type";
                 selectedi.textContent = "Inactive";
                 status_inputi.value = "inactive";
-
                 overlay.style.display = "none";
                 resetTabs();
                 await loadData();
             } else {
                 alert("Failed to save item.");
+            }
+        }, { once: true });
+    }
+    else if (type === "unit") {
+        const payload = {
+            room: parseInt(document.getElementById('unit-room').value) || null,
+            monitorId: parseInt(document.querySelector('.unit-dropdown[data-column="monitor"] .unit-selected-id').value) || null,
+            keyboardId: parseInt(document.querySelector('.unit-dropdown[data-column="keyboard"] .unit-selected-id').value) || null,
+            mouseId: parseInt(document.querySelector('.unit-dropdown[data-column="mouse"] .unit-selected-id').value) || null,
+            lanId: parseInt(document.querySelector('.unit-dropdown[data-column="lan"] .unit-selected-id').value) || null,
+            avrId: parseInt(document.querySelector('.unit-dropdown[data-column="avr"] .unit-selected-id').value) || null,
+            hdmiId: parseInt(document.querySelector('.unit-dropdown[data-column="hdmi"] .unit-selected-id').value) || null,
+            powercordId: parseInt(document.querySelector('.unit-dropdown[data-column="powercord"] .unit-selected-id').value) || null,
+        };
+
+        const hasAnyValue = payload.room || payload.monitorId || payload.keyboardId ||
+                            payload.mouseId || payload.lanId || payload.avrId ||
+                            payload.hdmiId || payload.powercordId;
+
+        if (!hasAnyValue) {
+            alert("Please fill in at least one field.");
+            save_data.style.display = "none";
+            enableHeader();
+            unit.style.display = "block";
+            return;
+        }
+
+        const confirm_save = document.getElementById("confirm-save-unit");
+        confirm_save.addEventListener("click", async () => {
+            const response = await fetch("/api/registerunit/addunit", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+
+            if (response.ok) {
+                document.getElementById('unit-room').value = '';
+                document.querySelectorAll('.unit-dropdown').forEach(d => {
+                    d.querySelector('.unit-search').value = '';
+                    d.querySelector('.unit-selected-id').value = '';
+                    d.dataset.selectedId = '';
+                });
+                overlay.style.display = "none";
+                resetTabs();
+            } else {
+                alert("Failed to save unit.");
             }
         }, { once: true });
     }
@@ -403,6 +374,7 @@ async function loadCategories() {
             document.querySelectorAll("#category div").forEach(d => d.classList.remove("active-category"));
             div.classList.add("active-category");
             activeCategory = categ.name;
+            currentPage = 1;
             renderTable();
         });
         categories.appendChild(div);
@@ -461,3 +433,61 @@ document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defec
         renderTable();
     });
 });
+
+async function initUnitDropdowns() {
+    const idRes = await fetch('/api/registerunit/nextid');
+    const idData = await idRes.json();
+    document.getElementById('unit-no').value = String(idData.nextId).padStart(3, '0');
+
+    const dropdowns = document.querySelectorAll('.unit-dropdown');
+    for (const dropdown of dropdowns) {
+        const column = dropdown.dataset.column;
+        const searchInput = dropdown.querySelector('.unit-search');
+        const optionsDiv = dropdown.querySelector('.unit-dropdown-options');
+        const hiddenInput = dropdown.querySelector('.unit-selected-id');
+
+        const res = await fetch(`/api/unit/available/${column}`);
+        const items = await res.json();
+
+        //  remove old listeners by cloning
+        const newSearchInput = searchInput.cloneNode(true);
+        searchInput.parentNode.replaceChild(newSearchInput, searchInput);
+
+        function renderOptions(filter = '') {
+            optionsDiv.innerHTML = '';
+            const filtered = items.filter(i => i.tag && i.tag.toLowerCase().includes(filter.toLowerCase()));
+            
+            if (filtered.length === 0) {
+                optionsDiv.innerHTML = '<div class="unit-option-empty">No items available</div>';
+            }
+
+            filtered.forEach(item => {
+                const div = document.createElement('div');
+                div.classList.add('unit-option');
+                div.textContent = item.tag;
+                div.addEventListener('click', () => {
+                    newSearchInput.value = item.tag;
+                    hiddenInput.value = item.id;
+                    dropdown.dataset.selectedId = item.id;
+                    optionsDiv.style.display = 'none';
+                });
+                optionsDiv.appendChild(div);
+            });
+
+            optionsDiv.style.display = filtered.length > 0 || filter ? 'block' : 'none';
+        }
+
+        newSearchInput.addEventListener('focus', () => renderOptions(newSearchInput.value));
+        newSearchInput.addEventListener('input', () => {
+            hiddenInput.value = '';
+            dropdown.dataset.selectedId = '';
+            renderOptions(newSearchInput.value);
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!dropdown.contains(e.target)) {
+                optionsDiv.style.display = 'none';
+            }
+        });
+    }
+}
