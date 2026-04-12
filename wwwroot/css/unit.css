@@ -194,6 +194,26 @@ tr:hover td {
   vertical-align: middle;
 }
 
+.status-dot.active {
+  background-color: #16a34a; /* green */
+}
+
+.status-dot.inactive {
+  background-color: #9ca3af; /* gray */
+}
+
+.status-dot.defect {
+  background-color: #dc2626; /* red */
+}
+
+.status-dot.stored {
+  background-color: #f59e0b; /* yellow */
+}
+
+.status-dot.used {
+  background-color: #16a34a; /* green - same as active */
+}
+
 .side-icon-btn.active-edit {
   background: #e8f0fe;
   box-shadow: 0 0 0 2px #4285f4;
