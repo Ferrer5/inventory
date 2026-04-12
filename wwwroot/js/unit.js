@@ -6,50 +6,24 @@ const overlay = document.getElementById('popup-overlay');
 const popupInput = document.getElementById('popup-input');
 const popupConfirm = document.getElementById('popup-confirm');
 const popupCancel = document.getElementById('popup-cancel');
-const confirmOverlay = document.getElementById('confirm-overlay');
-const confirmMessage = document.getElementById('confirm-message');
-const confirmSub = document.getElementById('confirm-sub');
-const confirmYes = document.getElementById('confirm-yes');
-const confirmNo = document.getElementById('confirm-no');
+
 let editMode = false;
 let pullOutMode = false;
 let dragSrc = null;
 let dragColIndex = null;
 let activeTd = null;
 
-function showConfirm(message, sub, onConfirm) {
-  confirmMessage.textContent = message;
-  confirmSub.textContent = sub;
-  confirmOverlay.classList.add('active');
-
-  const cleanup = () => {
-    confirmOverlay.classList.remove('active');
-    confirmYes.removeEventListener('click', onYes);
-    confirmNo.removeEventListener('click', onNo);
-    confirmOverlay.removeEventListener('click', onOutside);
-  };
-
-  const onYes = () => { cleanup(); onConfirm(); };
-  const onNo = () => cleanup();
-  const onOutside = e => { if (e.target === confirmOverlay) cleanup(); };
-
-  confirmYes.addEventListener('click', onYes);
-  confirmNo.addEventListener('click', onNo);
-  confirmOverlay.addEventListener('click', onOutside);
-}
-
 editBtn.addEventListener('click', () => {
   if (pullOutMode) {
     pullOutMode = false;
     pullOutBtn.classList.remove('active-edit');
-    table.querySelectorAll('tbody td').forEach(td =>
-      td.classList.remove('pullout-mode', 'pulled-out')
-    );
+    table.querySelectorAll('tbody td').forEach(td => td.classList.remove('pullout-mode', 'pulled-out'));
   }
 
   editMode = !editMode;
   editBtn.classList.toggle('active-edit', editMode);
-  table.querySelectorAll('tbody td').forEach(td => {
+  const cells = table.querySelectorAll('tbody td');
+  cells.forEach(td => {
     if (editMode) {
       if (!td.classList.contains('no-drag')) {
         td.setAttribute('draggable', 'true');
@@ -60,46 +34,6 @@ editBtn.addEventListener('click', () => {
       td.classList.remove('draggable', 'drag-over');
     }
   });
-});
-
-pullOutBtn.addEventListener('click', () => {
-  if (editMode) {
-    editMode = false;
-    editBtn.classList.remove('active-edit');
-    table.querySelectorAll('tbody td').forEach(td => {
-      td.removeAttribute('draggable');
-      td.classList.remove('draggable', 'drag-over');
-    });
-  }
-
-  pullOutMode = !pullOutMode;
-  pullOutBtn.classList.toggle('active-edit', pullOutMode);
-  table.querySelectorAll('tbody td').forEach(td =>
-    td.classList.toggle('pullout-mode', pullOutMode)
-  );
-});
-
-table.addEventListener('click', e => {
-  const td = e.target.closest('td');
-  if (!td) return;
-
-  if (e.target.classList.contains('plus-icon')) {
-    openPopup(td);
-    return;
-  }
-
-  if (!pullOutMode) return;
-  if (!td.classList.contains('pulled-out')) {
-    showConfirm(
-      'Pull out?',
-      '"' + td.innerText.trim() + '" will be removed',
-      () => {
-        td.dataset.original = td.innerHTML;
-        td.innerHTML = '<span class="plus-icon">+</span>';
-        td.classList.add('pulled-out');
-      }
-    );
-  }
 });
 
 table.addEventListener('dragstart', e => {
@@ -132,19 +66,66 @@ table.addEventListener('drop', async e => {
   if (!td || !editMode || td === dragSrc) return;
   if (td.cellIndex !== dragColIndex) return;
 
-  const srcText = dragSrc.innerText.trim();
-  const destText = td.innerText.trim();
+  const srcHTML = dragSrc.innerHTML;
+  dragSrc.innerHTML = td.innerHTML;
+  td.innerHTML = srcHTML;
+  table.querySelectorAll('td').forEach(c => c.classList.remove('drag-over'));
 
-  showConfirm(
-    'Are you sure to Swap?',
-    '"' + srcText + '" and "' + destText + '" will be swapped.',
-    () => {
-      const srcHTML = dragSrc.innerHTML;
-      dragSrc.innerHTML = td.innerHTML;
-      td.innerHTML = srcHTML;
-      table.querySelectorAll('td').forEach(c => c.classList.remove('drag-over'));
-    }
-  );
+  const unitAId = parseInt(dragSrc.closest('tr').dataset.unitId);
+  const unitBId = parseInt(td.closest('tr').dataset.unitId);
+
+  const headers = [...table.querySelectorAll('thead th')];
+  const column = headers[dragColIndex].textContent.trim().toLowerCase();
+
+  await fetch('/api/unit/swap', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ unitAId, unitBId, column })
+  });
+});
+
+pullOutBtn.addEventListener('click', () => {
+  if (editMode) {
+    editMode = false;
+    editBtn.classList.remove('active-edit');
+    table.querySelectorAll('tbody td').forEach(td => {
+      td.removeAttribute('draggable');
+      td.classList.remove('draggable', 'drag-over');
+    });
+  }
+
+  pullOutMode = !pullOutMode;
+  pullOutBtn.classList.toggle('active-edit', pullOutMode);
+  const cells = table.querySelectorAll('tbody td');
+  cells.forEach(td => td.classList.toggle('pullout-mode', pullOutMode));
+});
+
+table.addEventListener('click', async e => {
+  const td = e.target.closest('td');
+  if (!td) return;
+
+  if (e.target.classList.contains('plus-icon')) {
+    openPopup(td);
+    return;
+  }
+
+  if (!pullOutMode) return;
+  if (td.classList.contains('no-drag')) return;
+  if (td.classList.contains('pulled-out')) return; // already pulled out
+
+  td.dataset.original = td.innerHTML;
+  td.innerHTML = '<span class="plus-icon">+</span>';
+  td.classList.add('pulled-out');
+
+  const unitId = parseInt(td.closest('tr').dataset.unitId);
+  const headers = [...table.querySelectorAll('thead th')];
+  const column = headers[td.cellIndex].textContent.trim().toLowerCase();
+
+  await fetch('/api/unit/pullout', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ unitId, column })
+  });
 });
 
 async function openPopup(td) {
@@ -230,18 +211,39 @@ overlay.addEventListener('click', e => {
   if (e.target === overlay) closePopup();
 });
 
-searchInput.addEventListener('input', () => {
-  const query = searchInput.value.trim().toLowerCase();
-  const rows = table.querySelectorAll('tbody tr');
+async function loadUnits() {
+  const response = await fetch("/api/unit/list");
+  const data = await response.json();
+  const tbody = document.querySelector("table.units tbody");
+  tbody.innerHTML = "";
 
-  rows.forEach(row => {
-    if (!query) {
-      row.style.display = '';
-      return;
+  data.forEach(u => {
+    const row = document.createElement("tr");
+    row.dataset.unitId = u.id;
+
+    function makeCell(tag, status, noDrag = false) {
+    const td = document.createElement("td");
+    if (noDrag) td.classList.add("no-drag");
+    if (tag) {
+      td.innerHTML = `${tag} <span class="status-dot ${status ? status.toLowerCase() : ''}"></span>`;
+    } else {
+      td.innerHTML = `<span class="plus-icon">+</span>`;
+      td.classList.add('pulled-out');
     }
-    const match = Array.from(row.querySelectorAll('td')).some(td =>
-      td.innerText.trim().toLowerCase().includes(query)
-    );
-    row.style.display = match ? '' : 'none';
+    return td;
+}
+
+    row.appendChild(Object.assign(document.createElement("td"), { textContent: u.pc_set, className: "no-drag" }));
+    row.appendChild(Object.assign(document.createElement("td"), { textContent: u.room ?? "-", className: "no-drag" }));
+    row.appendChild(makeCell(u.monitor, u.monitor_status));
+    row.appendChild(makeCell(u.keyboard, u.keyboard_status));
+    row.appendChild(makeCell(u.mouse, u.mouse_status));
+    row.appendChild(makeCell(u.lan, u.lan_status));
+    row.appendChild(makeCell(u.avr, u.avr_status));
+    row.appendChild(makeCell(u.hdmi, u.hdmi_status));
+    row.appendChild(makeCell(u.powercord, u.powercord_status));
+
+    tbody.appendChild(row);
   });
-});
+}
+loadUnits();
