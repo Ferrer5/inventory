@@ -6,6 +6,8 @@ const overlay = document.getElementById('popup-overlay');
 const popupInput = document.getElementById('popup-input');
 const popupConfirm = document.getElementById('popup-confirm');
 const popupCancel = document.getElementById('popup-cancel');
+
+// Confirmation modal
 const confirmOverlay = document.getElementById('confirm-overlay');
 const confirmMessage = document.getElementById('confirm-message');
 const confirmYes = document.getElementById('confirm-yes');
@@ -17,6 +19,7 @@ let dragSrc = null;
 let dragColIndex = null;
 let activeTd = null;
 
+// ── Confirmation modal ────────────────────────────────────────
 function showConfirm(message, onConfirm) {
   confirmMessage.textContent = message;
   confirmOverlay.classList.add('active');
@@ -37,6 +40,7 @@ function showConfirm(message, onConfirm) {
   confirmOverlay.addEventListener('click', onOutside);
 }
 
+// ── Edit / drag mode ──────────────────────────────────────────
 editBtn.addEventListener('click', () => {
   if (pullOutMode) {
     pullOutMode = false;
@@ -92,8 +96,18 @@ table.addEventListener('drop', e => {
 
   showConfirm('Swap these values?', async () => {
     const srcHTML = dragSrc.innerHTML;
-    dragSrc.innerHTML = td.innerHTML;
+    const destHTML = td.innerHTML;
+    const srcPulled = dragSrc.classList.contains('pulled-out');
+    const destPulled = td.classList.contains('pulled-out');
+
+    dragSrc.innerHTML = destHTML;
     td.innerHTML = srcHTML;
+
+    dragSrc.classList.toggle('pulled-out', destPulled);
+    dragSrc.style.textAlign = destPulled ? 'center' : '';
+    td.classList.toggle('pulled-out', srcPulled);
+    td.style.textAlign = srcPulled ? 'center' : '';
+
     table.querySelectorAll('td').forEach(c => c.classList.remove('drag-over'));
 
     const unitAId = parseInt(dragSrc.closest('tr').dataset.unitId);
@@ -109,6 +123,7 @@ table.addEventListener('drop', e => {
   });
 });
 
+// ── Pull-out mode ─────────────────────────────────────────────
 pullOutBtn.addEventListener('click', () => {
   if (editMode) {
     editMode = false;
@@ -125,6 +140,7 @@ pullOutBtn.addEventListener('click', () => {
   cells.forEach(td => td.classList.toggle('pullout-mode', pullOutMode));
 });
 
+// ── Cell click (pull-out) ─────────────────────────────────────
 table.addEventListener('click', e => {
   const td = e.target.closest('td');
   if (!td) return;
@@ -155,6 +171,7 @@ table.addEventListener('click', e => {
   });
 });
 
+// ── Value popup ───────────────────────────────────────────────
 function openPopup(td) {
   activeTd = td;
   popupInput.value = '';
@@ -196,6 +213,7 @@ overlay.addEventListener('click', e => {
   if (e.target === overlay) closePopup();
 });
 
+// ── Search filter ─────────────────────────────────────────────
 searchInput.addEventListener('input', () => {
   const query = searchInput.value.trim().toLowerCase();
   const rows = table.querySelectorAll('tbody tr');
@@ -212,6 +230,7 @@ searchInput.addEventListener('input', () => {
   });
 });
 
+// ── Load units ────────────────────────────────────────────────
 async function loadUnits() {
   const response = await fetch("/api/unit/list");
   const data = await response.json();
