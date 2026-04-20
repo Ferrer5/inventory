@@ -84,7 +84,7 @@ h1 {
   margin: 16px;
 }
 
-
+/* ── Tab bar ─────────────────────────────────────────────────── */
 .tab-bar {
   display: flex;
   align-items: center;
@@ -146,6 +146,7 @@ h1 {
   color: #fff;
 }
 
+/* ── Section divider ─────────────────────────────────────────── */
 .section-divider {
   display: flex;
   align-items: center;
@@ -163,6 +164,7 @@ h1 {
   background: #E5E7EB;
 }
 
+/* ── Items grid ──────────────────────────────────────────────── */
 .items-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
@@ -263,6 +265,7 @@ h1 {
   background: #444;
 }
 
+/* ── Borrow table ────────────────────────────────────────────── */
 .borrow-table {
   width: 100%;
   border-collapse: collapse;
@@ -295,6 +298,7 @@ h1 {
   background: #fafafa;
 }
 
+/* Year separator */
 .year-separator td {
   text-align: center;
   font-size: 12px;
@@ -338,5 +342,3 @@ h1 {
   background: #e0f2fe;
   color: #075985;
 }
-
-/*yowe*/
