@@ -7,7 +7,7 @@ namespace inventoryweb.Controllers
     {
         public IActionResult Index()
         {
-            return View("Borrow");
+            return View("borrow");
         }
     }
 }
