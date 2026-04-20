@@ -68,18 +68,15 @@ p {
 }
 
 
-#main-content{
-  margin:16px;
-  width:100%;
-  box-shadow:0 3px 7px 0 rgba(0,0,0,.25);
-  border:.6px solid #DCDCDD;
-  border-radius:16px;
-  height: 100%;
-  max-height: 651px;
-  
-  
+#main-content {
+  margin: 16px;
+  width: 100%;
+  max-height: 860px;
+  overflow-y: auto;
+  box-shadow: 0 3px 7px 0 rgba(0, 0, 0, .25);
+  border: .6px solid #DCDCDD;
+  border-radius: 16px;
 }
-
 
 #main-content-header .MCHleft {
   display:flex;
@@ -438,13 +435,11 @@ p {
 
 #table{
   width:100%;
-  max-height:536px;
   overflow:hidden;
 }
 
 #table tbody {
   display:block;
-  max-height:436px;   
   overflow-y:auto;
 }
 

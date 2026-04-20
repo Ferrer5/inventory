@@ -5,7 +5,6 @@ const itemsGrid = document.getElementById('items-grid');
 
 let activeFilter = 'pending';
 
-// ── Tab switching ─────────────────────────────────────────────
 const recordFilters = document.getElementById('record-filters');
 
 tabBtns.forEach(btn => {
@@ -23,7 +22,6 @@ tabBtns.forEach(btn => {
   });
 });
 
-// ── Filter buttons ────────────────────────────────────────────
 filterBtns.forEach(btn => {
   btn.addEventListener('click', () => {
     filterBtns.forEach(b => b.classList.remove('active'));
@@ -33,7 +31,6 @@ filterBtns.forEach(btn => {
   });
 });
 
-// ── Items grid ────────────────────────────────────────────────
 async function loadItems() {
   const response = await fetch('/api/borrow/items');
   const data = await response.json();
@@ -53,7 +50,6 @@ async function loadItems() {
   });
 }
 
-// ── Records table ─────────────────────────────────────────────
 function makeYearSeparator(year, colCount) {
   const tr = document.createElement('tr');
   tr.classList.add('year-separator');

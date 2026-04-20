@@ -369,9 +369,8 @@ td.pulled-out {
 }
 
 .popup-btn.red {
-  background: #ffffff;
-  color: #fff;
-  border-color: #ffffff;
+  background: #f5f5f5;
+  color: #555;
 }
 
 .popup-btn.red:hover {

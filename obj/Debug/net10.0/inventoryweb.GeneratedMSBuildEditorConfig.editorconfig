@@ -26,6 +26,10 @@ build_property.EnableCodeStyleSeverity =
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSG9tZVxib3Jyb3cuY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 
 
+[C:/Users/jaymark.pimentel/inventory/Views/Home/dashboard.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSG9tZVxkYXNoYm9hcmQuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
 [C:/Users/jaymark.pimentel/inventory/Views/Home/fulllist.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSG9tZVxmdWxsbGlzdC5jc2h0bWw=
 build_metadata.AdditionalFiles.CssScope = 
