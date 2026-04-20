@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Borrow</title>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="~/css/borrow.css">
+</head>
+<body>
+  <header>
+    <div class="left">
+      <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQd6n8vViTIwVsxFd540-Ai8MLg9SV5HXUCWg&s" alt="logo" style="border-radius:20px; height:40px; width:40px;">
+      <h1>CTU - GINATILAN EXTENSION CAMPUS</h1>
+    </div>
+    <img src="https://cdn-icons-png.flaticon.com/512/3239/3239948.png" alt="calendar" style="height:20px; width:20px; filter:invert(100%);">
+  </header>
+
+  <div class="main">
+    <nav class="sidebar">
+      <div class="nav-btn">
+        <img src="https://cdn-icons-png.flaticon.com/512/1828/1828765.png" alt="Dashboard">
+      </div>
+      <div class="nav-btn">
+        <img src="https://cdn-icons-png.flaticon.com/512/9741/9741124.png" alt="Full List">
+      </div>
+      <div class="nav-btn">
+        <img src="https://cdn-icons-png.flaticon.com/512/3576/3576777.png" alt="Unit">
+      </div>
+      <div class="nav-btn">
+        <img src="https://cdn-icons-png.flaticon.com/512/1321/1321938.png" alt="Report">
+      </div>
+      <div class="nav-btn active-nav">
+        <img src="https://cdn-icons-png.flaticon.com/512/5525/5525088.png" alt="Borrow">
+      </div>
+    </nav>
+
+    <div class="content">
+      <div class="tab-bar">
+        <div class="tab-left">
+          <button class="tab-btn" id="tab-items" data-tab="items">
+            Items
+            <span class="tab-count" id="count-items">0</span>
+          </button>
+          <button class="tab-btn active" id="tab-record" data-tab="record">
+            Record
+            <span class="tab-count" id="count-records">0</span>
+          </button>
+        </div>
+        <div class="tab-right" id="record-filters">
+          <button class="filter-btn" data-filter="request">Request <span class="filter-count" id="fc-request">0</span></button>
+          <button class="filter-btn active" data-filter="pending">Pending Return <span class="filter-count" id="fc-pending">0</span></button>
+          <button class="filter-btn" data-filter="returned">Returned <span class="filter-count" id="fc-returned">0</span></button>
+          <button class="add-record-btn" id="add-record-btn">Add new Record</button>
+        </div>
+      </div>
+
+      <div id="tab-items-content" class="tab-content" style="display:none;">
+        <div class="section-divider"><span>Available Units</span></div>
+        <div class="items-grid" id="items-grid"></div>
+      </div>
+
+      <div id="tab-record-content" class="tab-content">
+
+        <div class="table-wrap">
+          <table class="borrow-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>ID Number</th>
+                <th>Year &amp; Section</th>
+                <th>Issued Item</th>
+                <th>Quantity</th>
+                <th>Status</th>
+                <th>Date Issued</th>
+                <th>Date of Return</th>
+                <th>Released By</th>
+              </tr>
+            </thead>
+            <tbody id="borrow-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="~/js/borrow.js"></script>
+</body>
+</html>
