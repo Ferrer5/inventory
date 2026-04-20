@@ -196,12 +196,12 @@ p {
 
 
 #right_panel_dashboard {
-  position: fixed;
-  top: 65px;
-  right: 0;
-  width: 320px;
-  background: white;
-  z-index: 100;
+  position:fixed;
+  top:65px;
+  right:20px;
+  width:320px;
+  background:white;
+  z-index:100;
 }
 
 #item_mapping {
@@ -224,14 +224,21 @@ p {
 
 #item_mapping_header {
   display:flex;
-  margin:8px 0;
+  padding:10px 0 14px 0;
   gap:32px;
+  text-align:center;
+}
+
+#item_mapping_header {
+  margin:0;
+  flex:1;
+  text-align:center;
 }
 
 #item_mapping_header .room_label {
   margin-left:16px;
+  
 }
-
 #item_mapping_content table {
   width: 100%;
   table-layout:fixed;
@@ -240,14 +247,14 @@ p {
 
 #item_mapping_content {
   
-  height:230px;
-  max-height:230px;
+  height:250px;
+  max-height:250px;
   overflow-y:auto;
 }
 
 #item_mapping_content th {
   
-  font-family:var(--fontp);
+  
   font-weight:100;
   font-size:12px;
   color:#636363;
@@ -265,6 +272,8 @@ p {
 #item_mapping_content th:nth-child(1),
 #item_mapping_content td:nth-child(1){
   width:10%;
+  color: #616161;
+  
 }
 
 #item_mapping_content th:nth-child(2),
@@ -280,4 +289,34 @@ p {
 #item_mapping_content th:nth-child(4),
 #item_mapping_content td:nth-child(4){
   width:30%;
+}
+
+#button-container-swithcher {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+}
+
+#button-container-swithcher > div {
+  display: inline-flex;
+  background: #ffffff;
+  border-radius: 40px;
+  gap: 6px;
+}
+
+.toggle-btn { 
+  border:none; 
+  background:transparent;
+  padding:10px; 
+  border-radius:30px; 
+  font-size:15px; 
+  cursor:pointer; 
+  color:#000; 
+  transition:all 0.2s ease;
+} 
+
+.toggle-btn.active {
+  background:#2f2f2f; 
+  color:#fff; 
 }
