@@ -114,11 +114,16 @@ p {
   gap:32px;
   margin-top:43px;
   margin-left:55px;
-  margin-right:290px;
+}
+
+#right_panel_spacer {
+  width: 320px;   /* same as fixed panel */
+  flex-shrink: 0; /* prevents shrinking */
 }
 
 #statcards {
-  display:flex;
+  display:grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap:50px;
 }
 
