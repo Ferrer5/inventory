@@ -1,5 +1,6 @@
 using inventoryweb.Data;
 using Microsoft.EntityFrameworkCore;
+using inventoryweb.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,7 +16,21 @@ builder.Services.AddDbContext<AppDbContext>(options =>
         ServerVersion.AutoDetect(builder.Configuration.GetConnectionString("DefaultConnection"))
     ));
 
+builder.Services.AddControllers();
+builder.Services.AddCors(options => {
+    options.AddPolicy("AllowAll", policy =>
+        policy.AllowAnyOrigin()
+              .AllowAnyMethod()
+              .AllowAnyHeader());
+});
+
 var app = builder.Build();
+
+var connStr = builder.Configuration.GetConnectionString("DefaultConnection");
+_ = ReservationChecker.Start(connStr!);
+
+app.UseCors("AllowAll");
+app.MapControllers();
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
