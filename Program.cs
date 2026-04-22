@@ -43,6 +43,18 @@ app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
 
+app.UseExceptionHandler(errorApp =>
+{
+    errorApp.Run(async context =>
+    {
+        context.Response.ContentType = "application/json";
+        var ex = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>();
+        await context.Response.WriteAsync(
+            System.Text.Json.JsonSerializer.Serialize(new { error = ex?.Error.Message })
+        );
+    });
+});
+
 app.UseAuthorization();
 
 app.MapStaticAssets();
