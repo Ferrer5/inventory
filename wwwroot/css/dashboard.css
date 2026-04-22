@@ -321,13 +321,25 @@ p {
 }
 
 #button-container-swithcher > div {
+  position:relative;
   display: inline-flex;
   background: #ffffff;
+  border:1px solid #F2F2F2;
   border-radius: 40px;
   gap: 6px;
 }
 
+#button-container-switcher .slider {
+  position:absolute;
+  width:50%;
+  height:100%;
+  background:#2f2f2f;
+  border-radius:30px;
+  transition:transform 0.3s ease;
+}
+
 .toggle-btn { 
+  z-index:1;
   border:none; 
   background:transparent;
   padding:10px; 
@@ -339,7 +351,6 @@ p {
 } 
 
 .toggle-btn.active {
-  background:#2f2f2f; 
   color:#fff; 
 }
 
