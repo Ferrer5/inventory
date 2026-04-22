@@ -133,8 +133,8 @@ p {
 }
 
 
-#right_panel_spacer {
-  width: 320px; 
+#right_panel_spacer{
+  width:290px; 
   flex-shrink: 0; 
 }
 
@@ -331,7 +331,6 @@ p {
 #button-container-swithcher .slider {
   z-index:0;
   position:absolute;
-
   width:50%;
   height:100%;
   background:#2f2f2f;
@@ -355,18 +354,18 @@ p {
   color:#fff; 
 }
 
-#request .header {
+#request .header, #return .header {
   display:flex;
   align-items:center;
   margin-top:10px;
 }
 
-#request .header img {
+#request .header img, #return .header img {
   height:37px;
-  weight:37px;
+  width:37px;
 }
 
-#request .header p {
+#request .header p, #return .header p {
   font-family:var(--fontp);
   font-size:19px;
   margin:0;
@@ -374,13 +373,13 @@ p {
   padding:0 0 0 6px;
 }
 
-#request .header .seemore {
+#request .header .seemore, #return .header .seemore {
   font-size:13px;
   font-weight:100;
   color:#7B7B7B;
 }
 
-#request .lower {
+#request .lower , #return .lower {
   max-height: 420px;
   overflow-y: auto;
   padding:0 8px;
@@ -388,7 +387,7 @@ p {
 }
 
 
-#request .lower th {
+#request .lower th, #return .lower th {
   position:sticky;
   background:white;
   z-index:10;
@@ -396,7 +395,7 @@ p {
 }
 
 
-#request .lower table {
+#request .lower table, #return .lower table {
   table-layout:fixed;
   width:100%;
   border-collapse:separate;
@@ -404,7 +403,7 @@ p {
   
 }
 
-#request .lower th{
+#request .lower th, #return .lower th {
   text-align:left;
   font-weight:100;
   color:#434343;
@@ -414,19 +413,18 @@ p {
 
 }
 
-#pending_request tr {
+#pending_request tr, #pending_return tr {
   box-shadow:0 1px 3px rgba(0,0,0,.25);
   border-radius:8px;
   
 }
 
-#request .lower th:first-child {
+#request .lower th:first-child, #return .lower th:first-child {
   padding-right:25px;
   padding-left:8px;
 }
 
-#pending_request td {
-  box-shadow-top:0 1px 3px;
+#pending_request td, #pending_return td {
   padding:10px 0 10px 8px;
   font-size:14px;
 }

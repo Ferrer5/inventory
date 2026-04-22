@@ -44,10 +44,9 @@ roomdata.forEach(data => {
 const buttons = document.querySelectorAll(".toggle-btn");
 const slider = document.querySelector(".slider");
 const pending_list = document.getElementById("request");
+const return_list = document.getElementById("return");
 
-
-
-
+return_list.style.display = "none";
 
   buttons.forEach((btn,index )=> {
     btn.addEventListener('click', () => {
@@ -56,7 +55,13 @@ const pending_list = document.getElementById("request");
       slider.style.transform = `translateX(${index * 100}%)`;
 
 
-      pending_list.style.display = "none";
+      if(index === 0) {
+        pending_list.style.display = "block";
+        return_list.style.display = "none";
+      } else {
+        return_list.style.display = "block";
+        pending_list.style.display = "none";
+      }
 
     });
   });
@@ -93,5 +98,33 @@ temp_data.forEach(data => {
 })
 
 
+const temp_data2 = [{name:"clydes limbaga", item:"HDMI", date:"01-12-26"}, 
+    {name:"clydes limbaga", item:"HDMI", date:"01-12-26"}, {name:"clydes limbaga", item:"HDMI", date:"01-12-26"}, 
+    {name:"clydes limbaga", item:"HDMI", date:"01-12-26"}, {name:"clydes limbaga", item:"HDMI", date:"01-12-26"}, 
+    {name:"clydes limbaga", item:"HDMI", date:"01-12-26"}, {name:"clydes limbaga", item:"HDMI", date:"01-12-26"}, 
+    {name:"clydes limbaga", item:"HDMI", date:"01-12-26"}, {name:"clydes limbaga", item:"HDMI", date:"01-12-26"}, 
+    {name:"clydes limbaga", item:"HDMI", date:"01-12-26"}, {name:"clydes limbaga", item:"HDMI", date:"01-12-26"}, 
+    {name:"clydes limbaga", item:"HDMI", date:"01-12-26"}, {name:"clydes limbaga", item:"HDMI", date:"01-12-26"}, 
+    {name:"clydes limbaga", item:"HDMI", date:"01-12-26"}, {name:"clydes limbaga", item:"HDMI", date:"01-12-26"}, 
+    {name:"clydes limbaga", item:"HDMI", date:"01-12-26"}];
 
+const rowdata2 = document.getElementById("pending_return");
 
+temp_data2.forEach(data => {
+  const row = document.createElement("tr");
+
+  const name = document.createElement("td");
+  name.textContent = data.name;
+  row.appendChild(name);
+
+  const item = document.createElement("td");
+  item.textContent = data.item;
+  row.appendChild(item);
+
+  const date = document.createElement("td");
+  date.textContent = data.date;
+  row.appendChild(date);
+
+  rowdata2.appendChild(row);
+
+})
