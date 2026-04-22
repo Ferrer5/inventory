@@ -32,7 +32,7 @@ filterBtns.forEach(btn => {
 });
 
 async function loadItems() {
-  const response = await fetch('/api/borrow/items');
+  const response = await fetch('/api/items');
   const data = await response.json();
   itemsGrid.innerHTML = '';
 
@@ -107,6 +107,28 @@ async function loadRecords() {
     });
 
     tbody.appendChild(tr);
+  });
+}
+
+
+async function loadItems() {
+  const response = await fetch('/api/items');
+  const data = await response.json();
+  itemsGrid.innerHTML = '';
+
+  document.getElementById('count-items').textContent = data.length;
+
+  data.forEach(item => {
+    const card = document.createElement('div');
+    card.classList.add('item-card');
+    card.innerHTML = `
+      <div class="item-card-img">
+        <img src="${item.image_url}" alt="${item.name}">
+      </div>
+      <p class="item-card-name">${item.name}</p>
+      <p class="item-card-stock">Stock : ${item.stock}</p>
+    `;
+    itemsGrid.appendChild(card);
   });
 }
 
