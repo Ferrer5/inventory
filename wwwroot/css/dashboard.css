@@ -326,11 +326,12 @@ p {
   background: #ffffff;
   border:1px solid #F2F2F2;
   border-radius: 40px;
-  gap: 6px;
 }
 
-#button-container-switcher .slider {
+#button-container-swithcher .slider {
+  z-index:0;
   position:absolute;
+
   width:50%;
   height:100%;
   background:#2f2f2f;
@@ -342,7 +343,7 @@ p {
   z-index:1;
   border:none; 
   background:transparent;
-  padding:10px; 
+  padding:10px 16px; 
   border-radius:30px; 
   font-size:15px; 
   cursor:pointer; 

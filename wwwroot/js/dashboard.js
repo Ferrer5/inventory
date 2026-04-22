@@ -43,14 +43,20 @@ roomdata.forEach(data => {
 
 const buttons = document.querySelectorAll(".toggle-btn");
 const slider = document.querySelector(".slider");
+const pending_list = document.getElementById("request");
 
-  buttons.forEach(btn,index => {
+
+
+
+
+  buttons.forEach((btn,index )=> {
     btn.addEventListener('click', () => {
       buttons.forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-
       slider.style.transform = `translateX(${index * 100}%)`;
 
+
+      pending_list.style.display = "none";
 
     });
   });
@@ -87,4 +93,5 @@ temp_data.forEach(data => {
 })
 
 
-const pending_list = document.getElementById("request");
+
+
