@@ -68,7 +68,7 @@ function statusBadge(status) {
   };
   const key = (status || '').toLowerCase();
   const cls = map[key] || '';
-  return `<span class="status-badge ${cls}">${status ?? 'N/A'}</span>`;
+  return `<button class="status-badge ${cls}">${status ?? 'N/A'}</button>`;
 }
 
 async function loadRecords() {
@@ -94,11 +94,18 @@ async function loadRecords() {
       <td>${r.year_section ?? 'N/A'}</td>
       <td>${r.issued_item ?? 'N/A'}</td>
       <td>${r.quantity ?? 'N/A'}</td>
-      <td>${statusBadge(r.status)}</td>
+      <td>${r.released_by ?? 'N/A'}</td>
       <td>${r.date_issued ?? 'N/A'}</td>
       <td>${r.date_of_return ?? 'N/A'}</td>
-      <td>${r.released_by ?? 'N/A'}</td>
+      <td>${statusBadge(r.status)}</td>
     `;
+
+    tr.querySelector('.status-badge').addEventListener('click', (e) => {
+      e.stopPropagation();
+      // handle status click here
+      console.log('Status clicked for record:', r.id);
+    });
+
     tbody.appendChild(tr);
   });
 }
