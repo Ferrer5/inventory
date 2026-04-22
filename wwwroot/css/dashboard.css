@@ -320,3 +320,66 @@ p {
   background:#2f2f2f; 
   color:#fff; 
 }
+
+#request .header {
+  display:flex;
+  align-items:center;
+}
+
+#request .header img {
+  height:40px;
+  weight:40px;
+}
+
+#request .header p {
+  margin:0;
+  padding:0;
+  font-weight:600;
+  padding:0 0 0 6px;
+}
+
+#request .header .seemore {
+  font-size:13px;
+  font-weight:100;
+  
+}
+
+#request .lower {
+  font-family:sans-serif;
+}
+
+#request .lower table {
+  table-layout:fixed;
+  width:100%;
+  border-spacing:0 8px;
+}
+
+#request .lower th{
+  text-align:left;
+  font-weight:100;
+  color:#434343;
+  font-size:13px;
+  padding-top:8px;
+  width:100%;
+}
+
+#pending_request tr {
+  box-shadow:0 1px 3px rgba(0,0,0,.25);
+  border-radius:8px;
+  
+}
+
+#request .lower th:first-child{
+  padding-left:8px;
+  padding-right:25px;
+}
+
+#pending_request td {
+  box-shadow-top:0 1px 3px;
+  padding:10px 0 10px 8px;
+  font-size:14px;
+}
+
+#pending_request td:nth-child(2) {
+  text-align:left;
+}

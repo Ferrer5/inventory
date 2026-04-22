@@ -49,3 +49,26 @@ const buttons = document.querySelectorAll('.toggle-btn');
       btn.classList.add('active');
     });
   });
+
+  const temp_data = [{name:"clydes limbaga", item:"HDMI", date:"01-12-26"}, {name:"clydes limbaga", item:"HDMI", date:"01-12-26"}];
+
+const rowdata = document.getElementById("pending_request");
+
+temp_data.forEach(data => {
+  const row = document.createElement("tr");
+  
+  const name = document.createElement("td");
+  name.textContent = data.name;
+  row.appendChild(name);
+  
+  const item = document.createElement("td");
+  item.textContent = data.item;
+  row.appendChild(item);
+  
+  const date = document.createElement("td");
+  date.textContent = data.date;
+  row.appendChild(date);
+  
+  rowdata.appendChild(row);
+  
+})
