@@ -25,7 +25,7 @@ namespace INVENTORYAPP.API.Controllers
                 await connection.OpenAsync();
 
                 var query = new MySqlCommand(
-                    "SELECT id, name, quantity, pic FROM borrowlist WHERE quantity > 0", connection);
+                    "SELECT id, name, quantity, pic FROM borrowlist WHERE quantity > 0 AND availability = 1 ", connection);
 
                 var items = new List<object>();
                 using var reader = await query.ExecuteReaderAsync();
