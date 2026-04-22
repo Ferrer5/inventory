@@ -6,12 +6,36 @@ const overlay = document.getElementById('popup-overlay');
 const popupInput = document.getElementById('popup-input');
 const popupConfirm = document.getElementById('popup-confirm');
 const popupCancel = document.getElementById('popup-cancel');
+const confirmOverlay = document.getElementById('confirm-overlay');
+const confirmMessage = document.getElementById('confirm-message');
+const confirmYes = document.getElementById('confirm-yes');
+const confirmNo = document.getElementById('confirm-no');
 
 let editMode = false;
 let pullOutMode = false;
 let dragSrc = null;
 let dragColIndex = null;
 let activeTd = null;
+
+function showConfirm(message, onConfirm) {
+  confirmMessage.textContent = message;
+  confirmOverlay.classList.add('active');
+
+  const cleanup = () => {
+    confirmOverlay.classList.remove('active');
+    confirmYes.removeEventListener('click', onYes);
+    confirmNo.removeEventListener('click', onNo);
+    confirmOverlay.removeEventListener('click', onOutside);
+  };
+
+  const onYes = () => { cleanup(); onConfirm(); };
+  const onNo = () => cleanup();
+  const onOutside = e => { if (e.target === confirmOverlay) cleanup(); };
+
+  confirmYes.addEventListener('click', onYes);
+  confirmNo.addEventListener('click', onNo);
+  confirmOverlay.addEventListener('click', onOutside);
+}
 
 editBtn.addEventListener('click', () => {
   if (pullOutMode) {
@@ -60,27 +84,38 @@ table.addEventListener('dragover', e => {
   td.classList.add('drag-over');
 });
 
-table.addEventListener('drop', async e => {
+table.addEventListener('drop', e => {
   e.preventDefault();
   const td = e.target.closest('td');
   if (!td || !editMode || td === dragSrc) return;
   if (td.cellIndex !== dragColIndex) return;
 
-  const srcHTML = dragSrc.innerHTML;
-  dragSrc.innerHTML = td.innerHTML;
-  td.innerHTML = srcHTML;
-  table.querySelectorAll('td').forEach(c => c.classList.remove('drag-over'));
+  showConfirm('Swap these values?', async () => {
+    const srcHTML = dragSrc.innerHTML;
+    const destHTML = td.innerHTML;
+    const srcPulled = dragSrc.classList.contains('pulled-out');
+    const destPulled = td.classList.contains('pulled-out');
 
-  const unitAId = parseInt(dragSrc.closest('tr').dataset.unitId);
-  const unitBId = parseInt(td.closest('tr').dataset.unitId);
+    dragSrc.innerHTML = destHTML;
+    td.innerHTML = srcHTML;
 
-  const headers = [...table.querySelectorAll('thead th')];
-  const column = headers[dragColIndex].textContent.trim().toLowerCase();
+    dragSrc.classList.toggle('pulled-out', destPulled);
+    dragSrc.style.textAlign = destPulled ? 'center' : '';
+    td.classList.toggle('pulled-out', srcPulled);
+    td.style.textAlign = srcPulled ? 'center' : '';
 
-  await fetch('/api/unit/swap', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ unitAId, unitBId, column })
+    table.querySelectorAll('td').forEach(c => c.classList.remove('drag-over'));
+
+    const unitAId = parseInt(dragSrc.closest('tr').dataset.unitId);
+    const unitBId = parseInt(td.closest('tr').dataset.unitId);
+    const headers = [...table.querySelectorAll('thead th')];
+    const column = headers[dragColIndex].textContent.trim().toLowerCase();
+
+    await fetch('/api/unit/swap', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ unitAId, unitBId, column })
+    });
   });
 });
 
@@ -100,7 +135,7 @@ pullOutBtn.addEventListener('click', () => {
   cells.forEach(td => td.classList.toggle('pullout-mode', pullOutMode));
 });
 
-table.addEventListener('click', async e => {
+table.addEventListener('click', e => {
   const td = e.target.closest('td');
   if (!td) return;
 
@@ -111,81 +146,41 @@ table.addEventListener('click', async e => {
 
   if (!pullOutMode) return;
   if (td.classList.contains('no-drag')) return;
-  if (td.classList.contains('pulled-out')) return; // already pulled out
+  if (td.classList.contains('pulled-out')) return;
 
-  td.dataset.original = td.innerHTML;
-  td.innerHTML = '<span class="plus-icon">+</span>';
-  td.classList.add('pulled-out');
+  showConfirm('Pull out this value?', async () => {
+    td.dataset.original = td.innerHTML;
+    td.innerHTML = '<span class="plus-icon">+</span>';
+    td.classList.add('pulled-out');
 
-  const unitId = parseInt(td.closest('tr').dataset.unitId);
-  const headers = [...table.querySelectorAll('thead th')];
-  const column = headers[td.cellIndex].textContent.trim().toLowerCase();
+    const unitId = parseInt(td.closest('tr').dataset.unitId);
+    const headers = [...table.querySelectorAll('thead th')];
+    const column = headers[td.cellIndex].textContent.trim().toLowerCase();
 
-  await fetch('/api/unit/pullout', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ unitId, column })
+    await fetch('/api/unit/pullout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ unitId, column })
+    });
   });
 });
 
-async function openPopup(td) {
+function openPopup(td) {
   activeTd = td;
   popupInput.value = '';
-
-  const unitId = parseInt(td.closest('tr').dataset.unitId);
-  const headers = [...table.querySelectorAll('thead th')];
-  const column = headers[td.cellIndex].textContent.trim().toLowerCase();
-
-  // fetch available items
-  const response = await fetch(`/api/unit/available/${column}`);
-  const items = await response.json();
-
-  // replace input with select dropdown
-  const existingSelect = document.getElementById('popup-select');
-  if (existingSelect) existingSelect.remove();
-
-  const select = document.createElement('select');
-  select.id = 'popup-select';
-  select.style.cssText = 'width:100%; padding:9px 12px; border:1.5px solid #ddd; border-radius:8px; font-size:13px; outline:none;';
-
-  const defaultOpt = document.createElement('option');
-  defaultOpt.value = '';
-  defaultOpt.textContent = '-- Select item --';
-  select.appendChild(defaultOpt);
-
-  items.forEach(item => {
-    const opt = document.createElement('option');
-    opt.value = item.id;
-    opt.textContent = item.tag;
-    select.appendChild(opt);
-  });
-
-  popupInput.style.display = 'none';
-  popupInput.parentNode.insertBefore(select, popupInput);
-
-  activeTd.dataset.column = column;
-  activeTd.dataset.unitId = unitId;
-
+  popupInput.style.display = 'block';
   overlay.classList.add('active');
+  popupInput.focus();
 }
 
-async function confirmValue() {
-  const select = document.getElementById('popup-select');
-
-  if (select && activeTd) {
-    const itemId = parseInt(select.value);
-    const column = activeTd.dataset.column;
-    const unitId = parseInt(activeTd.dataset.unitId || activeTd.closest('tr').dataset.unitId);
-
-    if (!itemId) { closePopup(); return; }
-
-    await fetch('/api/unit/assign', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ unitId, column, itemId })
-    });
-
-    await loadUnits();
+function confirmValue() {
+  const val = popupInput.value.trim();
+  if (val && activeTd) {
+    activeTd.innerHTML = '';
+    activeTd.textContent = val;
+    activeTd.classList.remove('pulled-out');
+    activeTd.style.textAlign = '';
+    delete activeTd.dataset.original;
   }
   closePopup();
 }
@@ -211,6 +206,22 @@ overlay.addEventListener('click', e => {
   if (e.target === overlay) closePopup();
 });
 
+searchInput.addEventListener('input', () => {
+  const query = searchInput.value.trim().toLowerCase();
+  const rows = table.querySelectorAll('tbody tr');
+
+  rows.forEach(row => {
+    if (!query) {
+      row.style.display = '';
+      return;
+    }
+    const match = Array.from(row.querySelectorAll('td')).some(td =>
+      td.innerText.trim().toLowerCase().includes(query)
+    );
+    row.style.display = match ? '' : 'none';
+  });
+});
+
 async function loadUnits() {
   const response = await fetch("/api/unit/list");
   const data = await response.json();
@@ -222,16 +233,16 @@ async function loadUnits() {
     row.dataset.unitId = u.id;
 
     function makeCell(tag, status, noDrag = false) {
-    const td = document.createElement("td");
-    if (noDrag) td.classList.add("no-drag");
-    if (tag) {
-      td.innerHTML = `${tag} <span class="status-dot ${status ? status.toLowerCase() : ''}"></span>`;
-    } else {
-      td.innerHTML = `<span class="plus-icon">+</span>`;
-      td.classList.add('pulled-out');
+      const td = document.createElement("td");
+      if (noDrag) td.classList.add("no-drag");
+      if (tag) {
+        td.innerHTML = `${tag} <span class="status-dot ${status ? status.toLowerCase() : ''}"></span>`;
+      } else {
+        td.innerHTML = `<span class="plus-icon">+</span>`;
+        td.classList.add('pulled-out');
+      }
+      return td;
     }
-    return td;
-}
 
     row.appendChild(Object.assign(document.createElement("td"), { textContent: u.pc_set, className: "no-drag" }));
     row.appendChild(Object.assign(document.createElement("td"), { textContent: u.room ?? "-", className: "no-drag" }));
