@@ -188,6 +188,13 @@ namespace INVENTORYAPP.API.Controllers
 
                    
                 } 
+                var name = new MySqlCommand("SELECT name FROM borrowlist WHERE id = @id", connection);
+                name.Parameters.AddWithValue("@id", request.ItemId);
+                var item = await name.ExecuteScalarAsync() as string;
+
+                var student = new MySqlCommand("SELECT CONCAT(studentfname, ' ', studentlname) FROM studentinfo WHERE studentid = @sid", connection);
+                student.Parameters.AddWithValue("@sid", request.StudentId);
+                var studentname = await student.ExecuteScalarAsync() as string;
 
 
                  var borrow = new MySqlCommand(@"INSERT INTO borrow (studentid, item_id, quantity, datecreated, deadline, borrowstatus, tag) VALUES (@studentid, @itemid, @quantity, NOW(), @deadline, @status, @tag)", connection);
@@ -195,17 +202,23 @@ namespace INVENTORYAPP.API.Controllers
                     borrow.Parameters.AddWithValue("@itemid", request.ItemId);
                     borrow.Parameters.AddWithValue("@quantity", request.Quantity);
                     borrow.Parameters.AddWithValue("@deadline", request.Deadline);
-                    borrow.Parameters.AddWithValue("@status", request.StatusId);
-                    borrow.Parameters.AddWithValue("@tag", request.Tag);
+                    borrow.Parameters.AddWithValue("@status", string.IsNullOrEmpty(request.Tag) ? 5: request.StatusId);
+                    borrow.Parameters.AddWithValue("@tag", string.IsNullOrEmpty(request.Tag) ? DBNull.Value : request.Tag);
                     await borrow.ExecuteNonQueryAsync();
 
                     var update = new MySqlCommand("UPDATE borrowlist SET quantity = quantity - @quantity WHERE id = @id", connection);
                     update.Parameters.AddWithValue("@quantity", request.Quantity);
                     update.Parameters.AddWithValue("@id", request.ItemId);
                     await update.ExecuteNonQueryAsync();
+
+                    var notif = $"{studentname} requested to borrow {request.Quantity}x {item}. Please assign a tag.";
+                    var notifQuery = new MySqlCommand(@"INSERT INTO notifications (notif, `read`, studentid) VALUES (@msg, 0, -1)", connection);
+                    notifQuery.Parameters.AddWithValue("@msg", notif);
+                    notifQuery.Parameters.AddWithValue("@sid", request.StudentId);
+                    await notifQuery.ExecuteNonQueryAsync();
                     return Ok (new
                     {
-                        message = "Success"
+                        message = "Borrow Request submitted! Please Wait"
                     });
 
                
