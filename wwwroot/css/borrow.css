@@ -84,7 +84,6 @@ h1 {
   margin: 16px;
 }
 
-/* ── Tab bar ─────────────────────────────────────────────────── */
 .tab-bar {
   display: flex;
   align-items: center;
@@ -146,7 +145,6 @@ h1 {
   color: #fff;
 }
 
-/* ── Section divider ─────────────────────────────────────────── */
 .section-divider {
   display: flex;
   align-items: center;
@@ -164,7 +162,6 @@ h1 {
   background: #E5E7EB;
 }
 
-/* ── Items grid ──────────────────────────────────────────────── */
 .items-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
@@ -214,11 +211,9 @@ h1 {
   margin: 0;
 }
 
-
-
 .filter-btn {
   padding: 8px 16px;
-  border-radius: 20px;
+  border-radius: 5px;
   border: 1.5px solid #ddd;
   background: #fff;
   font-size: 13px;
@@ -226,7 +221,7 @@ h1 {
   color: #444;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 20px;
   transition: background 0.15s, border-color 0.15s;
 }
 
@@ -251,7 +246,7 @@ h1 {
 
 .add-record-btn {
   padding: 8px 18px;
-  border-radius: 20px;
+  border-radius: 5px;
   border: none;
   background: #282828;
   color: #fff;
@@ -265,7 +260,6 @@ h1 {
   background: #444;
 }
 
-/* ── Borrow table ────────────────────────────────────────────── */
 .borrow-table {
   width: 100%;
   border-collapse: collapse;
@@ -298,7 +292,6 @@ h1 {
   background: #fafafa;
 }
 
-/* Year separator */
 .year-separator td {
   text-align: center;
   font-size: 12px;
@@ -319,13 +312,15 @@ h1 {
   margin: 0 10px;
 }
 
-/* Status badge */
 .status-badge {
   display: inline-block;
   padding: 3px 10px;
   border-radius: 12px;
   font-size: 11px;
   font-weight: 500;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
 }
 
 .status-badge.pending-return {
