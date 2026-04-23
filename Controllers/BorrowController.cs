@@ -201,7 +201,7 @@ namespace INVENTORYAPP.API.Controllers
                     borrow.Parameters.AddWithValue("@studentid", request.StudentId);
                     borrow.Parameters.AddWithValue("@itemid", request.ItemId);
                     borrow.Parameters.AddWithValue("@quantity", request.Quantity);
-                    borrow.Parameters.AddWithValue("@deadline", request.Deadline);
+                    borrow.Parameters.AddWithValue("@deadline", string.IsNullOrEmpty(request.Deadline) ? DBNull.Value : request.Deadline);
                     borrow.Parameters.AddWithValue("@status", string.IsNullOrEmpty(request.Tag) ? 3: request.StatusId);
                     borrow.Parameters.AddWithValue("@tag", string.IsNullOrEmpty(request.Tag) ? DBNull.Value : request.Tag);
                     await borrow.ExecuteNonQueryAsync();
