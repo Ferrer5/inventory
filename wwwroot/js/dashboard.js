@@ -128,3 +128,15 @@ temp_data2.forEach(data => {
   rowdata2.appendChild(row);
 
 })
+
+const defect_data = {tag: "HDMI-LGU-110725-01", date: "2024-06-01", room: "Room 101"};
+
+document.getElementById("defect_tag").textContent = defect_data.tag;
+document.getElementById("defect_date").textContent = defect_data.date;
+document.getElementById("defect_room").textContent = defect_data.room;
+
+const issue_data = {unit: "Unit 5", item: "Mouse", date: "2024-06-02"};
+
+document.getElementById("issue_unit").textContent = issue_data.unit;
+document.getElementById("issue_item").textContent = issue_data.item;
+document.getElementById("issue_date").textContent = issue_data.date;

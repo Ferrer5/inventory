@@ -200,7 +200,7 @@ p {
   
 }
 
-#row1report .left-box p, #row1report .right-box p, #row2report p, #row3report p {
+.report-title{
   margin:16px;
   font-size:22px;
   font-weight:500;
@@ -427,6 +427,33 @@ p {
 #pending_request td, #pending_return td {
   padding:10px 0 10px 8px;
   font-size:14px;
+}
+
+#defect_report , #issue_history {
+  width:100%;
+  display:flex;
+  border-bottom:1px solid black;
+  padding:0;
+  justify-content: space-between;
+  margin:0;
+}
+
+#defect_report > div , #issue_history > div{
+  display:flex;
+  padding:0;
+  margin:0;
+  flex-direction: column;
+}
+
+#defect_report > div > div, #issue_history > div > div {
+  display:flex;
+  align-items:center;
+  gap:4px;
+}
+
+#defect_report > p, #issue_history > p{
+  margin:0;
+  padding:0;
 }
 
 

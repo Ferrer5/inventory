@@ -24,10 +24,9 @@
     <div id="background-sidebar">
       <div id=side-bar>
        <img src="https://cdn-icons-png.flaticon.com/512/1828/1828765.png" alt="dashboard" >
-       <img src="https://cdn-icons-png.flaticon.com/512/9741/9741124.png" alt="full-list">
-       <img src="https://cdn-icons-png.flaticon.com/512/3576/3576777.png " alt="unit">
-       <img src="https://cdn-icons-png.flaticon.com/512/1321/1321938.png " alt="report">
-       <img src="https://cdn-icons-png.flaticon.com/512/5525/5525088.png " alt="barrow" style="height:32px; width:32px;">
+       <img src="https://cdn-icons-png.flaticon.com/512/9741/9741124.png" alt="full-list" onclick="window.location.href='/Home/fulllist'">
+       <img src="https://cdn-icons-png.flaticon.com/512/3576/3576777.png" alt="unit" onclick="window.location.href='/Home/unit'">
+       <img src="https://cdn-icons-png.flaticon.com/512/5525/5525088.png" alt="barrow" style="height:32px; width:32px;" onclick="window.location.href='/Home/borrow'">
       </div>
     </div>
     
@@ -63,21 +62,41 @@
         
         <div id="row1report">
           <div class="left-box">
-            <p>Defect Report</p>
+            <p class="report-title">Defect Report</p>
+            <div id="defect_report">
+              <div>
+                <p id="defect_tag"></p>
+                <div>
+                  <p id="defect_date"></p>
+                  <span>&#9679;</span>
+                  <span id="defect_room"></span>
+                </div>
+              </div>
+              <p>Defect</p>
+            </div>
             
-            <div id="defect_report_data"></div>
           </div>
           <div class="right-box">
-            <p>Issue History</p>
+            <p  class="report-title">Issue History</p>
+            <div id="issue_history">
+              <div>
+                <p id="issue_unit"></p>
+                <div>
+                  <p id="issue_item"></p>
+                  <span>&#9679;</span>
+                  <span id="issue_date"></span>
+                </div>
+              </div>
+          </div>
           </div>
         </div>
         
         <div id="row2report">
-          <p>Storage usage by category</p>
+          <p  class="report-title">Storage usage by category</p>
         </div>
         
         <div id="row3report">
-          <p>Activity Log</p>
+          <p class="report-title">Activity Log</p>
         </div>
         
         
