@@ -7,7 +7,7 @@ namespace inventoryweb.Controllers
     {
         public IActionResult dashboard()
         {
-            return View("borrow");
+            return View("dashboard");
         }
 
         public IActionResult fullList()
