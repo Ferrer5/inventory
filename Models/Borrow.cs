@@ -17,7 +17,9 @@ public partial class Borrow
 
     public DateTime Datecreated { get; set; }
 
-    public DateTime? Deadline { get; set; }
+    public DateTime? Duedate { get; set; }
+
+    public string? Tag { get; set; }
 
     public virtual Bstatus? BorrowstatusNavigation { get; set; }
 

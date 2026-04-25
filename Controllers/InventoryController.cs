@@ -8,7 +8,6 @@ namespace inventoryweb.Controllers;
 [Route("api/[controller]")]
 public class InventoryController : ControllerBase
 {
-
     private readonly AppDbContext _context;
     public InventoryController(AppDbContext context)
     {
@@ -109,17 +108,6 @@ public class InventoryController : ControllerBase
                 status = p.Status != null ? p.Status.Status1 : "unknown"
             }).ToListAsync();
 
-        // TODO: CPU has LocId and Name columns - needs design before adding full support
-        var cpus = await _context.Cpus
-            .Include(c => c.Status)
-            .Select(c => new {
-                category = "Cpu",
-                tag = c.Tag,
-                serial = (string?)null,
-                unit_no = (int?)null,
-                status = c.Status != null ? c.Status.Status1 : "unknown"
-            }).ToListAsync();
-
         var all = mice.Cast<object>()
             .Concat(keyboards)
             .Concat(lans)
@@ -127,7 +115,6 @@ public class InventoryController : ControllerBase
             .Concat(avrs)
             .Concat(hdmis)
             .Concat(powercords)
-            .Concat(cpus)
             .Select((item, index) => new { no = index + 1, item })
             .ToList();
 
@@ -177,9 +164,6 @@ public class InventoryController : ControllerBase
             case "powercord":
                 _context.Powercords.Add(new Powercord { Tag = dto.Tag, Serialno = dto.Serial, StatusId = status.Id });
                 break;
-            case "cpu":
-                _context.Cpus.Add(new Cpu { Tag = dto.Tag, StatusId = status.Id });
-                break;
             default:
                 return BadRequest("Unknown type");
         }
@@ -189,7 +173,7 @@ public class InventoryController : ControllerBase
     }
 }
 
-    public class AddItemDto
+public class AddItemDto
 {
     public string Type { get; set; } = "";
     public string Tag { get; set; } = "";

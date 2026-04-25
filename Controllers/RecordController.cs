@@ -36,7 +36,7 @@ public class RecordController : ControllerBase
                     from s in studentJoin.DefaultIfEmpty()
                     join item in _context.Borrowlists on b.ItemId equals item.Id into itemJoin
                     from item in itemJoin.DefaultIfEmpty()
-                    join yas in _context.Yands on s.Yearandsection equals yas.Id into yasJoin
+                    join yas in _context.Yands on s.Yearandsection ?? 0 equals yas.Id into yasJoin
                     from yas in yasJoin.DefaultIfEmpty()
                     where sts.Sts.ToLower() == dbFilter
                     orderby r.Dateissued descending
@@ -49,10 +49,10 @@ public class RecordController : ControllerBase
                         issued_item    = item != null ? item.Name : null,
                         quantity       = b.Quantity,
                         released_by    = r.Releasedby,
-                        date_issued    = r.Dateissued != null ? r.Dateissued.Value.ToString("yyyy-MM-dd") : null,
-                        date_of_return = r.Datereturned != null ? r.Datereturned.Value.ToString("yyyy-MM-dd") : null,
-                        status         = sts.Sts,
-                        year_group     = r.Dateissued != null ? r.Dateissued.Value.Year : (int?)null
+                        date_issued    = r.Dateissued.HasValue ? r.Dateissued.Value.ToString("yyyy-MM-dd") : null,
+                        date_of_return = r.Datereturned.HasValue ? r.Datereturned.Value.ToString("yyyy-MM-dd") : null,
+                        year_group     = r.Dateissued.HasValue ? (int?)r.Dateissued.Value.Year : null,
+                        status         = sts.Sts
                     };
 
         var records = await query.AsNoTracking().ToListAsync();

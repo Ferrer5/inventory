@@ -28,12 +28,15 @@ public class UnitController : ControllerBase
         .Include(u => u.Peri).ThenInclude(p => p!.Avr).ThenInclude(a => a!.Status)
         .Include(u => u.Peri).ThenInclude(p => p!.Hdmi).ThenInclude(h => h!.Status)
         .Include(u => u.Peri).ThenInclude(p => p!.Powercord).ThenInclude(pc => pc!.Status)
+        .Include(u => u.Loc).ThenInclude(l => l!.Room)
+        .Include(u => u.Loc).ThenInclude(l => l!.Building)
         .ToListAsync();
 
         var result = units.Select(u => new {
             id = u.Id,
             pc_set = "PC-" + u.Id.ToString("D3"),
-            room = u.Room,
+            room = u.Loc?.Room?.Name,
+            building = u.Loc?.Building?.Name,
             monitor_id = u.MonitorId,
             monitor = u.Monitor?.Tag,
             monitor_status = u.Monitor?.Status?.Status1,
@@ -59,7 +62,6 @@ public class UnitController : ControllerBase
         }).ToList();
 
         return Ok(result);
-
     }
 
     [HttpPost("swap")]

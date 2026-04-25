@@ -11,8 +11,6 @@ public partial class Status
 
     public virtual ICollection<Avr> Avrs { get; set; } = new List<Avr>();
 
-    public virtual ICollection<Cpu> Cpus { get; set; } = new List<Cpu>();
-
     public virtual ICollection<DefectiveList> DefectiveLists { get; set; } = new List<DefectiveList>();
 
     public virtual ICollection<Hdmi> Hdmis { get; set; } = new List<Hdmi>();
@@ -30,6 +28,4 @@ public partial class Status
     public virtual ICollection<Powercord> Powercords { get; set; } = new List<Powercord>();
 
     public virtual ICollection<TemplateNewAsset> TemplateNewAssets { get; set; } = new List<TemplateNewAsset>();
-
-    public virtual ICollection<TemplateNewAssetsPeri> TemplateNewAssetsPeris { get; set; } = new List<TemplateNewAssetsPeri>();
 }
