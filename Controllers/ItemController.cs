@@ -24,19 +24,19 @@ public class ItemsController : ControllerBase
         var syncQuery = new MySqlCommand(@"
             UPDATE borrowlist bl
             JOIN (
-                SELECT 'monitor'   AS type, COUNT(*) AS cnt FROM monitor   JOIN status ON monitor.status   = status.id WHERE status.status = 'inactive'
+                SELECT 'monitor'   AS type, COUNT(*) AS cnt FROM monitor   JOIN status ON monitor.status_id   = status.id WHERE status.status = 'inactive'
                 UNION ALL
-                SELECT 'keyboard'  AS type, COUNT(*) AS cnt FROM keyboard  JOIN status ON keyboard.status  = status.id WHERE status.status = 'inactive'
+                SELECT 'keyboard'  AS type, COUNT(*) AS cnt FROM keyboard  JOIN status ON keyboard.status_id  = status.id WHERE status.status = 'inactive'
                 UNION ALL
-                SELECT 'mouse'     AS type, COUNT(*) AS cnt FROM mouse     JOIN status ON mouse.status     = status.id WHERE status.status = 'inactive'
+                SELECT 'mouse'     AS type, COUNT(*) AS cnt FROM mouse     JOIN status ON mouse.status_id     = status.id WHERE status.status = 'inactive'
                 UNION ALL
-                SELECT 'avrs'      AS type, COUNT(*) AS cnt FROM avrs      JOIN status ON avrs.status      = status.id WHERE status.status = 'inactive'
+                SELECT 'avrs'      AS type, COUNT(*) AS cnt FROM avrs      JOIN status ON avrs.status_id      = status.id WHERE status.status = 'inactive'
                 UNION ALL
-                SELECT 'lan'       AS type, COUNT(*) AS cnt FROM lan       JOIN status ON lan.status       = status.id WHERE status.status = 'inactive'
+                SELECT 'lan'       AS type, COUNT(*) AS cnt FROM lan       JOIN status ON lan.status_id       = status.id WHERE status.status = 'inactive'
                 UNION ALL
-                SELECT 'hdmi'      AS type, COUNT(*) AS cnt FROM hdmi      JOIN status ON hdmi.status      = status.id WHERE status.status = 'inactive'
+                SELECT 'hdmi'      AS type, COUNT(*) AS cnt FROM hdmi      JOIN status ON hdmi.status_id      = status.id WHERE status.status = 'inactive'
                 UNION ALL
-                SELECT 'powercord' AS type, COUNT(*) AS cnt FROM powercord JOIN status ON powercord.status = status.id WHERE status.status = 'inactive'
+                SELECT 'powercord' AS type, COUNT(*) AS cnt FROM powercord JOIN status ON powercord.status_id = status.id WHERE status.status = 'inactive'
             ) AS counts ON bl.name = counts.type
             SET bl.quantity = counts.cnt", connection);
 
