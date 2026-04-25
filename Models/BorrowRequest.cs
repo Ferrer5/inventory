@@ -22,7 +22,7 @@ namespace INVENTORYAPP.API.Models
             set;
         }
 
-        public required string Deadline
+        public string? Deadline
         {
             get;
             set;
