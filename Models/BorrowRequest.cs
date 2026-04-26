@@ -1,6 +1,6 @@
 
 
-namespace INVENTORYAPP.API.Models
+namespace inventoryweb.Models
 {
     public class BorrowRequest
     {

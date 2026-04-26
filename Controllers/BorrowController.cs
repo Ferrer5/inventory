@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
 using MySql.Data.MySqlClient;
 using Microsoft.Extensions.Configuration;
-using INVENTORYAPP.API.Models;
+using inventoryweb.Models;
 
-namespace INVENTORYAPP.API.Controllers
+namespace inventoryweb.Controllers
 {
     [ApiController]
     [Route("api/borrow")]
