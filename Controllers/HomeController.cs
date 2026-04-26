@@ -5,7 +5,7 @@ namespace inventoryweb.Controllers
 {
     public class HomeController : Controller
     {
-        public IActionResult Index()
+        public IActionResult Dashboard()
         {
             return View("dashboard");
         }

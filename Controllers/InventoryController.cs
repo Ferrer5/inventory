@@ -77,7 +77,7 @@ public class InventoryController : ControllerBase
                 serial = a.Serialno,
                 unit_no = _context.Units
                     .Where(u => u.Peri != null && u.Peri.AvrId == a.Id)
-                    .Select(u => (int?)u.Id)
+                    .Select(u => (int?)u.Id)    
                     .FirstOrDefault(),
                 status = a.Status != null ? a.Status.Status1 : "unknown"
             }).ToListAsync();
