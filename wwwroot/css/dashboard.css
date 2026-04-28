@@ -255,7 +255,6 @@ p {
 #item_mapping_content td {
   color:#303030;
   font-size:14.5px;
-  padding:12px 0;
   border-bottom:1.5px solid #F6F6F6;
 }
 
@@ -454,13 +453,14 @@ p {
   padding:5px;
   font-size:14px;
   color:#D4D4D4;
+  border-top:1px solid #E8E8E8;
+  border-bottom:1px solid #E8E8E8;
 }
 
 .activity-log-data-js{
   display:flex; 
   gap:8px; 
   align-items:center;
-
 }
 
 .activity-log-data-js-time{
@@ -491,4 +491,12 @@ p {
   font-size:13px;
   border-radius:8px;
   margin-right:8px;
+}
+
+#table-hr {
+  padding:10px;
+  display:flex;
+  justify-content:space-between;
+  border-bottom:1px solid #E8E8E8;
+  width:100%;
 }

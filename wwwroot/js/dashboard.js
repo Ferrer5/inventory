@@ -149,11 +149,14 @@ data.forEach(item => {
   document.getElementById("activity-log-day").textContent = item.day;
   document.getElementById("activity-log-date").textContent = item.date;
 
+  
+
   const color = statusColors[item.status] || { bg: "#F0F0F0", text: "#333" };
   const row = document.createElement("div");
   row.className = "activity-log-data";
-  row.style.cssText = "display:flex; justify-content:space-between; align-items:center; padding:8px 0;";
+  row.style.cssText = "display:flex; justify-content:space-between; align-items:center; ";
   row.innerHTML = `
+  <div id="table-hr">
     <div class="activity-log-data-js">
       <span class="activity-log-data-js-time">${item.time}</span>
       <span class="activity-log-data-js-dot"></span>
@@ -162,9 +165,9 @@ data.forEach(item => {
       <span class="activity-log-data-js-tagunit">${item.tag}</span>
     </div>
     <span class="activity-log-data-js-status" style="background:${color.bg}; color:${color.text};">${item.status}</span>
+    </div>
   `;
   container.appendChild(row);
-  container.appendChild(document.createElement("hr"));
 });
 
 const data1 = [{unit:123, issue:"HDMI", loc:"room 2", date:"12-03-2006", time:"01:25 AM", status:"defect"},{unit:123, issue:"HDMI", loc:"room 2", date:"12-03-2006", time:"01:25 AM", status:"defect"}];
