@@ -41,25 +41,82 @@ roomdata.forEach(data => {
   tbody.appendChild(row);
 });
 
-const buttonsm = document.querySelectorAll("#main-content-category button");
-const activityLog = document.querySelector(".activity-log");
-const defectReport = document.querySelector(".defect-report");
 
-// Set initial state
-defectReport.style.display = "none";
-activityLog.style.display = "block";
+// Room data per room (0 = All)
+const roomDataMap = {
+  all: [
+    {no:1, category:"Keyboard", tag:123456, serial:321645},
+    {no:2, category:"Mouse",    tag:111111, serial:222222},
+  ],
+  1: [{no:1, category:"Keyboard", tag:123456, serial:321645}],
+  2: [{no:2, category:"Mouse",    tag:111111, serial:222222}],
+  3: [],
+  4: [],
+};
 
-buttonsm.forEach(btn => {
+function renderRoomTable(roomKey) {
+  const tbody = document.getElementById("table-body");
+  tbody.innerHTML = ""; // clear existing rows
+
+  const data = roomDataMap[roomKey] || [];
+  data.forEach(data => {
+    const row = document.createElement("tr");
+    row.innerHTML = `
+      <td>${data.no}</td>
+      <td>${data.category}</td>
+      <td>${data.tag}</td>
+      <td>${data.serial}</td>
+    `;
+    tbody.appendChild(row);
+  });
+}
+
+// Attach click listeners to room label <p> tags
+const roomLabels = document.querySelectorAll("#item_mapping_header p");
+roomLabels.forEach(label => {
+  label.style.cursor = "pointer";
+  label.addEventListener("click", () => {
+    // Remove active style from all
+    roomLabels.forEach(l => l.style.fontWeight = "normal");
+    label.style.fontWeight = "bold";
+
+    const key = label.textContent.trim() === "All" ? "all" : label.textContent.trim();
+    renderRoomTable(key);
+  });
+});
+
+// Initial render
+renderRoomTable("all");
+
+
+
+
+
+
+const toggleBtns = document.querySelectorAll(".toggle-btn");
+const requestPanel = document.getElementById("request");
+const returnPanel = document.getElementById("return");
+const slider = document.querySelector("#button-container-swithcher .slider");
+
+// Initial state
+returnPanel.style.display = "none";
+
+toggleBtns.forEach((btn, index) => {
   btn.addEventListener("click", () => {
-    buttonsm.forEach(b => b.classList.remove("active"));
+    // Update active class
+    toggleBtns.forEach(b => b.classList.remove("active"));
     btn.classList.add("active");
 
-    if (btn.textContent === "Activity log") {
-      activityLog.style.display = "block";
-      defectReport.style.display = "none";
+    // Move slider (0% = left, 50% = right)
+    slider.style.transform = index === 0 ? "translateX(0%)" : "translateX(100%)";
+
+    // Swap panels
+    if (index === 0) {
+      requestPanel.style.display = "block";
+      returnPanel.style.display = "none";
     } else {
-      activityLog.style.display = "none";
-      defectReport.style.display = "block";
+      requestPanel.style.display = "none";
+      returnPanel.style.display = "block";
     }
   });
 });
@@ -201,9 +258,9 @@ data1.forEach(data=>{
 
 
 
-buttonsm.forEach(btn => {
+buttons.forEach(btn => {
   btn.addEventListener("click", () => {
-    buttonsm.forEach(b => b.classList.remove("active"));
+    buttons.forEach(b => b.classList.remove("active"));
     btn.classList.add("active");
 
     if (btn.textContent === "Activity log") {

@@ -237,8 +237,8 @@ p {
 
 #item_mapping_content {
   
-  height:250px;
-  max-height:250px;
+  height:300px;
+  max-height:300px;
   overflow-y:auto;
 }
 
@@ -255,6 +255,7 @@ p {
 #item_mapping_content td {
   color:#303030;
   font-size:14.5px;
+  padding:8px;
   border-bottom:1.5px solid #F6F6F6;
 }
 
