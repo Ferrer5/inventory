@@ -400,47 +400,32 @@ p {
 
 #main-content-category {
   display:flex;
-  gap:16px;  
-  font-size:14px;
+  gap:16px;
+  margin-top:16px;
+  display:flex;
   justify-content:center;
+  align-items:center;
+
 }
 
 #main-content-category button {
-  background:none;
-  border:0;
-  cursor:pointer;
+  margin:0;
+  background:#ffffff;
+  padding:9px 12px;
+  border:1px solid #F2F2F2;
 }
 
-#main-content-category .active{
+#main-content-category button:first-child {
+  border-top-left-radius:30px;
+  border-bottom-left-radius:30px;
+}
+
+#main-content-category button:last-child {
+  border-top-right-radius:30px;
+  border-bottom-right-radius:30px;
+}
+
+#main-content-category .active {
   background:black;
   color:white;
-  padding:9px;
-  border-radius:8px;
-  display:flex;
-  text-align:center;
 }
-
-#main-content-data {
-  padding:16px;
-}
-
-#activity-log-header {
-  display:flex;
-  justify-content:center;
-  background:#FAFAFA;
-  width:100%;
-  padding:5px;
-  font-size:14px;
-  color:#D4D4D4;
-}
-
-/*remove this after placing inside the vscode */
-#main-content-data .activity-log {
-  display:none;
-}
-
-#main-content-data .defect-report {
-  display:none;
-}
-
-
