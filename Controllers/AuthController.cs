@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
 using MySql.Data.MySqlClient;
-using INVENTORYAPP.API.Models;
+using inventoryweb.Models;
 using Microsoft.Extensions.Configuration;
 
-namespace INVENTORYAPP.API.Controllers
+namespace inventoryweb.Controllers
 {
     [ApiController]
     [Route("api/auth")]

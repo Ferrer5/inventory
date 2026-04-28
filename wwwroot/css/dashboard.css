@@ -183,38 +183,6 @@ p {
   color:#B03020;
 }
 
-#row1report {
-  height:400px;
-  display:flex;
-  gap:32px;
-}
-
-#row1report .left-box, #row1report .right-box {
-  width:50%;
-}
-
-#row1report .left-box, #row1report .right-box, #row2report,  #row3report {
-  border:1.5px solid #E8E8E8;
-  border-radius:21px;
-  height:400px;
-  
-}
-
-.report-title{
-  margin:16px;
-  font-size:22px;
-  font-weight:500;
-  color:#181818;
-}
-
-
-
-
-
-
-
-
-
 
 
 #right_panel_dashboard {
@@ -429,31 +397,50 @@ p {
   font-size:14px;
 }
 
-#defect_report , #issue_history {
+
+#main-content-category {
+  display:flex;
+  gap:16px;  
+  font-size:14px;
+  justify-content:center;
+}
+
+#main-content-category button {
+  background:none;
+  border:0;
+  cursor:pointer;
+}
+
+#main-content-category .active{
+  background:black;
+  color:white;
+  padding:9px;
+  border-radius:8px;
+  display:flex;
+  text-align:center;
+}
+
+#main-content-data {
+  padding:16px;
+}
+
+#activity-log-header {
+  display:flex;
+  justify-content:center;
+  background:#FAFAFA;
   width:100%;
-  display:flex;
-  border-bottom:1px solid black;
-  padding:0;
-  justify-content: space-between;
-  margin:0;
+  padding:5px;
+  font-size:14px;
+  color:#D4D4D4;
 }
 
-#defect_report > div , #issue_history > div{
-  display:flex;
-  padding:0;
-  margin:0;
-  flex-direction: column;
+/*remove this after placing inside the vscode */
+#main-content-data .activity-log {
+  display:none;
 }
 
-#defect_report > div > div, #issue_history > div > div {
-  display:flex;
-  align-items:center;
-  gap:4px;
-}
-
-#defect_report > p, #issue_history > p{
-  margin:0;
-  padding:0;
+#main-content-data .defect-report {
+  display:none;
 }
 
 

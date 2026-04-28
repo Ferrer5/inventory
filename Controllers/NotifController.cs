@@ -3,7 +3,7 @@ using MySql.Data.MySqlClient;
 using Microsoft.Extensions.Configuration;
 
 
-namespace INVENTORYAPP.API.Controllers
+namespace inventoryweb.Controllers
 {
     [ApiController]
     [Route("api/notif")]

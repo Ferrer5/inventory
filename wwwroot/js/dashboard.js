@@ -129,14 +129,79 @@ temp_data2.forEach(data => {
 
 })
 
-const defect_data = {tag: "HDMI-LGU-110725-01", date: "2024-06-01", room: "Room 101"};
 
-document.getElementById("defect_tag").textContent = defect_data.tag;
-document.getElementById("defect_date").textContent = defect_data.date;
-document.getElementById("defect_room").textContent = defect_data.room;
 
-const issue_data = {unit: "Unit 5", item: "Mouse", date: "2024-06-02"};
+const buttons = document.querySelectorAll("#main-content-category button");
+const activity = document.querySelector(".activity-log");
+const container = document.getElementById("activity-log-data");
 
-document.getElementById("issue_unit").textContent = issue_data.unit;
-document.getElementById("issue_item").textContent = issue_data.item;
-document.getElementById("issue_date").textContent = issue_data.date;
+const data = [
+  { day: "today", date: "12-03-2026", time: "12:06", unit: "PC - 001", status: "defect", tag: "HDMI-123-456-789" },
+  { day: "today", date: "12-03-2026", time: "12:06", unit: "PC - 001", status: "defect", tag: "HDMI-123-456-789" }
+];
+
+data.forEach(item => {
+  document.getElementById("activity-log-day").textContent = item.day;
+  document.getElementById("activity-log-date").textContent = item.date;
+
+  const row = document.createElement("div");
+  row.className = "activity-log-data";
+  row.style.cssText = "display:flex; justify-content:space-between; align-items:center; padding:8px 0;";
+  row.innerHTML = `
+    <div style="display:flex; gap:8px; align-items:center;">
+      <span>${item.time}</span>
+      <span>•</span>
+      <span>${item.unit}</span>
+      <span>-</span>
+      <span>${item.tag}</span>
+    </div>
+    <span>${item.status}</span>
+  `;
+  container.appendChild(row);
+  container.appendChild(document.createElement("hr"));
+});
+
+const data1 = [{unit:123, issue:"HDMI", loc:"room 2", date:"12-03-2006", time:"01:25 AM", status:"defect"},{unit:123, issue:"HDMI", loc:"room 2", date:"12-03-2006", time:"01:25 AM", status:"defect"}];
+
+const defect_report = document.getElementById("defect-report-table");
+
+data1.forEach(data=>{
+  const row = document.createElement("tr");
+  
+  const unit = document.createElement("td");
+  row.appendChild(unit).textContent = data.unit;
+  
+  const issue = document.createElement("td");
+  row.appendChild(issue).textContent = data.issue;
+  
+  const loc = document.createElement("td");
+  row.appendChild(loc).textContent = data.loc;
+  
+  const date = document.createElement("td");
+  row.appendChild(date).textContent = data.date;
+  
+  const time = document.createElement("td");
+  row.appendChild(time).textContent = data.time;
+  
+  const status = document.createElement("td");
+  row.appendChild(status).textContent = data.status;
+  
+  defect_report.appendChild(row);
+})
+
+
+
+
+
+buttons.forEach(btn => {
+  btn.addEventListener("click", () => {
+    buttons.forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+
+    if (btn.textContent === "Activity log") {
+      activity.style.display = "block";
+    } else {
+      activity.style.display = "none";
+    }
+  });
+});

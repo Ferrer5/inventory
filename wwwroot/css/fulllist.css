@@ -53,7 +53,7 @@ p {
   padding-top:var(--gap3);
   gap: var(--gap3);
   box-shadow: 1px 5px 8px 0px rgba(0,0,0,.25);
-  min-height:100vh;
+  min-height: 861px;
   padding-left:12px;
   padding-right:12px;
 }
@@ -71,7 +71,7 @@ p {
 #main-content {
   margin: 16px;
   width: 100%;
-  max-height: 860px;
+  max-height: 859px;
   overflow-y: auto;
   box-shadow: 0 3px 7px 0 rgba(0, 0, 0, .25);
   border: .6px solid #DCDCDD;
