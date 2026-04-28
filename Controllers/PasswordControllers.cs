@@ -1,11 +1,11 @@
 using Microsoft.AspNetCore.Mvc;
 using MySql.Data.MySqlClient;
 using Microsoft.Extensions.Configuration;
-using INVENTORYAPP.API.Models;
+using inventoryweb.Controllers;
 using MailKit.Net.Smtp;
 using MimeKit;
 
-namespace INVENTORYAPP.API.Controllers
+namespace inventoryweb.Controllers
 {
     [ApiController]
     [Route("api/password")]
@@ -50,7 +50,7 @@ namespace INVENTORYAPP.API.Controllers
                 var message = new MimeMessage();
                 message.From.Add(new MailboxAddress(
                     _config["Email:DisplayName"],
-                    _config["Email:From"]));
+                    _config["Email:From"] ?? ""));
                 message.To.Add(MailboxAddress.Parse(request.Email));
                 message.Subject = "Your OTP Code - Resource Management System";
                 message.Body = new TextPart("html")
@@ -67,7 +67,7 @@ namespace INVENTORYAPP.API.Controllers
 
                 using var smtp = new SmtpClient();
                 await smtp.ConnectAsync("smtp.gmail.com", 587, MailKit.Security.SecureSocketOptions.StartTls);
-                await smtp.AuthenticateAsync(_config["Email:From"], _config["Email:Password"]);
+                await smtp.AuthenticateAsync(_config["Email:From"] ?? "", _config["Email:Password"] ?? "");
                 await smtp.SendAsync(message);
                 await smtp.DisconnectAsync(true);
 
@@ -146,4 +146,8 @@ namespace INVENTORYAPP.API.Controllers
             }
         }
     }
+
+    public class OtpRequest { public string Email { get; set; } = ""; }
+    public class VerifyOtpRequest { public string Email { get; set; } = ""; public string Otp { get; set; } = ""; }
+    public class ResetPasswordRequest { public string Email { get; set; } = ""; public string Otp { get; set; } = ""; public string NewPassword { get; set; } = ""; }
 }

@@ -41,30 +41,85 @@ roomdata.forEach(data => {
   tbody.appendChild(row);
 });
 
-const buttons = document.querySelectorAll(".toggle-btn");
-const slider = document.querySelector(".slider");
-const pending_list = document.getElementById("request");
-const return_list = document.getElementById("return");
 
-return_list.style.display = "none";
+// Room data per room (0 = All)
+const roomDataMap = {
+  all: [
+    {no:1, category:"Keyboard", tag:123456, serial:321645},
+    {no:2, category:"Mouse",    tag:111111, serial:222222},
+  ],
+  1: [{no:1, category:"Keyboard", tag:123456, serial:321645}],
+  2: [{no:2, category:"Mouse",    tag:111111, serial:222222}],
+  3: [],
+  4: [],
+};
 
-  buttons.forEach((btn,index )=> {
-    btn.addEventListener('click', () => {
-      buttons.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      slider.style.transform = `translateX(${index * 100}%)`;
+function renderRoomTable(roomKey) {
+  const tbody = document.getElementById("table-body");
+  tbody.innerHTML = ""; // clear existing rows
 
-
-      if(index === 0) {
-        pending_list.style.display = "block";
-        return_list.style.display = "none";
-      } else {
-        return_list.style.display = "block";
-        pending_list.style.display = "none";
-      }
-
-    });
+  const data = roomDataMap[roomKey] || [];
+  data.forEach(data => {
+    const row = document.createElement("tr");
+    row.innerHTML = `
+      <td>${data.no}</td>
+      <td>${data.category}</td>
+      <td>${data.tag}</td>
+      <td>${data.serial}</td>
+    `;
+    tbody.appendChild(row);
   });
+}
+
+// Attach click listeners to room label <p> tags
+const roomLabels = document.querySelectorAll("#item_mapping_header p");
+roomLabels.forEach(label => {
+  label.style.cursor = "pointer";
+  label.addEventListener("click", () => {
+    // Remove active style from all
+    roomLabels.forEach(l => l.style.fontWeight = "normal");
+    label.style.fontWeight = "bold";
+
+    const key = label.textContent.trim() === "All" ? "all" : label.textContent.trim();
+    renderRoomTable(key);
+  });
+});
+
+// Initial render
+renderRoomTable("all");
+
+
+
+
+
+
+const toggleBtns = document.querySelectorAll(".toggle-btn");
+const requestPanel = document.getElementById("request");
+const returnPanel = document.getElementById("return");
+const slider = document.querySelector("#button-container-swithcher .slider");
+
+// Initial state
+returnPanel.style.display = "none";
+
+toggleBtns.forEach((btn, index) => {
+  btn.addEventListener("click", () => {
+    // Update active class
+    toggleBtns.forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+
+    // Move slider (0% = left, 50% = right)
+    slider.style.transform = index === 0 ? "translateX(0%)" : "translateX(100%)";
+
+    // Swap panels
+    if (index === 0) {
+      requestPanel.style.display = "block";
+      returnPanel.style.display = "none";
+    } else {
+      requestPanel.style.display = "none";
+      returnPanel.style.display = "block";
+    }
+  });
+});
 
   const temp_data = [{name:"clydes limbaga", item:"HDMI", date:"01-12-26"}, 
     {name:"clydes limbaga", item:"HDMI", date:"01-12-26"}, {name:"clydes limbaga", item:"HDMI", date:"01-12-26"}, 
@@ -129,14 +184,91 @@ temp_data2.forEach(data => {
 
 })
 
-const defect_data = {tag: "HDMI-LGU-110725-01", date: "2024-06-01", room: "Room 101"};
 
-document.getElementById("defect_tag").textContent = defect_data.tag;
-document.getElementById("defect_date").textContent = defect_data.date;
-document.getElementById("defect_room").textContent = defect_data.room;
 
-const issue_data = {unit: "Unit 5", item: "Mouse", date: "2024-06-02"};
 
-document.getElementById("issue_unit").textContent = issue_data.unit;
-document.getElementById("issue_item").textContent = issue_data.item;
-document.getElementById("issue_date").textContent = issue_data.date;
+const buttons = document.querySelectorAll("#main-content-category button");
+const activity = document.querySelector(".activity-log");
+const container = document.getElementById("activity-log-data");
+const statusColors = {
+  defect:  { bg:"#FDF1EF", text:"#B03020" },
+  info:    { bg:"#E6F1FBh", text:"#185FA5" },
+  new:     { bg:"#E3FED7", text:"#639922" },
+  borrow:  { bg:"#E6FFF8", text:"#0A7A5A" },
+  offline: { bg:"#ECEDF5", text:"#313552" },
+};
+const data = [
+  { day: "today", date: "12-03-2026", time: "12:06", unit: "PC - 001", status: "defect", tag: "HDMI-123-456-789" },
+  { day: "today", date: "12-03-2026", time: "12:06", unit: "PC - 001", status: "defect", tag: "HDMI-123-456-789" }
+];
+
+data.forEach(item => {
+  document.getElementById("activity-log-day").textContent = item.day;
+  document.getElementById("activity-log-date").textContent = item.date;
+
+  
+
+  const color = statusColors[item.status] || { bg: "#F0F0F0", text: "#333" };
+  const row = document.createElement("div");
+  row.className = "activity-log-data";
+  row.style.cssText = "display:flex; justify-content:space-between; align-items:center; ";
+  row.innerHTML = `
+  <div id="table-hr">
+    <div class="activity-log-data-js">
+      <span class="activity-log-data-js-time">${item.time}</span>
+      <span class="activity-log-data-js-dot"></span>
+      <span class="activity-log-data-js-tagunit">${item.unit}</span>
+      <span class="activity-log-data-js-line">-</span>
+      <span class="activity-log-data-js-tagunit">${item.tag}</span>
+    </div>
+    <span class="activity-log-data-js-status" style="background:${color.bg}; color:${color.text};">${item.status}</span>
+    </div>
+  `;
+  container.appendChild(row);
+});
+
+const data1 = [{unit:123, issue:"HDMI", loc:"room 2", date:"12-03-2006", time:"01:25 AM", status:"defect"},{unit:123, issue:"HDMI", loc:"room 2", date:"12-03-2006", time:"01:25 AM", status:"defect"}];
+
+const defect_report = document.getElementById("defect-report-table");
+
+data1.forEach(data=>{
+  const row = document.createElement("tr");
+  
+  const unit = document.createElement("td");
+  row.appendChild(unit).textContent = data.unit;
+  
+  const issue = document.createElement("td");
+  row.appendChild(issue).textContent = data.issue;
+  
+  const loc = document.createElement("td");
+  row.appendChild(loc).textContent = data.loc;
+  
+  const date = document.createElement("td");
+  row.appendChild(date).textContent = data.date;
+  
+  const time = document.createElement("td");
+  row.appendChild(time).textContent = data.time;
+  
+  const status = document.createElement("td");
+  row.appendChild(status).textContent = data.status;
+  
+  defect_report.appendChild(row);
+})
+
+
+
+
+buttons.forEach(btn => {
+  btn.addEventListener("click", () => {
+    buttons.forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+
+    if (btn.textContent === "Activity log") {
+      activity.style.display = "block";
+      document.querySelector(".defect-report").style.display = "none";
+    } else {
+      activity.style.display = "none";
+      document.querySelector(".defect-report").style.display = "block";
+    }
+  });
+});

@@ -19,9 +19,15 @@ public partial class Unit
 
     public int? StatusId { get; set; }
 
-    public int? Room { get; set; }
+    public int? Locid { get; set; }
+
+    public int? From { get; set; }
+
+    public virtual From? FromNavigation { get; set; }
 
     public virtual Keyboard? Keyboard { get; set; }
+
+    public virtual Loc? Loc { get; set; }
 
     public virtual Monitor? Monitor { get; set; }
 
