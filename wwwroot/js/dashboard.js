@@ -197,6 +197,8 @@ const statusColors = {
   borrow:  { bg:"#E6FFF8", text:"#0A7A5A" },
   offline: { bg:"#ECEDF5", text:"#313552" },
 };
+
+//temp data
 const data = [
   { day: "today", date: "12-03-2026", time: "12:06", unit: "PC - 001", status: "defect", tag: "HDMI-123-456-789" },
   { day: "today", date: "12-03-2026", time: "12:06", unit: "PC - 001", status: "defect", tag: "HDMI-123-456-789" }
@@ -221,13 +223,15 @@ data.forEach(item => {
       <span class="activity-log-data-js-line">-</span>
       <span class="activity-log-data-js-tagunit">${item.tag}</span>
     </div>
-    <span class="activity-log-data-js-status" style="background:${color.bg}; color:${color.text};">${item.status}</span>
+    <span class="activity-log-data-js-status" style="background:${color.bg}; color:${color.text};padding:8px 14px; border-radius:16px;">${item.status}</span>
     </div>
   `;
   container.appendChild(row);
 });
 
-const data1 = [{unit:123, issue:"HDMI", loc:"room 2", date:"12-03-2006", time:"01:25 AM", status:"defect"},{unit:123, issue:"HDMI", loc:"room 2", date:"12-03-2006", time:"01:25 AM", status:"defect"}];
+
+//temp data
+const data1 = [{unit:123, issue:"HDMI", building:"futuris",room:3, date:"12-03-2006", time:"01:25 AM", status:"defect"},{unit:123, issue:"HDMI", building:"futuris",room:3, date:"12-03-2006", time:"01:25 AM", status:"defect"}];
 
 const defect_report = document.getElementById("defect-report-table");
 
@@ -240,9 +244,12 @@ data1.forEach(data=>{
   const issue = document.createElement("td");
   row.appendChild(issue).textContent = data.issue;
   
-  const loc = document.createElement("td");
-  row.appendChild(loc).textContent = data.loc;
-  
+  const building = document.createElement("td");
+  row.appendChild(building).textContent = data.building;
+
+  const room = document.createElement("td");
+  row.appendChild(room).textContent = data.room;
+
   const date = document.createElement("td");
   row.appendChild(date).textContent = data.date;
   
@@ -250,13 +257,25 @@ data1.forEach(data=>{
   row.appendChild(time).textContent = data.time;
   
   const status = document.createElement("td");
-  row.appendChild(status).textContent = data.status;
+  status.innerHTML = `<span class="status-badge">${data.status}</span>`;
+
+  const color = statusColors[data.status] || { bg: "#F0F0F0", text: "#333" };
+
+status.innerHTML = `
+  <span class="status-badge" style="background:${color.bg}; color:${color.text}">
+    ${data.status}
+  </span>
+`;
+
+  
+
+  row.appendChild(status);
   
   defect_report.appendChild(row);
 })
 
 
-
+document.querySelector(".defect-report").style.display = "none";
 
 buttons.forEach(btn => {
   btn.addEventListener("click", () => {
