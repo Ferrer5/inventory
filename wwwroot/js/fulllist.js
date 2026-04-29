@@ -107,7 +107,6 @@ function hasInput() {
   
   if(!active_form) return false;
   
-  //  removed selectedu reference
   const hasTyped = [...active_form.querySelectorAll("input:not([type='hidden']):not([readonly])")]
                     .some(input => input.value.trim() !== "");
 
@@ -155,8 +154,6 @@ save_unit.addEventListener("click", (e) => {
   makeform("unit");
 });
 
-//  removed old select_unit_box, selectedu, optionsu, selectu, status_inputu code
-
 confirm_discard.addEventListener("click", (a) => {
   a.preventDefault();
   
@@ -165,11 +162,9 @@ confirm_discard.addEventListener("click", (a) => {
       if(input.type !== "hidden" && !input.readOnly) input.value = "";
     });
   
-  //  removed selectedu reset
   selectedi.textContent = "Inactive";
   status_inputi.value = "inactive";
 
-  //  reset unit dropdowns
   document.querySelectorAll('.unit-dropdown').forEach(d => {
     d.querySelector('.unit-search').value = '';
     d.querySelector('.unit-selected-id').value = '';
@@ -185,6 +180,14 @@ function resetTabs() {
   document.getElementById("item").classList.add("active");
 }
 
+// ─── close action menus when clicking outside ───────────────────────────────
+document.addEventListener("click", (e) => {
+    if (!e.target.classList.contains("action-btn")) {
+        document.querySelectorAll(".action-menu").forEach(m => m.style.display = "none");
+    }
+});
+
+// ─── table state ────────────────────────────────────────────────────────────
 let allData = [];
 let activeCategory = "All";
 let activeStatus = null;
@@ -205,7 +208,7 @@ function renderTable() {
 
     if (activeStatus) {
         filtered = filtered.filter(entry =>
-            entry.status.toLowerCase() === activeStatus.toLowerCase()
+            entry.status && entry.status.toLowerCase() === activeStatus.toLowerCase()
         );
     }
 
@@ -221,7 +224,7 @@ function renderTable() {
         row.appendChild(no);
 
         const category = document.createElement("td");
-        category.textContent = entry.category;
+        category.textContent = entry.category ?? "-";
         row.appendChild(category);
 
         const tag = document.createElement("td");
@@ -236,19 +239,162 @@ function renderTable() {
         unit_no.textContent = entry.unit_no ?? "-";
         row.appendChild(unit_no);
 
+        const building = document.createElement("td");
+        building.textContent = entry.building ?? "-";
+        row.appendChild(building);
+
+        const room = document.createElement("td");
+        room.textContent = entry.room ?? "-";
+        row.appendChild(room);
+
+        const from = document.createElement("td");
+        from.textContent = entry.from ?? "-";
+        row.appendChild(from);
+
         const statusTd = document.createElement("td");
         const statusSpan = document.createElement("span");
-        statusSpan.textContent = entry.status;
-        statusSpan.classList.add("status", entry.status.toLowerCase());
+        statusSpan.textContent = entry.status ?? "-";
+        statusSpan.classList.add("status", (entry.status ?? "").toLowerCase());
         statusTd.appendChild(statusSpan);
         row.appendChild(statusTd);
 
+        // --- ACTION COLUMN ---
+        const actionTd = document.createElement("td");
+        actionTd.style.position = "relative";
+        actionTd.innerHTML = `
+            <button class="action-btn">⋮</button>
+            <div class="action-menu" style="display:none;">
+                <div class="action-option edit-option">Edit</div>
+                <div class="action-option delete-option">Delete</div>
+            </div>
+        `;
+
+        // toggle menu open/close
+        actionTd.querySelector(".action-btn").addEventListener("click", (e) => {
+            e.stopPropagation();
+            document.querySelectorAll(".action-menu").forEach(m => {
+                if (m !== actionTd.querySelector(".action-menu")) m.style.display = "none";
+            });
+            const menu = actionTd.querySelector(".action-menu");
+            menu.style.display = menu.style.display === "none" ? "block" : "none";
+        });
+
+        // DELETE — calls /api/action/delete/{type_key}/{id}
+        actionTd.querySelector(".delete-option").addEventListener("click", async () => {
+            actionTd.querySelector(".action-menu").style.display = "none";
+            if (!confirm(`Delete "${entry.tag ?? "this item"}"?`)) return;
+            const res = await fetch(`/api/action/delete/${entry.type_key}/${entry.id}`, {
+                method: "DELETE"
+            });
+            if (res.ok) {
+                await loadData();
+            } else {
+                alert("Failed to delete item.");
+            }
+        });
+
+        // EDIT — calls /api/action/edit/{type_key}/{id}
+        actionTd.querySelector(".edit-option").addEventListener("click", () => {
+            actionTd.querySelector(".action-menu").style.display = "none";
+            openEditOverlay(entry);
+        });
+
+        row.appendChild(actionTd);
         tbody.appendChild(row);
     });
 
     renderPagination(filtered.length);
 }
 
+// ─── edit overlay ────────────────────────────────────────────────────────────
+function openEditOverlay(entry) {
+    // reuse existing overlay structure or build a simple modal
+    const existing = document.getElementById("edit-overlay");
+    if (existing) existing.remove();
+
+    const modal = document.createElement("div");
+    modal.id = "edit-overlay";
+    modal.style.cssText = `
+        position:fixed; top:0; left:0; width:100%; height:100%;
+        background:rgba(0,0,0,0.3); display:flex;
+        justify-content:center; align-items:center; z-index:99;
+    `;
+
+    modal.innerHTML = `
+        <div style="background:white; border-radius:12px; width:420px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.15);">
+            <div style="background:#282828; padding:14px 16px; display:flex; justify-content:space-between; align-items:center;">
+                <span style="color:white; font-size:14px; font-weight:500;">Edit Item</span>
+                <button id="edit-close-btn" style="background:none; border:none; color:white; font-size:18px; cursor:pointer;">✕</button>
+            </div>
+            <div style="padding:20px; display:flex; flex-direction:column; gap:14px;">
+                <div>
+                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">Tag</p>
+                    <input id="edit-tag" class="add-asset-input" style="margin:0;" value="${entry.tag ?? ''}">
+                </div>
+                <div>
+                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">Serial Number</p>
+                    <input id="edit-serial" class="add-asset-input" style="margin:0;" value="${entry.serial ?? ''}">
+                </div>
+                <div>
+                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">Building</p>
+                    <input id="edit-building" class="add-asset-input" style="margin:0;" value="${entry.building ?? ''}">
+                </div>
+                <div>
+                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">Room</p>
+                    <input id="edit-room" class="add-asset-input" style="margin:0;" value="${entry.room ?? ''}">
+                </div>
+                <div>
+                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">From</p>
+                    <input id="edit-from" class="add-asset-input" style="margin:0;" value="${entry.from ?? ''}">
+                </div>
+                <div>
+                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">Status</p>
+                    <select id="edit-status" class="add-asset-input" style="margin:0; font-size:14px;">
+                        <option value="active"   ${(entry.status ?? '').toLowerCase() === 'active'   ? 'selected' : ''}>Active</option>
+                        <option value="inactive" ${(entry.status ?? '').toLowerCase() === 'inactive' ? 'selected' : ''}>Inactive</option>
+                        <option value="defect"   ${(entry.status ?? '').toLowerCase() === 'defect'   ? 'selected' : ''}>Defect</option>
+                    </select>
+                </div>
+            </div>
+            <div style="padding:0 20px 20px; display:flex; gap:10px; justify-content:flex-end;">
+                <button id="edit-cancel-btn" style="padding:9px 20px; border-radius:8px; border:1px solid #ddd; background:white; font-size:13px; cursor:pointer;">Cancel</button>
+                <button id="edit-save-btn"   style="padding:9px 20px; border-radius:8px; border:none; background:#282828; color:white; font-size:13px; cursor:pointer;">Save</button>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+
+    document.getElementById("edit-close-btn").addEventListener("click", () => modal.remove());
+    document.getElementById("edit-cancel-btn").addEventListener("click", () => modal.remove());
+    modal.addEventListener("click", (e) => { if (e.target === modal) modal.remove(); });
+
+    document.getElementById("edit-save-btn").addEventListener("click", async () => {
+        const payload = {
+            tag:      document.getElementById("edit-tag").value,
+            serial:   document.getElementById("edit-serial").value,
+            building: document.getElementById("edit-building").value,
+            room:     document.getElementById("edit-room").value,
+            from:     document.getElementById("edit-from").value,
+            status:   document.getElementById("edit-status").value
+        };
+
+        const res = await fetch(`/api/action/edit/${entry.type_key}/${entry.id}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+            modal.remove();
+            await loadData();
+        } else {
+            alert("Failed to update item.");
+        }
+    });
+}
+
+// ─── pagination ──────────────────────────────────────────────────────────────
 function renderPagination(totalItems) {
     const totalPages = Math.ceil(totalItems / rowsPerPage);
     document.getElementById("pageInfo").textContent = `Page ${currentPage} of ${totalPages}`;
@@ -268,11 +414,12 @@ document.getElementById("nextPage").addEventListener("click", () => {
     renderTable();
 });
 
+// ─── add item / unit ─────────────────────────────────────────────────────────
 async function makeform(type) {
     if (type === "item") {
         const payload = {
-            type: document.getElementById("type-item-input").value,
-            tag: document.querySelector("#add-asset-box input[name='tag']").value,
+            type:   document.getElementById("type-item-input").value,
+            tag:    document.querySelector("#add-asset-box input[name='tag']").value,
             serial: document.querySelector("#add-asset-box input[name='serial']").value,
             status: document.getElementById("status-item-input").value
         };
@@ -302,13 +449,13 @@ async function makeform(type) {
     }
     else if (type === "unit") {
         const payload = {
-            room: parseInt(document.getElementById('unit-room').value) || null,
-            monitorId: parseInt(document.querySelector('.unit-dropdown[data-column="monitor"] .unit-selected-id').value) || null,
-            keyboardId: parseInt(document.querySelector('.unit-dropdown[data-column="keyboard"] .unit-selected-id').value) || null,
-            mouseId: parseInt(document.querySelector('.unit-dropdown[data-column="mouse"] .unit-selected-id').value) || null,
-            lanId: parseInt(document.querySelector('.unit-dropdown[data-column="lan"] .unit-selected-id').value) || null,
-            avrId: parseInt(document.querySelector('.unit-dropdown[data-column="avr"] .unit-selected-id').value) || null,
-            hdmiId: parseInt(document.querySelector('.unit-dropdown[data-column="hdmi"] .unit-selected-id').value) || null,
+            room:        parseInt(document.getElementById('unit-room').value) || null,
+            monitorId:   parseInt(document.querySelector('.unit-dropdown[data-column="monitor"] .unit-selected-id').value) || null,
+            keyboardId:  parseInt(document.querySelector('.unit-dropdown[data-column="keyboard"] .unit-selected-id').value) || null,
+            mouseId:     parseInt(document.querySelector('.unit-dropdown[data-column="mouse"] .unit-selected-id').value) || null,
+            lanId:       parseInt(document.querySelector('.unit-dropdown[data-column="lan"] .unit-selected-id').value) || null,
+            avrId:       parseInt(document.querySelector('.unit-dropdown[data-column="avr"] .unit-selected-id').value) || null,
+            hdmiId:      parseInt(document.querySelector('.unit-dropdown[data-column="hdmi"] .unit-selected-id').value) || null,
             powercordId: parseInt(document.querySelector('.unit-dropdown[data-column="powercord"] .unit-selected-id').value) || null,
         };
 
@@ -348,6 +495,7 @@ async function makeform(type) {
     }
 }
 
+// ─── categories ──────────────────────────────────────────────────────────────
 async function loadCategories() {
     const categories = document.getElementById("category");
     const response = await fetch("/api/inventory/categories");
@@ -368,27 +516,27 @@ async function loadCategories() {
 
     data.forEach(categ => {
         const div = document.createElement("div");
-        div.textContent = categ.display_name;  // show AVR, LAN Cable etc.
+        div.textContent = categ.display_name;
         div.addEventListener("click", () => {
             document.querySelectorAll("#category div").forEach(d => d.classList.remove("active-category"));
             div.classList.add("active-category");
-            activeCategory = categ.display_name;  // filter by table name
+            activeCategory = categ.display_name;
             currentPage = 1;
             renderTable();
         });
         categories.appendChild(div);
 
         const typeOption = document.createElement("p");
-        typeOption.textContent = categ.display_name;  // show display name in dropdown
+        typeOption.textContent = categ.display_name;
         typeOption.classList.add("select");
-        typeOption.setAttribute("value", categ.name);  // but send table name to API
+        typeOption.setAttribute("value", categ.name);
         document.querySelector("#add-type-select .option").appendChild(typeOption);
     });
 
     const type_select_box = document.getElementById("add-type-select");
-    const type_selected = document.getElementById("type-selected");
-    const type_input = document.getElementById("type-item-input");
-    const type_options = type_select_box.querySelector(".option");
+    const type_selected   = document.getElementById("type-selected");
+    const type_input      = document.getElementById("type-item-input");
+    const type_options    = type_select_box.querySelector(".option");
 
     type_select_box.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -410,6 +558,7 @@ async function loadCategories() {
 }
 loadCategories();
 
+// ─── load data ───────────────────────────────────────────────────────────────
 async function loadData() {
     const response = await fetch("/api/inventory/list");
     allData = await response.json();
@@ -417,6 +566,7 @@ async function loadData() {
 }
 loadData();
 
+// ─── status filter buttons ───────────────────────────────────────────────────
 document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect").forEach(btn => {
     btn.addEventListener("click", () => {
         const clicked = btn.textContent.trim().toLowerCase();
@@ -433,6 +583,7 @@ document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defec
     });
 });
 
+// ─── unit dropdowns ──────────────────────────────────────────────────────────
 async function initUnitDropdowns() {
     const idRes = await fetch('/api/registerunit/nextid');
     const idData = await idRes.json();
@@ -442,13 +593,12 @@ async function initUnitDropdowns() {
     for (const dropdown of dropdowns) {
         const column = dropdown.dataset.column;
         const searchInput = dropdown.querySelector('.unit-search');
-        const optionsDiv = dropdown.querySelector('.unit-dropdown-options');
+        const optionsDiv  = dropdown.querySelector('.unit-dropdown-options');
         const hiddenInput = dropdown.querySelector('.unit-selected-id');
 
         const res = await fetch(`/api/unit/available/${column}`);
         const items = await res.json();
 
-        //  remove old listeners by cloning
         const newSearchInput = searchInput.cloneNode(true);
         searchInput.parentNode.replaceChild(newSearchInput, searchInput);
 
