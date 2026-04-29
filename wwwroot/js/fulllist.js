@@ -199,13 +199,13 @@ function renderTable() {
 
     if (activeCategory !== "All") {
         filtered = filtered.filter(entry =>
-            entry.item.category.toLowerCase() === activeCategory.toLowerCase()
+            entry.category.toLowerCase() === activeCategory.toLowerCase()
         );
     }
 
     if (activeStatus) {
         filtered = filtered.filter(entry =>
-            entry.item.status.toLowerCase() === activeStatus.toLowerCase()
+            entry.status.toLowerCase() === activeStatus.toLowerCase()
         );
     }
 
@@ -214,7 +214,6 @@ function renderTable() {
     const paginatedData = filtered.slice(start, end);
 
     paginatedData.forEach((entry, index) => {
-        const d = entry.item;
         const row = document.createElement("tr");
 
         const no = document.createElement("td");
@@ -222,25 +221,25 @@ function renderTable() {
         row.appendChild(no);
 
         const category = document.createElement("td");
-        category.textContent = d.category.charAt(0).toUpperCase() + d.category.slice(1).toLowerCase();
+        category.textContent = entry.category;
         row.appendChild(category);
 
         const tag = document.createElement("td");
-        tag.textContent = d.tag;
+        tag.textContent = entry.tag ?? "-";
         row.appendChild(tag);
 
         const serial = document.createElement("td");
-        serial.textContent = d.serial;
+        serial.textContent = entry.serial ?? "-";
         row.appendChild(serial);
 
         const unit_no = document.createElement("td");
-        unit_no.textContent = d.unit_no ?? "-";
+        unit_no.textContent = entry.unit_no ?? "-";
         row.appendChild(unit_no);
 
         const statusTd = document.createElement("td");
         const statusSpan = document.createElement("span");
-        statusSpan.textContent = d.status;
-        statusSpan.classList.add("status", d.status.toLowerCase());
+        statusSpan.textContent = entry.status;
+        statusSpan.classList.add("status", entry.status.toLowerCase());
         statusTd.appendChild(statusSpan);
         row.appendChild(statusTd);
 
@@ -369,20 +368,20 @@ async function loadCategories() {
 
     data.forEach(categ => {
         const div = document.createElement("div");
-        div.textContent = categ.name.charAt(0).toUpperCase() + categ.name.slice(1).toLowerCase();
+        div.textContent = categ.display_name;  // show AVR, LAN Cable etc.
         div.addEventListener("click", () => {
             document.querySelectorAll("#category div").forEach(d => d.classList.remove("active-category"));
             div.classList.add("active-category");
-            activeCategory = categ.name;
+            activeCategory = categ.display_name;  // filter by table name
             currentPage = 1;
             renderTable();
         });
         categories.appendChild(div);
 
         const typeOption = document.createElement("p");
-        typeOption.textContent = categ.name.charAt(0).toUpperCase() + categ.name.slice(1).toLowerCase();
+        typeOption.textContent = categ.display_name;  // show display name in dropdown
         typeOption.classList.add("select");
-        typeOption.setAttribute("value", categ.name);
+        typeOption.setAttribute("value", categ.name);  // but send table name to API
         document.querySelector("#add-type-select .option").appendChild(typeOption);
     });
 
