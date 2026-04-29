@@ -42,51 +42,120 @@ roomdata.forEach(data => {
 });
 
 
-// Room data per room (0 = All)
-const roomDataMap = {
-  all: [
-    {no:1, category:"Keyboard", tag:123456, serial:321645},
-    {no:2, category:"Mouse",    tag:111111, serial:222222},
-  ],
-  1: [{no:1, category:"Keyboard", tag:123456, serial:321645}],
-  2: [{no:2, category:"Mouse",    tag:111111, serial:222222}],
-  3: [],
-  4: [],
-};
+const buildings = [
+  {
+    name: "Futuris Building",
+    rooms: {
+      all: [
+        { no: 1, category: "Keyboard", tag: 123456, serial: 321645 },
+        { no: 2, category: "Mouse", tag: 111111, serial: 222222 },
+      ],
+      1: [{ no: 1, category: "Keyboard", tag: 123456, serial: 321645 }],
+      2: [{ no: 2, category: "Mouse", tag: 111111, serial: 222222 }],
+    }
+  },
+  {
+    name: "Computer Laboratory",
+    rooms: {
+      all: [
+        { no: 1, category: "Monitor", tag: 999999, serial: 888888 },
+      ],
+      1: [{ no: 1, category: "Monitor", tag: 999999, serial: 888888 }],
+    }
+  }
+];
 
-function renderRoomTable(roomKey) {
+let currentBuilding = buildings[0]; // default to first building
+
+function renderBuilding(building) {
+  currentBuilding = building;
+
+  document.querySelector("#item_mapping p").textContent = building.name;
+
+  const header = document.getElementById("item_mapping_header");
+  header.innerHTML = "";
+
+  const roomKeys = ["all", ...Object.keys(building.rooms).filter(k => k !== "all")];
+
+
+  roomKeys.forEach((key, index) => {
+
+    const p = document.createElement("p");
+
+    p.textContent = key === "all" ? "All" : key;
+    if (index === 0) p.classList.add("room_label", "active-room");
+    p.style.cursor = "pointer";
+
+    p.addEventListener("click", () => {
+      document.querySelectorAll("#item_mapping_header p").forEach(l => l.classList.remove("active-room"));
+      p.classList.add("active-room");
+      renderRoomTable(key, building.rooms);
+    });
+
+    header.appendChild(p);
+  });
+
+  // Default show all
+  renderRoomTable("all", building.rooms);
+}
+
+function renderRoomTable(building, rooms) {
   const tbody = document.getElementById("table-body");
-  tbody.innerHTML = ""; // clear existing rows
+  tbody.innerHTML = "";
 
-  const data = roomDataMap[roomKey] || [];
-  data.forEach(data => {
+  const data = rooms[building] || [];
+
+  if (data.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#ccc; padding:20px;">No items</td></tr>`;
+    return;
+  }
+
+  data.forEach(item => {
+
     const row = document.createElement("tr");
+
     row.innerHTML = `
-      <td>${data.no}</td>
-      <td>${data.category}</td>
-      <td>${data.tag}</td>
-      <td>${data.serial}</td>
+      <td>${item.no}</td>
+      <td>${item.category}</td>
+      <td>${item.tag}</td>
+      <td>${item.serial}</td>
     `;
     tbody.appendChild(row);
   });
 }
 
-// Attach click listeners to room label <p> tags
-const roomLabels = document.querySelectorAll("#item_mapping_header p");
-roomLabels.forEach(label => {
-  label.style.cursor = "pointer";
-  label.addEventListener("click", () => {
-    // Remove active style from all
-    roomLabels.forEach(l => l.style.fontWeight = "normal");
-    label.style.fontWeight = "bold";
-
-    const key = label.textContent.trim() === "All" ? "all" : label.textContent.trim();
-    renderRoomTable(key);
-  });
-});
 
 // Initial render
-renderRoomTable("all");
+renderBuilding(buildings[0]);
+
+const arrowBtn = document.querySelector("#item_mapping img:last-child");
+const dropdown = document.getElementById("building-dropdown");
+
+// Populate dropdown with building options
+buildings.forEach((building, index) => {
+  const option = document.createElement("p");
+  option.textContent = building.name;
+  option.addEventListener("click", () => {
+    renderBuilding(building);
+    dropdown.classList.remove("open");
+    arrowBtn.classList.remove("flipped");
+  });
+  dropdown.appendChild(option);
+});
+
+// Toggle dropdown on arrow click
+arrowBtn.addEventListener("click", () => {
+  dropdown.classList.toggle("open");
+  arrowBtn.classList.toggle("flipped");
+});
+
+// Close dropdown when clicking outside
+document.addEventListener("click", (e) => {
+  if (!document.getElementById("item_mapping").contains(e.target)) {
+    dropdown.classList.remove("open");
+    arrowBtn.classList.remove("flipped");
+  }
+});
 
 
 
@@ -223,7 +292,7 @@ data.forEach(item => {
       <span class="activity-log-data-js-line">-</span>
       <span class="activity-log-data-js-tagunit">${item.tag}</span>
     </div>
-    <span class="activity-log-data-js-status" style="background:${color.bg}; color:${color.text};padding:8px 14px; border-radius:16px;">${item.status}</span>
+    <span class="activity-log-data-js-status" style="background:${color.bg}; color:${color.text};">${item.status}</span>
     </div>
   `;
   container.appendChild(row);
