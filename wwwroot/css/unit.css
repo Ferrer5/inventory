@@ -98,7 +98,7 @@ h1 {
 }
 
 .search-wrapper input {
-  width: 100%;
+  width: 770px;
   padding: 10px 15px 10px 38px;
   border: 2px solid #ddd;
   border-radius: 25px;
@@ -386,4 +386,3 @@ td.pulled-out {
 .popup-btn.blue:hover {
   background: #154a8a;
 }
-

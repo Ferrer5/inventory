@@ -13,5 +13,7 @@ public partial class Borrowlist
 
     public int? Quantity { get; set; }
 
+    public bool? Availability { get; set; }
+
     public virtual ICollection<Borrow> Borrows { get; set; } = new List<Borrow>();
 }

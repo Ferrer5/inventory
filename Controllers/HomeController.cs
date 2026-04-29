@@ -5,7 +5,22 @@ namespace inventoryweb.Controllers
 {
     public class HomeController : Controller
     {
-        public IActionResult Index()
+        public IActionResult Dashboard()
+        {
+            return View("dashboard");
+        }
+
+        public IActionResult fullList()
+        {
+            return View("fulllist");
+        }
+
+        public IActionResult unit()
+        {
+            return View("unit");
+        }
+
+        public IActionResult borrow()
         {
             return View("borrow");
         }
