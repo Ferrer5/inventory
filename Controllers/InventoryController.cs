@@ -21,6 +21,16 @@ public class InventoryController : ControllerBase
     [HttpGet("list")]
 public async Task<IActionResult> GetList()
 {
+    static string EscapeSqlString(string value) => value.Replace("'", "''");
+    static string EscapeIdentifier(string value) => value.Replace("`", "``");
+    static IEnumerable<string> FkCandidates(string type)
+    {
+        yield return $"{type}_id";
+
+        if (type.EndsWith("s", StringComparison.OrdinalIgnoreCase) && type.Length > 1)
+            yield return $"{type[..^1]}_id";
+    }
+
     using var connection = new MySqlConnection(_connStr);
     await connection.OpenAsync();
 
@@ -37,8 +47,12 @@ public async Task<IActionResult> GetList()
     if (typeNames.Count == 0) return Ok(new List<object>());
 
     // 2. Detect direct FK types on units (e.g. monitor_id, keyboard_id, mouse_id)
-    var directTypes = new HashSet<string>();
-    var inList = string.Join(",", typeNames.Select(t => $"'{t.type}_id'"));
+    var directTypeColumns = new Dictionary<string, string>();
+    var candidateColumns = typeNames
+        .SelectMany(t => FkCandidates(t.type))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .ToList();
+    var inList = string.Join(",", candidateColumns.Select(c => $"'{EscapeSqlString(c)}'"));
     using (var colCmd = new MySqlCommand($@"
         SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'units'
@@ -46,22 +60,40 @@ public async Task<IActionResult> GetList()
     {
         using var colReader = await colCmd.ExecuteReaderAsync();
         while (await colReader.ReadAsync())
-            directTypes.Add(colReader.GetString(0).Replace("_id", ""));
+        {
+            var columnName = colReader.GetString(0);
+            var matchingType = typeNames.FirstOrDefault(t =>
+                FkCandidates(t.type).Contains(columnName, StringComparer.OrdinalIgnoreCase));
+
+            if (!string.IsNullOrEmpty(matchingType.type))
+                directTypeColumns[matchingType.type] = columnName;
+        }
     }
 
-    // 3. Detect peri FK types on peripernalia (e.g. avrs_id, lan_id, hdmi_id, powercord_id)
-    var periTypes = new HashSet<string>();
-    var periCandidates = typeNames.Where(t => !directTypes.Contains(t.type)).ToList();
+    // 3. Detect peri FK types on peripernalia (e.g. avr_id, lan_id, hdmi_id, powercord_id)
+    var periTypeColumns = new Dictionary<string, string>();
+    var periCandidates = typeNames.Where(t => !directTypeColumns.ContainsKey(t.type)).ToList();
     if (periCandidates.Any())
     {
-        var periInList = string.Join(",", periCandidates.Select(t => $"'{t.type}_id'"));
+        var periCandidateColumns = periCandidates
+            .SelectMany(t => FkCandidates(t.type))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var periInList = string.Join(",", periCandidateColumns.Select(c => $"'{EscapeSqlString(c)}'"));
         using var periCmd = new MySqlCommand($@"
             SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'peripernalia'
             AND COLUMN_NAME IN ({periInList})", connection);
         using var periReader = await periCmd.ExecuteReaderAsync();
         while (await periReader.ReadAsync())
-            periTypes.Add(periReader.GetString(0).Replace("_id", ""));
+        {
+            var columnName = periReader.GetString(0);
+            var matchingType = periCandidates.FirstOrDefault(t =>
+                FkCandidates(t.type).Contains(columnName, StringComparer.OrdinalIgnoreCase));
+
+            if (!string.IsNullOrEmpty(matchingType.type))
+                periTypeColumns[matchingType.type] = columnName;
+        }
     }
 
     // 4. Build UNION ALL
@@ -69,49 +101,70 @@ public async Task<IActionResult> GetList()
     // from: always from the item itself (p.from), never overridden
     var unionParts = typeNames.Select(t =>
     {
-        string unitIdSubquery, buildingExpr, roomExpr;
+        string unitIdSubquery, buildingIdExpr, roomIdExpr, buildingExpr, roomExpr;
+        var typeTable = EscapeIdentifier(t.type);
 
-        if (directTypes.Contains(t.type))
+        if (directTypeColumns.TryGetValue(t.type, out var directColumn))
         {
-            unitIdSubquery = $@"(SELECT u.id FROM units u WHERE u.{t.type}_id = p.id LIMIT 1)";
+            var fkColumn = EscapeIdentifier(directColumn);
+            unitIdSubquery = $@"(SELECT u.id FROM units u WHERE u.`{fkColumn}` = p.id LIMIT 1)";
+            buildingIdExpr = $@"COALESCE(
+                                (SELECT l.buildingid FROM units u JOIN loc l ON u.locid = l.id WHERE u.`{fkColumn}` = p.id LIMIT 1),
+                                (SELECT l.buildingid FROM loc l WHERE l.id = p.locid))";
+            roomIdExpr     = $@"COALESCE(
+                                (SELECT l.roomid FROM units u JOIN loc l ON u.locid = l.id WHERE u.`{fkColumn}` = p.id LIMIT 1),
+                                (SELECT l.roomid FROM loc l WHERE l.id = p.locid))";
             buildingExpr   = $@"COALESCE(
-                                (SELECT l.building FROM units u JOIN locations l ON u.locid = l.id WHERE u.{t.type}_id = p.id LIMIT 1),
-                                (SELECT l.building FROM locations l WHERE l.id = p.locid))";
+                                (SELECT b.name FROM units u JOIN loc l ON u.locid = l.id JOIN building b ON l.buildingid = b.id WHERE u.`{fkColumn}` = p.id LIMIT 1),
+                                (SELECT b.name FROM loc l JOIN building b ON l.buildingid = b.id WHERE l.id = p.locid))";
             roomExpr       = $@"COALESCE(
-                                (SELECT l.room FROM units u JOIN locations l ON u.locid = l.id WHERE u.{t.type}_id = p.id LIMIT 1),
-                                (SELECT l.room FROM locations l WHERE l.id = p.locid))";
+                                (SELECT r.name FROM units u JOIN loc l ON u.locid = l.id JOIN room r ON l.roomid = r.id WHERE u.`{fkColumn}` = p.id LIMIT 1),
+                                (SELECT r.name FROM loc l JOIN room r ON l.roomid = r.id WHERE l.id = p.locid))";
         }
-        else if (periTypes.Contains(t.type))
+        else if (periTypeColumns.TryGetValue(t.type, out var periColumn))
         {
-            unitIdSubquery = $@"(SELECT u.id FROM units u JOIN peripernalia pr ON u.peri_id = pr.id WHERE pr.{t.type}_id = p.id LIMIT 1)";
+            var fkColumn = EscapeIdentifier(periColumn);
+            unitIdSubquery = $@"(SELECT u.id FROM units u JOIN peripernalia pr ON u.peri_id = pr.id WHERE pr.`{fkColumn}` = p.id LIMIT 1)";
+            buildingIdExpr = $@"COALESCE(
+                                (SELECT l.buildingid FROM units u JOIN peripernalia pr ON u.peri_id = pr.id JOIN loc l ON u.locid = l.id WHERE pr.`{fkColumn}` = p.id LIMIT 1),
+                                (SELECT l.buildingid FROM loc l WHERE l.id = p.locid))";
+            roomIdExpr     = $@"COALESCE(
+                                (SELECT l.roomid FROM units u JOIN peripernalia pr ON u.peri_id = pr.id JOIN loc l ON u.locid = l.id WHERE pr.`{fkColumn}` = p.id LIMIT 1),
+                                (SELECT l.roomid FROM loc l WHERE l.id = p.locid))";
             buildingExpr   = $@"COALESCE(
-                                (SELECT l.building FROM units u JOIN peripernalia pr ON u.peri_id = pr.id JOIN locations l ON u.locid = l.id WHERE pr.{t.type}_id = p.id LIMIT 1),
-                                (SELECT l.building FROM locations l WHERE l.id = p.locid))";
+                                (SELECT b.name FROM units u JOIN peripernalia pr ON u.peri_id = pr.id JOIN loc l ON u.locid = l.id JOIN building b ON l.buildingid = b.id WHERE pr.`{fkColumn}` = p.id LIMIT 1),
+                                (SELECT b.name FROM loc l JOIN building b ON l.buildingid = b.id WHERE l.id = p.locid))";
             roomExpr       = $@"COALESCE(
-                                (SELECT l.room FROM units u JOIN peripernalia pr ON u.peri_id = pr.id JOIN locations l ON u.locid = l.id WHERE pr.{t.type}_id = p.id LIMIT 1),
-                                (SELECT l.room FROM locations l WHERE l.id = p.locid))";
+                                (SELECT r.name FROM units u JOIN peripernalia pr ON u.peri_id = pr.id JOIN loc l ON u.locid = l.id JOIN room r ON l.roomid = r.id WHERE pr.`{fkColumn}` = p.id LIMIT 1),
+                                (SELECT r.name FROM loc l JOIN room r ON l.roomid = r.id WHERE l.id = p.locid))";
         }
         else
         {
             unitIdSubquery = "NULL";
-            buildingExpr   = "(SELECT l.building FROM locations l WHERE l.id = p.locid)";
-            roomExpr       = "(SELECT l.room FROM locations l WHERE l.id = p.locid)";
+            buildingIdExpr = "(SELECT l.buildingid FROM loc l WHERE l.id = p.locid)";
+            roomIdExpr     = "(SELECT l.roomid FROM loc l WHERE l.id = p.locid)";
+            buildingExpr   = "(SELECT b.name FROM loc l JOIN building b ON l.buildingid = b.id WHERE l.id = p.locid)";
+            roomExpr       = "(SELECT r.name FROM loc l JOIN room r ON l.roomid = r.id WHERE l.id = p.locid)";
         }
 
         return $@"
             SELECT
                 p.id              AS id,
-                '{t.displayName}' AS category,
-                '{t.type}'        AS type_key,
+                '{EscapeSqlString(t.displayName)}' AS category,
+                '{EscapeSqlString(t.type)}'        AS type_key,
                 p.tag,
                 p.serialno        AS serial,
                 s.status          AS status,
                 {unitIdSubquery}  AS unit_no,
+                {buildingIdExpr}  AS building_id,
                 {buildingExpr}    AS building,
+                {roomIdExpr}      AS room_id,
                 {roomExpr}        AS room,
-                p.`from`          AS `from`
-            FROM `{t.type}` p
-            LEFT JOIN status s ON p.status_id = s.id";
+                p.`from`          AS from_id,
+                f.source          AS `from`
+            FROM `{typeTable}` p
+            LEFT JOIN status s ON p.status_id = s.id
+            LEFT JOIN `from` f ON p.`from` = f.id";
     });
 
     var sql = string.Join(" UNION ALL ", unionParts) + " ORDER BY category";
@@ -131,8 +184,17 @@ public async Task<IActionResult> GetList()
             unit_no  = reader.IsDBNull(reader.GetOrdinal("unit_no"))
                            ? (int?)null
                            : Convert.ToInt32(reader["unit_no"]),
+            building_id = reader.IsDBNull(reader.GetOrdinal("building_id"))
+                           ? (int?)null
+                           : Convert.ToInt32(reader["building_id"]),
             building = reader["building"]?.ToString(),
+            room_id  = reader.IsDBNull(reader.GetOrdinal("room_id"))
+                           ? (int?)null
+                           : Convert.ToInt32(reader["room_id"]),
             room     = reader["room"]?.ToString(),
+            from_id  = reader.IsDBNull(reader.GetOrdinal("from_id"))
+                           ? (int?)null
+                           : Convert.ToInt32(reader["from_id"]),
             from     = reader["from"]?.ToString(),
             status   = reader["status"]?.ToString()
         });

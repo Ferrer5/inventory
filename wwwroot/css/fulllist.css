@@ -535,6 +535,42 @@ p {
     color: #999;
 }
 
+.edit-dropdown {
+    position: relative;
+}
+
+.edit-dropdown-options {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    max-height: 150px;
+    overflow-y: auto;
+    z-index: 120;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+.edit-dropdown-option,
+.edit-dropdown-empty {
+    padding: 8px 12px;
+    font-size: 13px;
+}
+
+.edit-dropdown-option {
+    cursor: pointer;
+}
+
+.edit-dropdown-option:hover {
+    background: #f5f5f5;
+}
+
+.edit-dropdown-empty {
+    color: #999;
+}
+
 .action-btn {
     background: none;
     border: none;

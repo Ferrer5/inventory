@@ -307,10 +307,72 @@ function renderTable() {
 }
 
 // ─── edit overlay ────────────────────────────────────────────────────────────
-function openEditOverlay(entry) {
+function escapeHtml(value) {
+    return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
+
+function initEditDropdown(modal, config) {
+    const dropdown = modal.querySelector(`#${config.id}`);
+    const input = dropdown.querySelector(".edit-dropdown-search");
+    const hidden = dropdown.querySelector(".edit-dropdown-id");
+    const options = dropdown.querySelector(".edit-dropdown-options");
+    let selectedName = config.initialName ?? "";
+
+    hidden.value = config.initialId ?? "";
+    input.value = selectedName;
+
+    function renderOptions(filter = "") {
+        options.innerHTML = "";
+        const normalizedFilter = filter.toLowerCase();
+        const filtered = config.items.filter(item =>
+            (item.name ?? "").toLowerCase().includes(normalizedFilter)
+        );
+
+        if (filtered.length === 0) {
+            options.innerHTML = '<div class="edit-dropdown-empty">No results</div>';
+        }
+
+        filtered.forEach(item => {
+            const option = document.createElement("div");
+            option.classList.add("edit-dropdown-option");
+            option.textContent = item.name;
+            option.addEventListener("click", () => {
+                input.value = item.name;
+                selectedName = item.name;
+                hidden.value = item.id;
+                options.style.display = "none";
+            });
+            options.appendChild(option);
+        });
+
+        options.style.display = "block";
+    }
+
+    input.addEventListener("focus", () => renderOptions(input.value));
+    input.addEventListener("input", () => {
+        hidden.value = "";
+        renderOptions(input.value);
+    });
+    input.addEventListener("blur", () => {
+        setTimeout(() => {
+            if (!hidden.value) input.value = selectedName;
+            options.style.display = "none";
+        }, 150);
+    });
+}
+
+async function openEditOverlay(entry) {
     // reuse existing overlay structure or build a simple modal
     const existing = document.getElementById("edit-overlay");
     if (existing) existing.remove();
+
+    const optionsResponse = await fetch("/api/action/edit-options");
+    const editOptions = await optionsResponse.json();
 
     const modal = document.createElement("div");
     modal.id = "edit-overlay";
@@ -329,23 +391,35 @@ function openEditOverlay(entry) {
             <div style="padding:20px; display:flex; flex-direction:column; gap:14px;">
                 <div>
                     <p style="font-size:12px; color:#686868; margin-bottom:6px;">Tag</p>
-                    <input id="edit-tag" class="add-asset-input" style="margin:0;" value="${entry.tag ?? ''}">
+                    <input id="edit-tag" class="add-asset-input" style="margin:0;" value="${escapeHtml(entry.tag)}">
                 </div>
                 <div>
                     <p style="font-size:12px; color:#686868; margin-bottom:6px;">Serial Number</p>
-                    <input id="edit-serial" class="add-asset-input" style="margin:0;" value="${entry.serial ?? ''}">
+                    <input id="edit-serial" class="add-asset-input" style="margin:0;" value="${escapeHtml(entry.serial)}">
                 </div>
                 <div>
                     <p style="font-size:12px; color:#686868; margin-bottom:6px;">Building</p>
-                    <input id="edit-building" class="add-asset-input" style="margin:0;" value="${entry.building ?? ''}">
+                    <div id="edit-building-dropdown" class="edit-dropdown">
+                        <input class="add-asset-input edit-dropdown-search" style="margin:0;" placeholder="Search building...">
+                        <div class="edit-dropdown-options" style="display:none;"></div>
+                        <input type="hidden" class="edit-dropdown-id">
+                    </div>
                 </div>
                 <div>
                     <p style="font-size:12px; color:#686868; margin-bottom:6px;">Room</p>
-                    <input id="edit-room" class="add-asset-input" style="margin:0;" value="${entry.room ?? ''}">
+                    <div id="edit-room-dropdown" class="edit-dropdown">
+                        <input class="add-asset-input edit-dropdown-search" style="margin:0;" placeholder="Search room...">
+                        <div class="edit-dropdown-options" style="display:none;"></div>
+                        <input type="hidden" class="edit-dropdown-id">
+                    </div>
                 </div>
                 <div>
                     <p style="font-size:12px; color:#686868; margin-bottom:6px;">From</p>
-                    <input id="edit-from" class="add-asset-input" style="margin:0;" value="${entry.from ?? ''}">
+                    <div id="edit-from-dropdown" class="edit-dropdown">
+                        <input class="add-asset-input edit-dropdown-search" style="margin:0;" placeholder="Search source...">
+                        <div class="edit-dropdown-options" style="display:none;"></div>
+                        <input type="hidden" class="edit-dropdown-id">
+                    </div>
                 </div>
                 <div>
                     <p style="font-size:12px; color:#686868; margin-bottom:6px;">Status</p>
@@ -365,6 +439,25 @@ function openEditOverlay(entry) {
 
     document.body.appendChild(modal);
 
+    initEditDropdown(modal, {
+        id: "edit-building-dropdown",
+        items: editOptions.buildings ?? [],
+        initialId: entry.building_id,
+        initialName: entry.building
+    });
+    initEditDropdown(modal, {
+        id: "edit-room-dropdown",
+        items: editOptions.rooms ?? [],
+        initialId: entry.room_id,
+        initialName: entry.room
+    });
+    initEditDropdown(modal, {
+        id: "edit-from-dropdown",
+        items: editOptions.froms ?? [],
+        initialId: entry.from_id,
+        initialName: entry.from
+    });
+
     document.getElementById("edit-close-btn").addEventListener("click", () => modal.remove());
     document.getElementById("edit-cancel-btn").addEventListener("click", () => modal.remove());
     modal.addEventListener("click", (e) => { if (e.target === modal) modal.remove(); });
@@ -373,9 +466,9 @@ function openEditOverlay(entry) {
         const payload = {
             tag:      document.getElementById("edit-tag").value,
             serial:   document.getElementById("edit-serial").value,
-            building: document.getElementById("edit-building").value,
-            room:     document.getElementById("edit-room").value,
-            from:     document.getElementById("edit-from").value,
+            buildingId: parseInt(modal.querySelector("#edit-building-dropdown .edit-dropdown-id").value) || null,
+            roomId:     parseInt(modal.querySelector("#edit-room-dropdown .edit-dropdown-id").value) || null,
+            fromId:     parseInt(modal.querySelector("#edit-from-dropdown .edit-dropdown-id").value) || null,
             status:   document.getElementById("edit-status").value
         };
 
