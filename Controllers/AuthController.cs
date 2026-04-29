@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using MySql.Data.MySqlClient;
-using inventoryweb.Models;
+using INVENTORYAPP.API.Models;
 using Microsoft.Extensions.Configuration;
 
 namespace inventoryweb.Controllers
@@ -141,5 +141,38 @@ namespace inventoryweb.Controllers
                 });
             }
         }
+
+
+        [HttpGet("sections")]
+        public async Task<IActionResult> GetSections()
+        {
+            try {
+                using var connection = new MySqlConnection(_connStr);
+                await connection.OpenAsync();
+
+                var query = new MySqlCommand("SELECT id, yearandsection FROM yands ORDER BY yearandsection", connection);
+                var sections = new List<object>();
+                using var reader = await query.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    sections.Add(new
+                    {
+                        id = reader["id"],
+                        yearAndSection = reader["yearandsection"]
+                    });
+                }
+
+                return Ok(sections);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    message = "Error: " + ex.Message
+                });
+            }
+        }
+
+        
     }
 }
