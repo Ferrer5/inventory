@@ -16,7 +16,7 @@
       <p style="font-size:25px; font-weight:500">CTU - GINATILAN EXTENSION CAMPUS</p>
     </div>
     <div class="right">
-      <img src="https://cdn-icons-png.flaticon.com/512/3239/3239948.png " alt="callendar" style="height:20px; width:20px; filter: invert(100%);">
+      <img src="https://cdn-icons-png.flaticon.com/512/3239/3239948.png" alt="callendar" style="height:20px; width:20px; filter: invert(100%);">
     </div>
   </div>
     
@@ -34,7 +34,7 @@
     <div id="gap">
       <div id="main-content-header">
         <p class="inventoryreport">Inventory Report</p>
-       <p class="monitoring"><span class="status-dot"></span> Monitoring - <span id= "current-date" ></span</p>
+       <p class="monitoring"><span class="status-dot"></span> Monitoring - <span id= "current-date" ></span></p>
       </div>
         
         <div id="statcards">
@@ -60,44 +60,71 @@
           </div>
         </div>
         
-        <div id="row1report">
-          <div class="left-box">
-            <p class="report-title">Defect Report</p>
-            <div id="defect_report">
-              <div>
-                <p id="defect_tag"></p>
-                <div>
-                  <p id="defect_date"></p>
-                  <span>&#9679;</span>
-                  <span id="defect_room"></span>
-                </div>
-              </div>
-              <p>Defect</p>
-            </div>
-            
-          </div>
-          <div class="right-box">
-            <p  class="report-title">Issue History</p>
-            <div id="issue_history">
-              <div>
-                <p id="issue_unit"></p>
-                <div>
-                  <p id="issue_item"></p>
-                  <span>&#9679;</span>
-                  <span id="issue_date"></span>
-                </div>
-              </div>
-          </div>
-          </div>
-        </div>
+
+
+<div id="main-content">
+<div id="main-content-category">
+  <button class="active">Activity log</button>
+  <button>Defect report</button>
+  <div>
+  <p id="see-more-btn">See more...</p>
+  </div>
+</div>
+  <div id="main-content-data">
+    <div class="activity-log">
+      <div id="activity-log-header">
+        <span id="activity-log-day"></span>
+        <span>-</span>
+        <span id="activity-log-date"></span>
+      </div>
+      <div id="activity-log-data"></div>
+     </div>
+    
+    <div class="defect-report">
+      <table>
+        <thead>
+          <th>Unit</th>
+          <th>Issue</th>
+          <th>Building</th>
+          <th>Room</th>
+          <th>Date</th>
+          <th>Time</th>
+          <th>Status</th>
+        </thead>
+        <tbody id="defect-report-table"></tbody>
+      </table> 
+    </div>
+    
+    <div class="storage-category">
+      
+    </div>
+  </div>
+</div>
+
+
+
+
+
+
+
+
+
         
-        <div id="row2report">
-          <p  class="report-title">Storage usage by category</p>
-        </div>
-        
-        <div id="row3report">
-          <p class="report-title">Activity Log</p>
-        </div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
         
         
         
@@ -112,14 +139,12 @@
       <div id="right_panel_dashboard">
         <div id="item_mapping">
           <img src="https://cdn-icons-png.flaticon.com/512/916/916771.png" alt="building">
-          <p>Computer Laboratory<p/>
-        </div>  
+          <p id="building-name"></p>
+          <img src="https://cdn-icons-png.flaticon.com/512/271/271228.png" alt="arrow">
+        </div> 
+        <div id="building-dropdown"></div> 
         <div id="item_mapping_header">
-          <p class="room_label">All</p>
-          <p>1</p>
-          <p>2</p>
-          <p>3</p>
-          <p>4</p>
+          <p class="room_label"></p>
         </div>
         <div id="item_mapping_content">
           <table>
@@ -149,7 +174,7 @@
 
           <div id="request">
             <div class="header">
-              <img src="https://cdn-icons-png.flaticon.com/512/11550/11550543.png " alt="peding request">
+              <img src="https://cdn-icons-png.flaticon.com/512/11550/11550543.png" alt="peding request">
               <div>
                 <p>Pending Request</p>
                 <p class="seemore">See more...</p>
@@ -172,7 +197,7 @@
 
           <div id="return">
             <div class="header">
-              <img src="https://cdn-icons-png.flaticon.com/512/11550/11550543.png " alt="peding request">
+              <img src="https://cdn-icons-png.flaticon.com/512/11550/11550543.png" alt="peding request">
               <div>
                 <p>Pending Return</p>
                 <p class="seemore">See more...</p>
@@ -198,7 +223,7 @@
 
       </div>
       
-      
+      </div>
       
    </div>
 

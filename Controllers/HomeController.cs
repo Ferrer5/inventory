@@ -5,9 +5,9 @@ namespace inventoryweb.Controllers
 {
     public class HomeController : Controller
     {
-        public IActionResult dashboard()
+        public IActionResult Dashboard()
         {
-            return View("borrow");
+            return View("dashboard");
         }
 
         public IActionResult fullList()

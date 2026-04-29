@@ -1,147 +1,126 @@
 using Microsoft.AspNetCore.Mvc;
 using inventoryweb.Data;
-using inventoryweb.Models;
 using Microsoft.EntityFrameworkCore;
-using Monitor = inventoryweb.Models.Monitor;
+using MySql.Data.MySqlClient;
+using Microsoft.Extensions.Configuration;
 
 namespace inventoryweb.Controllers;
+
+[ApiController]
 [Route("api/[controller]")]
 public class InventoryController : ControllerBase
 {
-
     private readonly AppDbContext _context;
-    public InventoryController(AppDbContext context)
+    private readonly string? _connStr;
+
+    public InventoryController(AppDbContext context, IConfiguration configuration)
     {
         _context = context;
+        _connStr = configuration.GetConnectionString("DefaultConnection");
     }
 
     [HttpGet("list")]
     public async Task<IActionResult> GetList()
     {
-        var mice = await _context.Mice
-            .Include(m => m.Status)
-            .Select(m => new {
-                category = "Mouse",
-                tag = m.Tag,
-                serial = m.Serialno,
-                unit_no = _context.Units
-                    .Where(u => u.MouseId == m.Id)
-                    .Select(u => (int?)u.Id)
-                    .FirstOrDefault(),
-                status = m.Status != null ? m.Status.Status1 : "unknown"
-            }).ToListAsync();
-
-        var keyboards = await _context.Keyboards
-            .Include(k => k.Status)
-            .Select(k => new {
-                category = "Keyboard",
-                tag = k.Tag,
-                serial = k.Serialno,
-                unit_no = _context.Units
-                    .Where(u => u.KeyboardId == k.Id)
-                    .Select(u => (int?)u.Id)
-                    .FirstOrDefault(),
-                status = k.Status != null ? k.Status.Status1 : "unknown"
-            }).ToListAsync();
-
-        var lans = await _context.Lans
-            .Include(l => l.Status)
-            .Select(l => new {
-                category = "Lan",
-                tag = l.Tag,
-                serial = l.Serialno,
-                unit_no = _context.Units
-                    .Where(u => u.Peri != null && u.Peri.LanId == l.Id)
-                    .Select(u => (int?)u.Id)
-                    .FirstOrDefault(),
-                status = l.Status != null ? l.Status.Status1 : "unknown"
-            }).ToListAsync();
-
-        var monitors = await _context.Monitors
-            .Include(m => m.Status)
-            .Select(m => new {
-                category = "Monitor",
-                tag = m.Tag,
-                serial = m.Serialno,
-                unit_no = _context.Units
-                    .Where(u => u.MonitorId == m.Id)
-                    .Select(u => (int?)u.Id)
-                    .FirstOrDefault(),
-                status = m.Status != null ? m.Status.Status1 : "unknown"
-            }).ToListAsync();
-
-        var avrs = await _context.Avrs
-            .Include(a => a.Status)
-            .Select(a => new {
-                category = "Avrs",
-                tag = a.Tag,
-                serial = a.Serialno,
-                unit_no = _context.Units
-                    .Where(u => u.Peri != null && u.Peri.AvrId == a.Id)
-                    .Select(u => (int?)u.Id)
-                    .FirstOrDefault(),
-                status = a.Status != null ? a.Status.Status1 : "unknown"
-            }).ToListAsync();
-
-        var hdmis = await _context.Hdmis
-            .Include(h => h.Status)
-            .Select(h => new {
-                category = "Hdmi",
-                tag = h.Tag,
-                serial = h.Serialno,
-                unit_no = _context.Units
-                    .Where(u => u.Peri != null && u.Peri.HdmiId == h.Id)
-                    .Select(u => (int?)u.Id)
-                    .FirstOrDefault(),
-                status = h.Status != null ? h.Status.Status1 : "unknown"
-            }).ToListAsync();
-
-        var powercords = await _context.Powercords
-            .Include(p => p.Status)
-            .Select(p => new {
-                category = "Powercord",
-                tag = p.Tag,
-                serial = p.Serialno,
-                unit_no = _context.Units
-                    .Where(u => u.Peri != null && u.Peri.PowercordId == p.Id)
-                    .Select(u => (int?)u.Id)
-                    .FirstOrDefault(),
-                status = p.Status != null ? p.Status.Status1 : "unknown"
-            }).ToListAsync();
-
-        // TODO: CPU has LocId and Name columns - needs design before adding full support
-        var cpus = await _context.Cpus
-            .Include(c => c.Status)
-            .Select(c => new {
-                category = "Cpu",
-                tag = c.Tag,
-                serial = (string?)null,
-                unit_no = (int?)null,
-                status = c.Status != null ? c.Status.Status1 : "unknown"
-            }).ToListAsync();
-
-        var all = mice.Cast<object>()
-            .Concat(keyboards)
-            .Concat(lans)
-            .Concat(monitors)
-            .Concat(avrs)
-            .Concat(hdmis)
-            .Concat(powercords)
-            .Concat(cpus)
-            .Select((item, index) => new { no = index + 1, item })
-            .ToList();
-
-        return Ok(all);
+        using var connection = new MySqlConnection(_connStr);
+        await connection.OpenAsync();
+    
+        var typeNames = new List<(string type, string displayName)>();
+        var typesQuery = new MySqlCommand(
+            "SELECT type, COALESCE(display_name, type) FROM type_peri WHERE type IS NOT NULL", connection);
+        using var typeReader = await typesQuery.ExecuteReaderAsync();
+        while (await typeReader.ReadAsync())
+            typeNames.Add((typeReader.GetString(0), typeReader.GetString(1)));
+        typeReader.Close();
+    
+        if (typeNames.Count == 0) return Ok(new List<object>());
+    
+        // Direct FK types in units table
+        var directTypes = new HashSet<string> { "monitor", "keyboard", "mouse" };
+    
+        // Peri types go through peripernalia
+        var periTypes = new Dictionary<string, string>
+        {
+            { "avrs",      "avr_id"       },
+            { "lan",       "lan_id"       },
+            { "hdmi",      "hdmi_id"      },
+            { "powercord", "powercord_id" }
+        };
+    
+        var unionParts = typeNames.Select(t =>
+        {
+            string unitSubquery;
+    
+            if (directTypes.Contains(t.type))
+            {
+                unitSubquery = $"(SELECT id FROM units WHERE {t.type}_id = p.id LIMIT 1)";
+            }
+            else if (periTypes.TryGetValue(t.type, out var periCol))
+            {
+                unitSubquery = $"(SELECT u.id FROM units u JOIN peripernalia pr ON u.peri_id = pr.id WHERE pr.{periCol} = p.id LIMIT 1)";
+            }
+            else
+            {
+                unitSubquery = "NULL";
+            }
+    
+            return $@"
+                SELECT 
+                    '{t.displayName}' AS category,
+                    '{t.type}'        AS type_key,
+                    p.tag,
+                    p.serialno        AS serial,
+                    s.status          AS status,
+                    {unitSubquery}    AS unit_no
+                FROM `{t.type}` p
+                LEFT JOIN status s ON p.status_id = s.id";
+        });
+    
+        var sql = string.Join(" UNION ALL ", unionParts) + " ORDER BY category";
+    
+        var cmd = new MySqlCommand(sql, connection);
+        var items = new List<object>();
+        int index = 1;
+    
+        using var reader = await cmd.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            items.Add(new
+            {
+                no       = index++,
+                category = reader["category"].ToString(),
+                tag      = reader["tag"]?.ToString(),
+                serial   = reader["serial"]?.ToString(),
+                unit_no  = reader.IsDBNull(reader.GetOrdinal("unit_no")) 
+                               ? (int?)null 
+                               : Convert.ToInt32(reader["unit_no"]),
+                status   = reader["status"]?.ToString()
+            });
+        }
+    
+        return Ok(items);
     }
 
     [HttpGet("categories")]
     public async Task<IActionResult> GetCategories()
     {
-        var categories = await _context.TypePeris
-            .Select(t => new {
-                id = t.Id,
-                name = t.Type
-            }).ToListAsync();
+        using var connection = new MySqlConnection(_connStr);
+        await connection.OpenAsync();
+
+        var query = new MySqlCommand(
+            "SELECT id, type, COALESCE(display_name, type) AS display_name FROM type_peri", connection);
+
+        var categories = new List<object>();
+        using var reader = await query.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            categories.Add(new
+            {
+                id           = reader["id"],
+                name         = reader["type"].ToString(),      // actual table name for backend
+                display_name = reader["display_name"].ToString() // label for frontend
+            });
+        }
 
         return Ok(categories);
     }
@@ -149,50 +128,40 @@ public class InventoryController : ControllerBase
     [HttpPost("additem")]
     public async Task<IActionResult> AddItem([FromBody] AddItemDto dto)
     {
-        var status = await _context.Statuses
-            .FirstOrDefaultAsync(s => s.Status1!.ToLower() == dto.Status.ToLower());
+        using var connection = new MySqlConnection(_connStr);
+        await connection.OpenAsync();
 
-        if (status == null) return BadRequest("Invalid status");
+        // Validate type exists in type_peri
+        var typeCheck = new MySqlCommand(
+            "SELECT COUNT(*) FROM type_peri WHERE type = @type", connection);
+        typeCheck.Parameters.AddWithValue("@type", dto.Type.ToLower());
+        var exists = Convert.ToInt32(await typeCheck.ExecuteScalarAsync());
+        if (exists == 0) return BadRequest("Unknown type");
 
-        switch (dto.Type.ToLower())
-        {
-            case "mouse":
-                _context.Mice.Add(new Mouse { Tag = dto.Tag, Serialno = dto.Serial, StatusId = status.Id });
-                break;
-            case "keyboard":
-                _context.Keyboards.Add(new Keyboard { Tag = dto.Tag, Serialno = dto.Serial, StatusId = status.Id });
-                break;
-            case "lan":
-                _context.Lans.Add(new Lan { Tag = dto.Tag, Serialno = dto.Serial, StatusId = status.Id });
-                break;
-            case "monitor":
-                _context.Monitors.Add(new Monitor { Tag = dto.Tag, Serialno = dto.Serial, StatusId = status.Id });
-                break;
-            case "avrs":
-                _context.Avrs.Add(new Avr { Tag = dto.Tag, Serialno = dto.Serial, StatusId = status.Id });
-                break;
-            case "hdmi":
-                _context.Hdmis.Add(new Hdmi { Tag = dto.Tag, Serialno = dto.Serial, StatusId = status.Id });
-                break;
-            case "powercord":
-                _context.Powercords.Add(new Powercord { Tag = dto.Tag, Serialno = dto.Serial, StatusId = status.Id });
-                break;
-            case "cpu":
-                _context.Cpus.Add(new Cpu { Tag = dto.Tag, StatusId = status.Id });
-                break;
-            default:
-                return BadRequest("Unknown type");
-        }
+        // Get status id
+        var statusCmd = new MySqlCommand(
+            "SELECT id FROM status WHERE LOWER(status) = LOWER(@status)", connection);
+        statusCmd.Parameters.AddWithValue("@status", dto.Status);
+        var statusId = await statusCmd.ExecuteScalarAsync();
+        if (statusId == null) return BadRequest("Invalid status");
 
-        await _context.SaveChangesAsync();
-        return Ok();
+        // Dynamic insert into the correct peripheral table
+        var insertCmd = new MySqlCommand($@"
+            INSERT INTO `{dto.Type.ToLower()}` (tag, serialno, status_id) 
+            VALUES (@tag, @serial, @statusId)", connection);
+        insertCmd.Parameters.AddWithValue("@tag", dto.Tag);
+        insertCmd.Parameters.AddWithValue("@serial", string.IsNullOrEmpty(dto.Serial) ? DBNull.Value : dto.Serial);
+        insertCmd.Parameters.AddWithValue("@statusId", statusId);
+
+        await insertCmd.ExecuteNonQueryAsync();
+        return Ok(new { message = "Item added successfully." });
     }
 }
 
-    public class AddItemDto
+public class AddItemDto
 {
-    public string Type { get; set; } = "";
-    public string Tag { get; set; } = "";
+    public string Type   { get; set; } = "";
+    public string Tag    { get; set; } = "";
     public string? Serial { get; set; }
     public string Status { get; set; } = "";
 }

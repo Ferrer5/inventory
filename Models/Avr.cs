@@ -13,6 +13,14 @@ public partial class Avr
 
     public int? StatusId { get; set; }
 
+    public int? Locid { get; set; }
+
+    public int? From { get; set; }
+
+    public virtual From? FromNavigation { get; set; }
+
+    public virtual Loc? Loc { get; set; }
+
     public virtual ICollection<Peripernalium> Peripernalia { get; set; } = new List<Peripernalium>();
 
     public virtual Status? Status { get; set; }

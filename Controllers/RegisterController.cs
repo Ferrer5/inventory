@@ -53,7 +53,7 @@ public class RegisterUnitController : ControllerBase
 
         var unit = new Unit
         {
-            Room = dto.Room,
+            //Room = dto.Room,
             MonitorId = dto.MonitorId,
             KeyboardId = dto.KeyboardId,
             MouseId = dto.MouseId,

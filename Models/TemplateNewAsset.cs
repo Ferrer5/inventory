@@ -9,11 +9,13 @@ public partial class TemplateNewAsset
 
     public string? Tag { get; set; }
 
-    public string? Brand { get; set; }
-
     public int? StatusId { get; set; }
 
     public string? Name { get; set; }
+
+    public int? Locid { get; set; }
+
+    public int? From { get; set; }
 
     public virtual Status? Status { get; set; }
 }
