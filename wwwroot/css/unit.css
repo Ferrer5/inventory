@@ -1,5 +1,6 @@
 * {
   box-sizing: border-box;
+  -webkit-user-drag: none;
 }
 
 body {
@@ -7,6 +8,7 @@ body {
   padding: 0;
   cursor: default;
   user-select: none;
+  -webkit-user-select: none;
   background: white;
   font-family: sans-serif;
 }
@@ -219,21 +221,28 @@ tr:hover td {
   box-shadow: 0 0 0 2px #4285f4;
 }
 
+/* ── Draggable cells ─────────────────────────────────────────────────────────── */
 td.draggable {
-  cursor: grab;
+  cursor: grab;            /* pointer-hand on hover */
   background: #fffbe6;
+}
+
+td.draggable:active {
+  cursor: grabbing;        /* fist when pressing down */
 }
 
 td.dragging {
   opacity: 0.4;
-  cursor: grabbing;
+  cursor: grabbing;        /* fist while dragging */
 }
 
 td.drag-over {
   outline: 2px dashed #4285f4;
   background: #e8f0fe;
+  cursor: grabbing;        /* fist on valid drop targets */
 }
 
+/* ── Pull-out mode ───────────────────────────────────────────────────────────── */
 td.pullout-mode {
   cursor: pointer;
 }
@@ -385,4 +394,45 @@ td.pulled-out {
 
 .popup-btn.blue:hover {
   background: #154a8a;
+}
+
+td[data-col="infoRoom"],
+td[data-col="building"],
+td[data-col="unitStatus"] {
+  border-left: 2px solid #DFDFDF;
+  background: #fafbfd;
+  color: #374151;
+}
+
+/* ── Status badge ─────────────────────────────────────────────────────────── */
+.status-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  text-transform: capitalize;
+  background: #e5e7eb;
+  color: #6b7280;
+}
+
+.status-badge--active {
+  background: #dcfce7;
+  color: #16a34a;
+}
+
+.status-badge--inactive {
+  background: #f3f4f6;
+  color: #6b7280;
+}
+
+.status-badge--defect {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.status-badge--stored {
+  background: #fef3c7;
+  color: #d97706;
 }

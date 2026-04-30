@@ -1,85 +1,320 @@
-const editBtn = document.getElementById('edit-grid-btn');
-const pullOutBtn = document.getElementById('pull-out-btn');
-const table = document.querySelector('table.units');
+// ── Column order (doc2 order: pcSet, room first as locked, then the rest) ─────
+const COLUMNS     = ['pcSet', 'monitor', 'keyboard', 'mouse', 'lan', 'avr', 'hdmi', 'powercord'];
+const LOCKED_COLS = ['pcSet', 'room'];
+
+// ── Runtime state ─────────────────────────────────────────────────────────────
+let units         = [];   // populated by loadUnits()
+let editMode      = false;
+let pulloutMode   = false;
+let activeCell    = null;
+const pulledOut   = {};   // key: "rowIdx:col"  value: original tag string
+
+// ── DOM refs ──────────────────────────────────────────────────────────────────
+const tbody       = document.querySelector('table.units tbody');
+const editGridBtn = document.getElementById('edit-grid-btn');
+const pullOutBtn  = document.getElementById('pull-out-btn');
 const searchInput = document.getElementById('searchInput');
-const overlay = document.getElementById('popup-overlay');
-const popupInput = document.getElementById('popup-input');
-const popupConfirm = document.getElementById('popup-confirm');
-const popupCancel = document.getElementById('popup-cancel');
-const confirmOverlay = document.getElementById('confirm-overlay');
-const confirmMessage = document.getElementById('confirm-message');
-const confirmYes = document.getElementById('confirm-yes');
-const confirmNo = document.getElementById('confirm-no');
 
-let editMode = false;
-let pullOutMode = false;
-let dragSrc = null;
-let dragColIndex = null;
-let activeTd = null;
-
-function showConfirm(message, onConfirm) {
-  confirmMessage.textContent = message;
-  confirmOverlay.classList.add('active');
-
-  const cleanup = () => {
-    confirmOverlay.classList.remove('active');
-    confirmYes.removeEventListener('click', onYes);
-    confirmNo.removeEventListener('click', onNo);
-    confirmOverlay.removeEventListener('click', onOutside);
-  };
-
-  const onYes = () => { cleanup(); onConfirm(); };
-  const onNo = () => cleanup();
-  const onOutside = e => { if (e.target === confirmOverlay) cleanup(); };
-
-  confirmYes.addEventListener('click', onYes);
-  confirmNo.addEventListener('click', onNo);
-  confirmOverlay.addEventListener('click', onOutside);
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function isPulledOut(rowIdx, col) {
+  return Object.prototype.hasOwnProperty.call(pulledOut, `${rowIdx}:${col}`);
 }
 
-editBtn.addEventListener('click', () => {
-  if (pullOutMode) {
-    pullOutMode = false;
-    pullOutBtn.classList.remove('active-edit');
-    table.querySelectorAll('tbody td').forEach(td => td.classList.remove('pullout-mode', 'pulled-out'));
+// Build cell text + status dot
+function makeCellContent(val, status) {
+  const frag = document.createDocumentFragment();
+  frag.appendChild(document.createTextNode(val));
+  const dot = document.createElement('span');
+  dot.className = `status-dot ${status ? status.toLowerCase() : 'missing'}`;
+  frag.appendChild(dot);
+  return frag;
+}
+
+function makePlusIcon(rowIdx, col) {
+  const span = document.createElement('span');
+  span.className = 'plus-icon';
+  span.textContent = '+';
+  if (!editMode && !pulloutMode) {
+    span.classList.add('clickable');
+    span.addEventListener('click', e => {
+      e.stopPropagation();
+      openEditCell(span.closest('td'), rowIdx, col);
+    });
+  }
+  return span;
+}
+
+// ── Map API row → local unit object ───────────────────────────────────────────
+function apiRowToUnit(u) {
+  return {
+    id:               u.id,
+    pcSet:            u.pc_set       ?? '',
+    monitor:          u.monitor      ?? '',
+    monitorStatus:    u.monitor_status   ?? '',
+    keyboard:         u.keyboard     ?? '',
+    keyboardStatus:   u.keyboard_status  ?? '',
+    mouse:            u.mouse        ?? '',
+    mouseStatus:      u.mouse_status     ?? '',
+    lan:              u.lan          ?? '',
+    lanStatus:        u.lan_status       ?? '',
+    avr:              u.avr          ?? '',
+    avrStatus:        u.avr_status       ?? '',
+    hdmi:             u.hdmi         ?? '',
+    hdmiStatus:       u.hdmi_status      ?? '',
+    powercord:        u.powercord    ?? '',
+    powercordStatus:  u.powercord_status ?? '',
+  };
+}
+
+// Return the status field for a given column
+function colStatus(unit, col) {
+  const map = {
+    monitor:   unit.monitorStatus,
+    keyboard:  unit.keyboardStatus,
+    mouse:     unit.mouseStatus,
+    lan:       unit.lanStatus,
+    avr:       unit.avrStatus,
+    hdmi:      unit.hdmiStatus,
+    powercord: unit.powercordStatus,
+  };
+  return map[col] ?? '';
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function renderTable(filter = '') {
+  tbody.innerHTML = '';
+  const q = filter.toLowerCase();
+
+  units.forEach((row, rowIdx) => {
+    const matches = COLUMNS.some(c => (row[c] || '').toLowerCase().includes(q));
+    if (q && !matches) return;
+
+    const tr = document.createElement('tr');
+    tr.dataset.unitId  = row.id;
+    tr.dataset.rowIdx  = rowIdx;
+
+    COLUMNS.forEach(col => {
+      const td = document.createElement('td');
+      td.dataset.col    = col;
+      td.dataset.rowIdx = rowIdx;
+
+      const locked = LOCKED_COLS.includes(col);
+      const pulled  = !locked && isPulledOut(rowIdx, col);
+      const hasVal  = !!(row[col]);
+
+      if (!locked && (pulled || !hasVal)) {
+        td.classList.add('empty-cell');
+        if (pulled) td.classList.add('pulled-out');
+        td.appendChild(makePlusIcon(rowIdx, col));
+      } else {
+        if (col === 'pcSet') {
+          td.textContent      = row[col];
+          td.style.fontWeight = '500';
+        } else if (col === 'room') {
+          td.textContent = row[col];
+        } else {
+          td.appendChild(makeCellContent(row[col], colStatus(row, col)));
+        }
+
+        if (!locked) {
+          if (editMode) {
+            td.setAttribute('draggable', 'true');
+            td.classList.add('draggable');
+            td.addEventListener('click', () => openEditCell(td, rowIdx, col));
+
+            // Reinforce grabbing cursor on mousedown/mouseup
+            td.addEventListener('mousedown', () => { td.style.cursor = 'grabbing'; });
+            td.addEventListener('mouseup',   () => { td.style.cursor = ''; });
+          } else if (pulloutMode) {
+            td.classList.add('pullout-mode');
+            td.addEventListener('click', () => doPullOut(rowIdx, col));
+          }
+        }
+      }
+
+      tr.appendChild(td);
+    });
+
+    tbody.appendChild(tr);
+  });
+}
+
+// ── Inline edit ───────────────────────────────────────────────────────────────
+function openEditCell(td, rowIdx, col) {
+  if (activeCell && activeCell.td !== td) closeEditCell(true);
+
+  activeCell = { td, rowIdx, col, dropdown: null };
+  const currentVal = units[rowIdx][col] || '';
+
+  td.classList.add('editing');
+  td.classList.remove('draggable', 'empty-cell', 'pulled-out');
+  td.innerHTML = '';
+  td.style.color = '';
+
+  const wrapper = document.createElement('div');
+  wrapper.style.cssText = 'position:relative; width:100%;';
+
+  const input = document.createElement('input');
+  input.type  = 'text';
+  input.value = currentVal;
+  input.style.cssText = `
+    width:100%; padding:4px 7px;
+    border:1.5px solid #4285f4; border-radius:6px;
+    font-size:12px; font-family:inherit; outline:none;
+    box-sizing:border-box; background:#fff; display:block;
+  `;
+
+  const dropdown = document.createElement('div');
+  dropdown.style.cssText = `
+    position:fixed; min-width:160px; background:#fff;
+    border:1px solid #ddd; border-radius:8px;
+    box-shadow:0 4px 12px rgba(0,0,0,.12);
+    z-index:9999; display:none; overflow:hidden;
+  `;
+  document.body.appendChild(dropdown);
+  activeCell.dropdown = dropdown;
+
+  function positionDropdown() {
+    const r = input.getBoundingClientRect();
+    dropdown.style.top   = (r.bottom + 4) + 'px';
+    dropdown.style.left  = r.left + 'px';
+    dropdown.style.width = r.width + 'px';
   }
 
-  editMode = !editMode;
-  editBtn.classList.toggle('active-edit', editMode);
-  const cells = table.querySelectorAll('tbody td');
-  cells.forEach(td => {
-    if (editMode) {
-      if (!td.classList.contains('no-drag')) {
-        td.setAttribute('draggable', 'true');
-        td.classList.add('draggable');
-      }
+  const dropLabel = document.createElement('div');
+  dropLabel.textContent = 'Unused items';
+  dropLabel.style.cssText =
+    'font-size:10px;color:#888;padding:6px 10px 4px;border-bottom:1px solid #f0f0f0;white-space:nowrap;';
+  dropdown.appendChild(dropLabel);
+
+  // Build the "unused" pool for this column from inventory not currently assigned
+  function getUnusedPool(col) {
+    const assigned = new Set(units.map(u => u[col]).filter(Boolean));
+    const pool = [];
+    Object.entries(pulledOut).forEach(([key, val]) => {
+      const [, c] = key.split(':');
+      if (c === col && val && !assigned.has(val)) pool.push(val);
+    });
+    return pool;
+  }
+
+  function updateSuggestions(query) {
+    dropdown.querySelectorAll('.sugg-item').forEach(el => el.remove());
+    const pool = getUnusedPool(col).filter(item =>
+      item.toLowerCase().includes(query.toLowerCase())
+    );
+
+    if (pool.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'sugg-item';
+      empty.textContent = 'No unused items';
+      empty.style.cssText = 'font-size:11px;color:#bbb;padding:8px 10px;white-space:nowrap;';
+      dropdown.appendChild(empty);
     } else {
-      td.removeAttribute('draggable');
-      td.classList.remove('draggable', 'drag-over');
+      pool.forEach(item => {
+        const opt = document.createElement('div');
+        opt.className   = 'sugg-item';
+        opt.textContent = item;
+        opt.style.cssText =
+          'font-size:12px;padding:7px 10px;cursor:pointer;color:#222;white-space:nowrap;transition:background .1s;';
+        opt.addEventListener('mouseenter', () => opt.style.background = '#f0f5ff');
+        opt.addEventListener('mouseleave', () => opt.style.background = '');
+        opt.addEventListener('mousedown', e => {
+          e.preventDefault();
+          commitValue(item, rowIdx, col);
+        });
+        dropdown.appendChild(opt);
+      });
     }
+    positionDropdown();
+    dropdown.style.display = 'block';
+  }
+
+  input.addEventListener('input',   () => updateSuggestions(input.value));
+  input.addEventListener('focus',   () => updateSuggestions(input.value));
+  input.addEventListener('blur',    () => setTimeout(() => closeEditCell(true), 150));
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter')  commitValue(input.value, rowIdx, col);
+    if (e.key === 'Escape') closeEditCell(false);
   });
-});
+
+  wrapper.appendChild(input);
+  td.appendChild(wrapper);
+  input.focus();
+  input.select();
+  updateSuggestions(currentVal);
+}
+
+function commitValue(value, rowIdx, col) {
+  const trimmed = value.trim();
+  units[rowIdx][col] = trimmed;
+  if (trimmed) delete pulledOut[`${rowIdx}:${col}`];
+  if (activeCell && activeCell.dropdown) activeCell.dropdown.remove();
+  activeCell = null;
+  renderTable(searchInput.value);
+}
+
+function closeEditCell(save) {
+  if (!activeCell) return;
+  const { td, rowIdx, col, dropdown: dd } = activeCell;
+  if (save) {
+    const input = td.querySelector('input');
+    if (input) {
+      const trimmed = input.value.trim();
+      units[rowIdx][col] = trimmed;
+      if (trimmed) delete pulledOut[`${rowIdx}:${col}`];
+    }
+  }
+  if (dd) dd.remove();
+  activeCell = null;
+  renderTable(searchInput.value);
+}
+
+// ── Pull out ──────────────────────────────────────────────────────────────────
+function doPullOut(rowIdx, col) {
+  showConfirm('Pull out this value?', async () => {
+    pulledOut[`${rowIdx}:${col}`] = units[rowIdx][col];
+    units[rowIdx][col] = '';
+    renderTable(searchInput.value);
+
+    const unitId = units[rowIdx].id;
+    await fetch('/api/unit/pullout', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ unitId, column: col }),
+    });
+  });
+}
+
+// ── Drag-and-drop swap ────────────────────────────────────────────────────────
+let dragSrc      = null;
+let dragSrcIdx   = null;  // rowIdx
+let dragColName  = null;  // col name
+
+const table = document.querySelector('table.units');
 
 table.addEventListener('dragstart', e => {
   const td = e.target.closest('td');
   if (!td || !editMode) return;
-  dragSrc = td;
-  dragColIndex = td.cellIndex;
+  dragSrc     = td;
+  dragSrcIdx  = parseInt(td.dataset.rowIdx);
+  dragColName = td.dataset.col;
   td.classList.add('dragging');
+  document.body.style.cursor = 'grabbing';   // force fist cursor during drag
 });
 
 table.addEventListener('dragend', e => {
   const td = e.target.closest('td');
-  if (!td) return;
-  td.classList.remove('dragging');
+  if (td) td.classList.remove('dragging');
   table.querySelectorAll('td').forEach(c => c.classList.remove('drag-over'));
+  document.body.style.cursor = '';           // restore cursor after drag
 });
 
 table.addEventListener('dragover', e => {
   e.preventDefault();
   const td = e.target.closest('td');
   if (!td || !editMode || td === dragSrc) return;
-  if (td.cellIndex !== dragColIndex) return;
+  if (td.dataset.col !== dragColName) return;
   table.querySelectorAll('td').forEach(c => c.classList.remove('drag-over'));
   td.classList.add('drag-over');
 });
@@ -88,173 +323,104 @@ table.addEventListener('drop', e => {
   e.preventDefault();
   const td = e.target.closest('td');
   if (!td || !editMode || td === dragSrc) return;
-  if (td.cellIndex !== dragColIndex) return;
+  if (td.dataset.col !== dragColName) return;
+
+  const destIdx = parseInt(td.dataset.rowIdx);
+  const col     = dragColName;
 
   showConfirm('Swap these values?', async () => {
-    const srcHTML = dragSrc.innerHTML;
-    const destHTML = td.innerHTML;
-    const srcPulled = dragSrc.classList.contains('pulled-out');
-    const destPulled = td.classList.contains('pulled-out');
+    // Swap in local state
+    const tmp              = units[dragSrcIdx][col];
+    units[dragSrcIdx][col] = units[destIdx][col];
+    units[destIdx][col]    = tmp;
 
-    dragSrc.innerHTML = destHTML;
-    td.innerHTML = srcHTML;
-
-    dragSrc.classList.toggle('pulled-out', destPulled);
-    dragSrc.style.textAlign = destPulled ? 'center' : '';
-    td.classList.toggle('pulled-out', srcPulled);
-    td.style.textAlign = srcPulled ? 'center' : '';
+    // Also swap status fields if they exist
+    const statusKey = col + 'Status';
+    const tmpS                      = units[dragSrcIdx][statusKey];
+    units[dragSrcIdx][statusKey]    = units[destIdx][statusKey];
+    units[destIdx][statusKey]       = tmpS;
 
     table.querySelectorAll('td').forEach(c => c.classList.remove('drag-over'));
-
-    const unitAId = parseInt(dragSrc.closest('tr').dataset.unitId);
-    const unitBId = parseInt(td.closest('tr').dataset.unitId);
-    const headers = [...table.querySelectorAll('thead th')];
-    const column = headers[dragColIndex].textContent.trim().toLowerCase();
+    renderTable(searchInput.value);
 
     await fetch('/api/unit/swap', {
-      method: 'POST',
+      method:  'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ unitAId, unitBId, column })
+      body:    JSON.stringify({
+        unitAId: units[dragSrcIdx].id,
+        unitBId: units[destIdx].id,
+        column:  col,
+      }),
     });
   });
+});
+
+// ── Mode toggles ──────────────────────────────────────────────────────────────
+editGridBtn.addEventListener('click', () => {
+  editMode = !editMode;
+  if (editMode) {
+    pulloutMode = false;
+    pullOutBtn.classList.remove('active-edit');
+  }
+  editGridBtn.classList.toggle('active-edit', editMode);
+  if (!editMode && activeCell) closeEditCell(true);
+  renderTable(searchInput.value);
 });
 
 pullOutBtn.addEventListener('click', () => {
-  if (editMode) {
+  pulloutMode = !pulloutMode;
+  if (pulloutMode) {
     editMode = false;
-    editBtn.classList.remove('active-edit');
-    table.querySelectorAll('tbody td').forEach(td => {
-      td.removeAttribute('draggable');
-      td.classList.remove('draggable', 'drag-over');
-    });
+    editGridBtn.classList.remove('active-edit');
+    if (activeCell) closeEditCell(true);
   }
-
-  pullOutMode = !pullOutMode;
-  pullOutBtn.classList.toggle('active-edit', pullOutMode);
-  const cells = table.querySelectorAll('tbody td');
-  cells.forEach(td => td.classList.toggle('pullout-mode', pullOutMode));
+  pullOutBtn.classList.toggle('active-edit', pulloutMode);
+  renderTable(searchInput.value);
 });
 
-table.addEventListener('click', e => {
-  const td = e.target.closest('td');
-  if (!td) return;
-
-  if (e.target.classList.contains('plus-icon')) {
-    openPopup(td);
-    return;
-  }
-
-  if (!pullOutMode) return;
-  if (td.classList.contains('no-drag')) return;
-  if (td.classList.contains('pulled-out')) return;
-
-  showConfirm('Pull out this value?', async () => {
-    td.dataset.original = td.innerHTML;
-    td.innerHTML = '<span class="plus-icon">+</span>';
-    td.classList.add('pulled-out');
-
-    const unitId = parseInt(td.closest('tr').dataset.unitId);
-    const headers = [...table.querySelectorAll('thead th')];
-    const column = headers[td.cellIndex].textContent.trim().toLowerCase();
-
-    await fetch('/api/unit/pullout', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ unitId, column })
-    });
-  });
-});
-
-function openPopup(td) {
-  activeTd = td;
-  popupInput.value = '';
-  popupInput.style.display = 'block';
-  overlay.classList.add('active');
-  popupInput.focus();
-}
-
-function confirmValue() {
-  const val = popupInput.value.trim();
-  if (val && activeTd) {
-    activeTd.innerHTML = '';
-    activeTd.textContent = val;
-    activeTd.classList.remove('pulled-out');
-    activeTd.style.textAlign = '';
-    delete activeTd.dataset.original;
-  }
-  closePopup();
-}
-
-function closePopup() {
-  overlay.classList.remove('active');
-  activeTd = null;
-  popupInput.value = '';
-  popupInput.style.display = 'block';
-  const select = document.getElementById('popup-select');
-  if (select) select.remove();
-}
-
-popupConfirm.addEventListener('click', confirmValue);
-popupCancel.addEventListener('click', closePopup);
-
-popupInput.addEventListener('keydown', e => {
-  if (e.key === 'Enter') confirmValue();
-  if (e.key === 'Escape') closePopup();
-});
-
-overlay.addEventListener('click', e => {
-  if (e.target === overlay) closePopup();
-});
-
+// ── Search ────────────────────────────────────────────────────────────────────
 searchInput.addEventListener('input', () => {
-  const query = searchInput.value.trim().toLowerCase();
-  const rows = table.querySelectorAll('tbody tr');
-
-  rows.forEach(row => {
-    if (!query) {
-      row.style.display = '';
-      return;
-    }
-    const match = Array.from(row.querySelectorAll('td')).some(td =>
-      td.innerText.trim().toLowerCase().includes(query)
-    );
-    row.style.display = match ? '' : 'none';
-  });
+  if (activeCell) closeEditCell(true);
+  renderTable(searchInput.value);
 });
 
-async function loadUnits() {
-  const response = await fetch("/api/unit/list");
-  const data = await response.json();
-  const tbody = document.querySelector("table.units tbody");
-  tbody.innerHTML = "";
+// ── Click outside ─────────────────────────────────────────────────────────────
+document.addEventListener('click', e => {
+  if (activeCell && !activeCell.td.contains(e.target)) closeEditCell(true);
+});
 
-  data.forEach(u => {
-    const row = document.createElement("tr");
-    row.dataset.unitId = u.id;
+// ── Confirm dialog ────────────────────────────────────────────────────────────
+const confirmOverlay = document.getElementById('confirm-overlay');
+const confirmNo      = document.getElementById('confirm-no');
+const confirmYes     = document.getElementById('confirm-yes');
 
-    function makeCell(tag, status, noDrag = false) {
-      const td = document.createElement("td");
-      if (noDrag) td.classList.add("no-drag");
-      if (tag) {
-        td.innerHTML = `${tag} <span class="status-dot ${status ? status.toLowerCase() : ''}"></span>`;
-      } else {
-        td.innerHTML = `<span class="plus-icon">+</span>`;
-        td.classList.add('pulled-out');
-      }
-      return td;
-    }
+function showConfirm(message, onConfirm) {
+  document.getElementById('confirm-message').textContent = message;
 
-    row.appendChild(Object.assign(document.createElement("td"), { textContent: u.pc_set, className: "no-drag" }));
-    row.appendChild(Object.assign(document.createElement("td"), { textContent: u.room ?? "-", className: "no-drag" }));
-    row.appendChild(makeCell(u.monitor, u.monitor_status));
-    row.appendChild(makeCell(u.keyboard, u.keyboard_status));
-    row.appendChild(makeCell(u.mouse, u.mouse_status));
-    row.appendChild(makeCell(u.lan, u.lan_status));
-    row.appendChild(makeCell(u.avr, u.avr_status));
-    row.appendChild(makeCell(u.hdmi, u.hdmi_status));
-    row.appendChild(makeCell(u.powercord, u.powercord_status));
+  const cleanup = () => {
+    confirmOverlay.classList.remove('active');
+    confirmYes.removeEventListener('click', onYes);
+    confirmNo.removeEventListener('click', onNo);
+    confirmOverlay.removeEventListener('click', onOutside);
+  };
 
-    tbody.appendChild(row);
-  });
+  const onYes     = () => { cleanup(); onConfirm(); };
+  const onNo      = () => cleanup();
+  const onOutside = e => { if (e.target === confirmOverlay) cleanup(); };
+
+  confirmYes.addEventListener('click', onYes);
+  confirmNo.addEventListener('click', onNo);
+  confirmOverlay.addEventListener('click', onOutside);
+  confirmOverlay.classList.add('active');
 }
+
+// ── Load units from API ───────────────────────────────────────────────────────
+async function loadUnits() {
+  const response = await fetch('/api/unit/list');
+  const data     = await response.json();
+  units          = data.map(apiRowToUnit);
+  renderTable();
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
 loadUnits();
