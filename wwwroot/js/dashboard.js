@@ -42,51 +42,120 @@ roomdata.forEach(data => {
 });
 
 
-// Room data per room (0 = All)
-const roomDataMap = {
-  all: [
-    {no:1, category:"Keyboard", tag:123456, serial:321645},
-    {no:2, category:"Mouse",    tag:111111, serial:222222},
-  ],
-  1: [{no:1, category:"Keyboard", tag:123456, serial:321645}],
-  2: [{no:2, category:"Mouse",    tag:111111, serial:222222}],
-  3: [],
-  4: [],
-};
+const buildings = [
+  {
+    name: "Futuris Building",
+    rooms: {
+      all: [
+        { no: 1, category: "Keyboard", tag: 123456, serial: 321645 },
+        { no: 2, category: "Mouse", tag: 111111, serial: 222222 },
+      ],
+      1: [{ no: 1, category: "Keyboard", tag: 123456, serial: 321645 }],
+      2: [{ no: 2, category: "Mouse", tag: 111111, serial: 222222 }],
+    }
+  },
+  {
+    name: "Computer Laboratory",
+    rooms: {
+      all: [
+        { no: 1, category: "Monitor", tag: 999999, serial: 888888 },
+      ],
+      1: [{ no: 1, category: "Monitor", tag: 999999, serial: 888888 }],
+    }
+  }
+];
 
-function renderRoomTable(roomKey) {
+let currentBuilding = buildings[0]; // default to first building
+
+function renderBuilding(building) {
+  currentBuilding = building;
+
+  document.querySelector("#item_mapping p").textContent = building.name;
+
+  const header = document.getElementById("item_mapping_header");
+  header.innerHTML = "";
+
+  const roomKeys = ["all", ...Object.keys(building.rooms).filter(k => k !== "all")];
+
+
+  roomKeys.forEach((key, index) => {
+
+    const p = document.createElement("p");
+
+    p.textContent = key === "all" ? "All" : key;
+    if (index === 0) p.classList.add("room_label", "active-room");
+    p.style.cursor = "pointer";
+
+    p.addEventListener("click", () => {
+      document.querySelectorAll("#item_mapping_header p").forEach(l => l.classList.remove("active-room"));
+      p.classList.add("active-room");
+      renderRoomTable(key, building.rooms);
+    });
+
+    header.appendChild(p);
+  });
+
+  // Default show all
+  renderRoomTable("all", building.rooms);
+}
+
+function renderRoomTable(building, rooms) {
   const tbody = document.getElementById("table-body");
-  tbody.innerHTML = ""; // clear existing rows
+  tbody.innerHTML = "";
 
-  const data = roomDataMap[roomKey] || [];
-  data.forEach(data => {
+  const data = rooms[building] || [];
+
+  if (data.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#ccc; padding:20px;">No items</td></tr>`;
+    return;
+  }
+
+  data.forEach(item => {
+
     const row = document.createElement("tr");
+
     row.innerHTML = `
-      <td>${data.no}</td>
-      <td>${data.category}</td>
-      <td>${data.tag}</td>
-      <td>${data.serial}</td>
+      <td>${item.no}</td>
+      <td>${item.category}</td>
+      <td>${item.tag}</td>
+      <td>${item.serial}</td>
     `;
     tbody.appendChild(row);
   });
 }
 
-// Attach click listeners to room label <p> tags
-const roomLabels = document.querySelectorAll("#item_mapping_header p");
-roomLabels.forEach(label => {
-  label.style.cursor = "pointer";
-  label.addEventListener("click", () => {
-    // Remove active style from all
-    roomLabels.forEach(l => l.style.fontWeight = "normal");
-    label.style.fontWeight = "bold";
-
-    const key = label.textContent.trim() === "All" ? "all" : label.textContent.trim();
-    renderRoomTable(key);
-  });
-});
 
 // Initial render
-renderRoomTable("all");
+renderBuilding(buildings[0]);
+
+const arrowBtn = document.querySelector("#item_mapping img:last-child");
+const dropdown = document.getElementById("building-dropdown");
+
+// Populate dropdown with building options
+buildings.forEach((building, index) => {
+  const option = document.createElement("p");
+  option.textContent = building.name;
+  option.addEventListener("click", () => {
+    renderBuilding(building);
+    dropdown.classList.remove("open");
+    arrowBtn.classList.remove("flipped");
+  });
+  dropdown.appendChild(option);
+});
+
+// Toggle dropdown on arrow click
+arrowBtn.addEventListener("click", () => {
+  dropdown.classList.toggle("open");
+  arrowBtn.classList.toggle("flipped");
+});
+
+// Close dropdown when clicking outside
+document.addEventListener("click", (e) => {
+  if (!document.getElementById("item_mapping").contains(e.target)) {
+    dropdown.classList.remove("open");
+    arrowBtn.classList.remove("flipped");
+  }
+});
 
 
 
@@ -197,6 +266,8 @@ const statusColors = {
   borrow:  { bg:"#E6FFF8", text:"#0A7A5A" },
   offline: { bg:"#ECEDF5", text:"#313552" },
 };
+
+//temp data
 const data = [
   { day: "today", date: "12-03-2026", time: "12:06", unit: "PC - 001", status: "defect", tag: "HDMI-123-456-789" },
   { day: "today", date: "12-03-2026", time: "12:06", unit: "PC - 001", status: "defect", tag: "HDMI-123-456-789" }
@@ -227,7 +298,9 @@ data.forEach(item => {
   container.appendChild(row);
 });
 
-const data1 = [{unit:123, issue:"HDMI", loc:"room 2", date:"12-03-2006", time:"01:25 AM", status:"defect"},{unit:123, issue:"HDMI", loc:"room 2", date:"12-03-2006", time:"01:25 AM", status:"defect"}];
+
+//temp data
+const data1 = [{unit:123, issue:"HDMI", building:"futuris",room:3, date:"12-03-2006", time:"01:25 AM", status:"defect"},{unit:123, issue:"HDMI", building:"futuris",room:3, date:"12-03-2006", time:"01:25 AM", status:"defect"}];
 
 const defect_report = document.getElementById("defect-report-table");
 
@@ -240,9 +313,12 @@ data1.forEach(data=>{
   const issue = document.createElement("td");
   row.appendChild(issue).textContent = data.issue;
   
-  const loc = document.createElement("td");
-  row.appendChild(loc).textContent = data.loc;
-  
+  const building = document.createElement("td");
+  row.appendChild(building).textContent = data.building;
+
+  const room = document.createElement("td");
+  row.appendChild(room).textContent = data.room;
+
   const date = document.createElement("td");
   row.appendChild(date).textContent = data.date;
   
@@ -250,13 +326,25 @@ data1.forEach(data=>{
   row.appendChild(time).textContent = data.time;
   
   const status = document.createElement("td");
-  row.appendChild(status).textContent = data.status;
+  status.innerHTML = `<span class="status-badge">${data.status}</span>`;
+
+  const color = statusColors[data.status] || { bg: "#F0F0F0", text: "#333" };
+
+status.innerHTML = `
+  <span class="status-badge" style="background:${color.bg}; color:${color.text}">
+    ${data.status}
+  </span>
+`;
+
+  
+
+  row.appendChild(status);
   
   defect_report.appendChild(row);
 })
 
 
-
+document.querySelector(".defect-report").style.display = "none";
 
 buttons.forEach(btn => {
   btn.addEventListener("click", () => {

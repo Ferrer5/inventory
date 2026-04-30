@@ -659,15 +659,19 @@ async function loadData() {
 }
 loadData();
 
+<<<<<<< HEAD
 // ─── status filter buttons ───────────────────────────────────────────────────
 document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect").forEach(btn => {
+=======
+document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect, .MCHleft .borrow").forEach(btn => {
+>>>>>>> d168e32c8420c5927d16fce1489acc6e2768b6c4
     btn.addEventListener("click", () => {
         const clicked = btn.textContent.trim().toLowerCase();
         if (activeStatus === clicked) {
             activeStatus = null;
             btn.classList.remove("active-status");
         } else {
-            document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect")
+            document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect, .MCHleft .borrow")
                 .forEach(b => b.classList.remove("active-status"));
             activeStatus = clicked;
             btn.classList.add("active-status");
