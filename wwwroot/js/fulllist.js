@@ -659,12 +659,9 @@ async function loadData() {
 }
 loadData();
 
-<<<<<<< HEAD
 // ─── status filter buttons ───────────────────────────────────────────────────
 document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect").forEach(btn => {
-=======
 document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect, .MCHleft .borrow").forEach(btn => {
->>>>>>> d168e32c8420c5927d16fce1489acc6e2768b6c4
     btn.addEventListener("click", () => {
         const clicked = btn.textContent.trim().toLowerCase();
         if (activeStatus === clicked) {
@@ -678,6 +675,7 @@ document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defec
         }
         renderTable();
     });
+});
 });
 
 // ─── unit dropdowns ──────────────────────────────────────────────────────────
@@ -737,3 +735,4 @@ async function initUnitDropdowns() {
         });
     }
 }
+
