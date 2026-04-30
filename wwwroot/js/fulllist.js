@@ -660,22 +660,28 @@ async function loadData() {
 loadData();
 
 // ─── status filter buttons ───────────────────────────────────────────────────
-document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect").forEach(btn => {
 document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect, .MCHleft .borrow").forEach(btn => {
     btn.addEventListener("click", () => {
+        const statusMap = {
+            "active":   "active",
+            "inactive": "inactive",
+            "defect":   "defect",
+            "borrow":   "borrowed"
+        };
         const clicked = btn.textContent.trim().toLowerCase();
-        if (activeStatus === clicked) {
+        const mapped = statusMap[clicked] ?? clicked;
+
+        if (activeStatus === mapped) {
             activeStatus = null;
             btn.classList.remove("active-status");
         } else {
             document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect, .MCHleft .borrow")
                 .forEach(b => b.classList.remove("active-status"));
-            activeStatus = clicked;
+            activeStatus = mapped;
             btn.classList.add("active-status");
         }
         renderTable();
     });
-});
 });
 
 // ─── unit dropdowns ──────────────────────────────────────────────────────────
