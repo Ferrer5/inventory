@@ -5,21 +5,21 @@ const selecti = select_item_box.querySelectorAll(".select");
 const status_inputi = document.getElementById("status-item-input");
 
 select_item_box.addEventListener("click", (a) => {
-  a.stopPropagation();
-  optionsi.style.display = optionsi.style.display === "none" ? "block" : "none"
+    a.stopPropagation();
+    optionsi.style.display = optionsi.style.display === "none" ? "block" : "none"
 })
 
 selecti.forEach(select => {
-  select.addEventListener("click", () => {
-    selectedi.textContent = select.textContent;
-    status_inputi.value = select.getAttribute("value");
-  });
+    select.addEventListener("click", () => {
+        selectedi.textContent = select.textContent;
+        status_inputi.value = select.getAttribute("value");
+    });
 });
 
 document.addEventListener("click", (a) => {
-  if(!select_item_box.contains(a.target)) {
-    optionsi.style.display="none";
-  }
+    if (!select_item_box.contains(a.target)) {
+        optionsi.style.display = "none";
+    }
 });
 
 const button_overlay = document.querySelector(".newasset");
@@ -38,147 +38,147 @@ const confirm_discard = document.getElementById("confirm-discard-unit");
 const overlayHeader = document.getElementById("overlay-card-header");
 
 function enableHeader() {
-  overlayHeader.classList.remove("overlay-disabled");
+    overlayHeader.classList.remove("overlay-disabled");
 }
 
 button_overlay.addEventListener("click", (a) => {
-  a.preventDefault();
-  enableHeader();
-  overlay.style.display = "flex";
-  item.style.display = "block";
-  unit.style.display = "none";
-  save_data.style.display = "none";
-  discard_changes.style.display = "none";
+    a.preventDefault();
+    enableHeader();
+    overlay.style.display = "flex";
+    item.style.display = "block";
+    unit.style.display = "none";
+    save_data.style.display = "none";
+    discard_changes.style.display = "none";
 })
 
 tab.forEach(tabs => {
-  tabs.addEventListener("click", () => {
-    tab.forEach(i => i.classList.remove("active"));
-    tabs.classList.add("active");
-    
-    if(tabs.id === "item") {
-      unit.style.display = "none";
-      save_data.style.display = "none";
-      item.style.display = "block";
-    }
-    else if (tabs.id === "unit") {
-      item.style.display = "none";
-      save_data.style.display = "none";
-      unit.style.display = "block";
-      initUnitDropdowns();
-    }
-  });
+    tabs.addEventListener("click", () => {
+        tab.forEach(i => i.classList.remove("active"));
+        tabs.classList.add("active");
+
+        if (tabs.id === "item") {
+            unit.style.display = "none";
+            save_data.style.display = "none";
+            item.style.display = "block";
+        }
+        else if (tabs.id === "unit") {
+            item.style.display = "none";
+            save_data.style.display = "none";
+            unit.style.display = "block";
+            initUnitDropdowns();
+        }
+    });
 });
 
 let last_view = "item";
 
 close.forEach(click => {
-  click.addEventListener("click", (a) => {
-    a.preventDefault();
-        
-    if(item.style.display === "block") last_view = "item";
-    else if(unit.style.display === "block") last_view = "unit";
-    else if(save_data.style.display === "flex") last_view = "save_data";
-  });
+    click.addEventListener("click", (a) => {
+        a.preventDefault();
+
+        if (item.style.display === "block") last_view = "item";
+        else if (unit.style.display === "block") last_view = "unit";
+        else if (save_data.style.display === "flex") last_view = "save_data";
+    });
 });
 
 cancel_save.addEventListener("click", (e) => {
-  e.preventDefault();
-  e.stopPropagation();
-  save_data.style.display = "none";
-  enableHeader();
-  if(last_view === "item") item.style.display = "block";
-  else if(last_view === "unit") unit.style.display = "block";
+    e.preventDefault();
+    e.stopPropagation();
+    save_data.style.display = "none";
+    enableHeader();
+    if (last_view === "item") item.style.display = "block";
+    else if (last_view === "unit") unit.style.display = "block";
 })
 
 back.addEventListener("click", (e) => {
-  e.preventDefault();
-  discard_changes.style.display = "none";
-  enableHeader();
-  if(last_view === "item") item.style.display = "block";
-  else if(last_view === "unit") unit.style.display = "block";
-  else if(last_view === "save_data") save_data.style.display = "flex";
+    e.preventDefault();
+    discard_changes.style.display = "none";
+    enableHeader();
+    if (last_view === "item") item.style.display = "block";
+    else if (last_view === "unit") unit.style.display = "block";
+    else if (last_view === "save_data") save_data.style.display = "flex";
 })
 
 function hasInput() {
-  const active_form = 
+    const active_form =
         item.style.display === "block" ? item :
-        unit.style.display === "block" ? unit : null;
-  
-  if(!active_form) return false;
-  
-  const hasTyped = [...active_form.querySelectorAll("input:not([type='hidden']):not([readonly])")]
-                    .some(input => input.value.trim() !== "");
+            unit.style.display === "block" ? unit : null;
 
-  return hasTyped;
+    if (!active_form) return false;
+
+    const hasTyped = [...active_form.querySelectorAll("input:not([type='hidden']):not([readonly])")]
+        .some(input => input.value.trim() !== "");
+
+    return hasTyped;
 }
 
 close.forEach(click => {
-  click.addEventListener("click", (e) => {
-    e.preventDefault();
+    click.addEventListener("click", (e) => {
+        e.preventDefault();
 
-    if (item.style.display === "block") last_view = "item";
-    else if (unit.style.display === "block") last_view = "unit";
-    else if (save_data.style.display === "flex") last_view = "save_data";
+        if (item.style.display === "block") last_view = "item";
+        else if (unit.style.display === "block") last_view = "unit";
+        else if (save_data.style.display === "flex") last_view = "save_data";
 
-    if (hasInput()) {
-      item.style.display = "none";
-      unit.style.display = "none";
-      save_data.style.display = "none";
-      discard_changes.style.display = "flex"; 
-      overlayHeader.classList.add("overlay-disabled");
-    } else {
-      resetTabs();
-      overlay.style.display = "none";
-    }
-  });
+        if (hasInput()) {
+            item.style.display = "none";
+            unit.style.display = "none";
+            save_data.style.display = "none";
+            discard_changes.style.display = "flex";
+            overlayHeader.classList.add("overlay-disabled");
+        } else {
+            resetTabs();
+            overlay.style.display = "none";
+        }
+    });
 });
 
 save_item.addEventListener("click", (e) => {
-  e.preventDefault();
-  last_view = "item";
-  item.style.display = "none";
-  unit.style.display = "none";
-  save_data.style.display = "flex";
-  overlayHeader.classList.add("overlay-disabled");
-  makeform("item");
+    e.preventDefault();
+    last_view = "item";
+    item.style.display = "none";
+    unit.style.display = "none";
+    save_data.style.display = "flex";
+    overlayHeader.classList.add("overlay-disabled");
+    makeform("item");
 });
 
 save_unit.addEventListener("click", (e) => {
-  e.preventDefault();
-  last_view = "unit";
-  unit.style.display = "none";
-  item.style.display = "none";
-  save_data.style.display = "flex";
-  overlayHeader.classList.add("overlay-disabled");
-  makeform("unit");
+    e.preventDefault();
+    last_view = "unit";
+    unit.style.display = "none";
+    item.style.display = "none";
+    save_data.style.display = "flex";
+    overlayHeader.classList.add("overlay-disabled");
+    makeform("unit");
 });
 
 
 confirm_discard.addEventListener("click", (a) => {
-  a.preventDefault();
-  
-  document.querySelectorAll("#add-asset-box input, #add-unit-box input")
-    .forEach(input => {
-      if(input.type !== "hidden" && !input.readOnly) input.value = "";
-    });
-  
-  selectedi.textContent = "Inactive";
-  status_inputi.value = "inactive";
+    a.preventDefault();
 
-  document.querySelectorAll('.unit-dropdown').forEach(d => {
-    d.querySelector('.unit-search').value = '';
-    d.querySelector('.unit-selected-id').value = '';
-    d.dataset.selectedId = '';
-  });
-  
-  resetTabs();
-  overlay.style.display = "none";
+    document.querySelectorAll("#add-asset-box input, #add-unit-box input")
+        .forEach(input => {
+            if (input.type !== "hidden" && !input.readOnly) input.value = "";
+        });
+
+    selectedi.textContent = "Inactive";
+    status_inputi.value = "inactive";
+
+    document.querySelectorAll('.unit-dropdown').forEach(d => {
+        d.querySelector('.unit-search').value = '';
+        d.querySelector('.unit-selected-id').value = '';
+        d.dataset.selectedId = '';
+    });
+
+    resetTabs();
+    overlay.style.display = "none";
 })
 
 function resetTabs() {
-  tab.forEach(t => t.classList.remove("active"));
-  document.getElementById("item").classList.add("active");
+    tab.forEach(t => t.classList.remove("active"));
+    document.getElementById("item").classList.add("active");
 }
 
 // ─── close action menus when clicking outside ───────────────────────────────
@@ -425,9 +425,9 @@ async function openEditOverlay(entry) {
                 <div>
                     <p style="font-size:12px; color:#686868; margin-bottom:6px;">Status</p>
                     <select id="edit-status" class="add-asset-input" style="margin:0; font-size:14px;">
-                        <option value="active"   ${(entry.status ?? '').toLowerCase() === 'active'   ? 'selected' : ''}>Active</option>
+                        <option value="active"   ${(entry.status ?? '').toLowerCase() === 'active' ? 'selected' : ''}>Active</option>
                         <option value="inactive" ${(entry.status ?? '').toLowerCase() === 'inactive' ? 'selected' : ''}>Inactive</option>
-                        <option value="defect"   ${(entry.status ?? '').toLowerCase() === 'defect'   ? 'selected' : ''}>Defect</option>
+                        <option value="defect"   ${(entry.status ?? '').toLowerCase() === 'defect' ? 'selected' : ''}>Defect</option>
                     </select>
                 </div>
             </div>
@@ -465,12 +465,12 @@ async function openEditOverlay(entry) {
 
     document.getElementById("edit-save-btn").addEventListener("click", async () => {
         const payload = {
-            tag:      document.getElementById("edit-tag").value,
-            serial:   document.getElementById("edit-serial").value,
+            tag: document.getElementById("edit-tag").value,
+            serial: document.getElementById("edit-serial").value,
             buildingId: parseInt(modal.querySelector("#edit-building-dropdown .edit-dropdown-id").value) || null,
-            roomId:     parseInt(modal.querySelector("#edit-room-dropdown .edit-dropdown-id").value) || null,
-            fromId:     parseInt(modal.querySelector("#edit-from-dropdown .edit-dropdown-id").value) || null,
-            status:   document.getElementById("edit-status").value
+            roomId: parseInt(modal.querySelector("#edit-room-dropdown .edit-dropdown-id").value) || null,
+            fromId: parseInt(modal.querySelector("#edit-from-dropdown .edit-dropdown-id").value) || null,
+            status: document.getElementById("edit-status").value
         };
 
         const res = await fetch(`/api/action/edit/${entry.type_key}/${entry.id}`, {
@@ -512,8 +512,8 @@ document.getElementById("nextPage").addEventListener("click", () => {
 async function makeform(type) {
     if (type === "item") {
         const payload = {
-            type:   document.getElementById("type-item-input").value,
-            tag:    document.querySelector("#add-asset-box input[name='tag']").value,
+            type: document.getElementById("type-item-input").value,
+            tag: document.querySelector("#add-asset-box input[name='tag']").value,
             serial: document.querySelector("#add-asset-box input[name='serial']").value,
             status: document.getElementById("status-item-input").value
         };
@@ -543,28 +543,28 @@ async function makeform(type) {
     }
     else if (type === "unit") {
         const building = resolveUnitField('.unit-dropdown[data-column="building"] .unit-selected-id');
-        const room     = resolveUnitField('.unit-dropdown[data-column="room"] .unit-selected-id');
+        const room = resolveUnitField('.unit-dropdown[data-column="room"] .unit-selected-id');
 
         const payload = {
-            buildingId:  building.id,
+            buildingId: building.id,
             newBuilding: building.newName,
-            roomId:      room.id,
-            newRoom:     room.newName,
-            monitorId:   parseInt(document.querySelector('.unit-dropdown[data-column="monitor"] .unit-selected-id').value) || null,
-            keyboardId:  parseInt(document.querySelector('.unit-dropdown[data-column="keyboard"] .unit-selected-id').value) || null,
-            mouseId:     parseInt(document.querySelector('.unit-dropdown[data-column="mouse"] .unit-selected-id').value) || null,
-            lanId:       parseInt(document.querySelector('.unit-dropdown[data-column="lan"] .unit-selected-id').value) || null,
-            avrId:       parseInt(document.querySelector('.unit-dropdown[data-column="avr"] .unit-selected-id').value) || null,
-            hdmiId:      parseInt(document.querySelector('.unit-dropdown[data-column="hdmi"] .unit-selected-id').value) || null,
+            roomId: room.id,
+            newRoom: room.newName,
+            monitorId: parseInt(document.querySelector('.unit-dropdown[data-column="monitor"] .unit-selected-id').value) || null,
+            keyboardId: parseInt(document.querySelector('.unit-dropdown[data-column="keyboard"] .unit-selected-id').value) || null,
+            mouseId: parseInt(document.querySelector('.unit-dropdown[data-column="mouse"] .unit-selected-id').value) || null,
+            lanId: parseInt(document.querySelector('.unit-dropdown[data-column="lan"] .unit-selected-id').value) || null,
+            avrId: parseInt(document.querySelector('.unit-dropdown[data-column="avr"] .unit-selected-id').value) || null,
+            hdmiId: parseInt(document.querySelector('.unit-dropdown[data-column="hdmi"] .unit-selected-id').value) || null,
             powercordId: parseInt(document.querySelector('.unit-dropdown[data-column="powercord"] .unit-selected-id').value) || null,
         };
 
         const hasAnyValue = payload.buildingId || payload.newBuilding ||
-                            payload.roomId     || payload.newRoom     ||
-                            payload.monitorId  || payload.keyboardId  ||
-                            payload.mouseId    || payload.lanId       ||
-                            payload.avrId      || payload.hdmiId      ||
-                            payload.powercordId;
+            payload.roomId || payload.newRoom ||
+            payload.monitorId || payload.keyboardId ||
+            payload.mouseId || payload.lanId ||
+            payload.avrId || payload.hdmiId ||
+            payload.powercordId;
 
         if (!hasAnyValue) {
             alert("Please fill in at least one field.");
@@ -583,7 +583,7 @@ async function makeform(type) {
             });
 
             if (response.ok) {
-                
+
                 document.querySelectorAll('.unit-dropdown').forEach(d => {
                     d.querySelector('.unit-search').value = '';
                     d.querySelector('.unit-selected-id').value = '';
@@ -637,9 +637,9 @@ async function loadCategories() {
     });
 
     const type_select_box = document.getElementById("add-type-select");
-    const type_selected   = document.getElementById("type-selected");
-    const type_input      = document.getElementById("type-item-input");
-    const type_options    = type_select_box.querySelector(".option");
+    const type_selected = document.getElementById("type-selected");
+    const type_input = document.getElementById("type-item-input");
+    const type_options = type_select_box.querySelector(".option");
 
     type_select_box.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -671,26 +671,26 @@ loadData();
 
 // ─── status filter buttons ───────────────────────────────────────────────────
 document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect").forEach(btn => {
-document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect, .MCHleft .borrow").forEach(btn => {
-    btn.addEventListener("click", () => {
-        const clicked = btn.textContent.trim().toLowerCase();
-        if (activeStatus === clicked) {
-            activeStatus = null;
-            btn.classList.remove("active-status");
-        } else {
-            document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect, .MCHleft .borrow")
-                .forEach(b => b.classList.remove("active-status"));
-            activeStatus = clicked;
-            btn.classList.add("active-status");
-        }
-        renderTable();
+    document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect, .MCHleft .borrow").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const clicked = btn.textContent.trim().toLowerCase();
+            if (activeStatus === clicked) {
+                activeStatus = null;
+                btn.classList.remove("active-status");
+            } else {
+                document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect, .MCHleft .borrow")
+                    .forEach(b => b.classList.remove("active-status"));
+                activeStatus = clicked;
+                btn.classList.add("active-status");
+            }
+            renderTable();
+        });
     });
-});
 });
 
 // ─── unit dropdowns ──────────────────────────────────────────────────────────
 async function initUnitDropdowns() {
-     try {
+    try {
         const idRes = await fetch('/api/registerunit/nextid');
         const idData = await idRes.json();
         document.getElementById('unit-no').value = String(idData.nextId).padStart(3, '0');
@@ -698,7 +698,7 @@ async function initUnitDropdowns() {
         document.getElementById('unit-no').value = '';
     }
 
-//temporary data sa
+    //temporary data sa
     const tempData = {
         building: [
             { id: 1, tag: 'Building 1' },
@@ -720,7 +720,7 @@ async function initUnitDropdowns() {
     for (const dropdown of dropdowns) {
         const column = dropdown.dataset.column;
         const searchInput = dropdown.querySelector('.unit-search');
-        const optionsDiv  = dropdown.querySelector('.unit-dropdown-options');
+        const optionsDiv = dropdown.querySelector('.unit-dropdown-options');
         const hiddenInput = dropdown.querySelector('.unit-selected-id');
 
         //remove the condition of ussing the temprary data if e connect na
@@ -735,38 +735,27 @@ async function initUnitDropdowns() {
         function renderOptions(filter = '') {
     optionsDiv.innerHTML = '';
     const filtered = items.filter(i => i.tag && i.tag.toLowerCase().includes(filter.toLowerCase()));
-    
-    // check if typed value exactly matches an existing item
     const exactMatch = items.some(i => i.tag.toLowerCase() === filter.toLowerCase());
 
-    // if there's a typed value and no exact match, show "Create new" option
     if (filter.trim() && !exactMatch) {
-        const createDiv = document.createElement('div');
-        createDiv.classList.add('unit-option');
-        createDiv.style.cssText = 'color:#1E40AF; font-style:italic;';
-        createDiv.textContent = `+ Create "${filter.trim()}" as new ${column}`;
-        createDiv.addEventListener('click', () => {
-            const confirmCreate = confirm(
-                `"${filter.trim()}" doesn't exist yet.\n\nAre you sure you want to create a new ${column} called "${filter.trim()}"? This will add it to the database.`
-            );
-            if (confirmCreate) {
-                // mark as a new entry using a special prefix so makeform can handle it
-                newSearchInput.value = filter.trim();
-                hiddenInput.value = `__new__${filter.trim()}`;
-                dropdown.dataset.selectedId = `__new__${filter.trim()}`;
-                optionsDiv.style.display = 'none';
-            } else {
-                // user said no — clear the input
-                newSearchInput.value = '';
-                hiddenInput.value = '';
-                dropdown.dataset.selectedId = '';
-                optionsDiv.style.display = 'none';
-            }
-        });
-        optionsDiv.appendChild(createDiv);
-    }
-
-    if (filtered.length === 0 && !filter.trim()) {
+        if (column === 'building' || column === 'room') {
+            // silently mark as new — backend will create it
+            const noticeDiv = document.createElement('div');
+            noticeDiv.classList.add('unit-option-empty');
+            noticeDiv.textContent = `"${filter.trim()}" not found — will be created as new ${column}.`;
+            hiddenInput.value = `__new__${filter.trim()}`;
+            dropdown.dataset.selectedId = `__new__${filter.trim()}`;
+            optionsDiv.appendChild(noticeDiv);
+        } else {
+            // all other columns: just say no results
+            const noticeDiv = document.createElement('div');
+            noticeDiv.classList.add('unit-option-empty');
+            noticeDiv.textContent = 'No items available';
+            hiddenInput.value = '';
+            dropdown.dataset.selectedId = '';
+            optionsDiv.appendChild(noticeDiv);
+        }
+    } else if (filtered.length === 0 && !filter.trim()) {
         optionsDiv.innerHTML = '<div class="unit-option-empty">No items available</div>';
     }
 
@@ -783,9 +772,8 @@ async function initUnitDropdowns() {
         optionsDiv.appendChild(div);
     });
 
-    optionsDiv.style.display = (filtered.length > 0 || filter.trim()) ? 'block' : 'none';
+    optionsDiv.style.display = filter.trim() || filtered.length > 0 ? 'block' : 'none';
 }
-
         newSearchInput.addEventListener('focus', () => renderOptions(newSearchInput.value));
         newSearchInput.addEventListener('input', () => {
             hiddenInput.value = '';
