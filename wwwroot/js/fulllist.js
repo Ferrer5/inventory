@@ -154,6 +154,7 @@ save_unit.addEventListener("click", (e) => {
   makeform("unit");
 });
 
+
 confirm_discard.addEventListener("click", (a) => {
   a.preventDefault();
   
@@ -541,8 +542,14 @@ async function makeform(type) {
         }, { once: true });
     }
     else if (type === "unit") {
+        const building = resolveUnitField('.unit-dropdown[data-column="building"] .unit-selected-id');
+        const room     = resolveUnitField('.unit-dropdown[data-column="room"] .unit-selected-id');
+
         const payload = {
-            room:        parseInt(document.getElementById('unit-room').value) || null,
+            buildingId:  building.id,
+            newBuilding: building.newName,
+            roomId:      room.id,
+            newRoom:     room.newName,
             monitorId:   parseInt(document.querySelector('.unit-dropdown[data-column="monitor"] .unit-selected-id').value) || null,
             keyboardId:  parseInt(document.querySelector('.unit-dropdown[data-column="keyboard"] .unit-selected-id').value) || null,
             mouseId:     parseInt(document.querySelector('.unit-dropdown[data-column="mouse"] .unit-selected-id').value) || null,
@@ -552,9 +559,12 @@ async function makeform(type) {
             powercordId: parseInt(document.querySelector('.unit-dropdown[data-column="powercord"] .unit-selected-id').value) || null,
         };
 
-        const hasAnyValue = payload.room || payload.monitorId || payload.keyboardId ||
-                            payload.mouseId || payload.lanId || payload.avrId ||
-                            payload.hdmiId || payload.powercordId;
+        const hasAnyValue = payload.buildingId || payload.newBuilding ||
+                            payload.roomId     || payload.newRoom     ||
+                            payload.monitorId  || payload.keyboardId  ||
+                            payload.mouseId    || payload.lanId       ||
+                            payload.avrId      || payload.hdmiId      ||
+                            payload.powercordId;
 
         if (!hasAnyValue) {
             alert("Please fill in at least one field.");
@@ -573,7 +583,7 @@ async function makeform(type) {
             });
 
             if (response.ok) {
-                document.getElementById('unit-room').value = '';
+                
                 document.querySelectorAll('.unit-dropdown').forEach(d => {
                     d.querySelector('.unit-search').value = '';
                     d.querySelector('.unit-selected-id').value = '';
@@ -686,9 +696,31 @@ document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defec
 
 // ─── unit dropdowns ──────────────────────────────────────────────────────────
 async function initUnitDropdowns() {
-    const idRes = await fetch('/api/registerunit/nextid');
-    const idData = await idRes.json();
-    document.getElementById('unit-no').value = String(idData.nextId).padStart(3, '0');
+     try {
+        const idRes = await fetch('/api/registerunit/nextid');
+        const idData = await idRes.json();
+        document.getElementById('unit-no').value = String(idData.nextId).padStart(3, '0');
+    } catch {
+        document.getElementById('unit-no').value = '';
+    }
+
+//temporary data sa
+    const tempData = {
+        building: [
+            { id: 1, tag: 'Building 1' },
+            { id: 2, tag: 'Building 2' },
+            { id: 3, tag: 'Building 3' },
+        ],
+        room: [
+            { id: 1, tag: 'Room 101' },
+            { id: 2, tag: 'Room 102' },
+            { id: 3, tag: 'Room 201' },
+            { id: 4, tag: 'Room 202' },
+        ],
+    };
+
+
+
 
     const dropdowns = document.querySelectorAll('.unit-dropdown');
     for (const dropdown of dropdowns) {
@@ -697,35 +729,68 @@ async function initUnitDropdowns() {
         const optionsDiv  = dropdown.querySelector('.unit-dropdown-options');
         const hiddenInput = dropdown.querySelector('.unit-selected-id');
 
-        const res = await fetch(`/api/unit/available/${column}`);
-        const items = await res.json();
+        //remove the condition of ussing the temprary data if e connect na
+        const items = tempData[column]
+            ? tempData[column]
+            : await (await fetch(`/api/unit/available/${column}`)).json();
+
 
         const newSearchInput = searchInput.cloneNode(true);
         searchInput.parentNode.replaceChild(newSearchInput, searchInput);
 
         function renderOptions(filter = '') {
-            optionsDiv.innerHTML = '';
-            const filtered = items.filter(i => i.tag && i.tag.toLowerCase().includes(filter.toLowerCase()));
-            
-            if (filtered.length === 0) {
-                optionsDiv.innerHTML = '<div class="unit-option-empty">No items available</div>';
+    optionsDiv.innerHTML = '';
+    const filtered = items.filter(i => i.tag && i.tag.toLowerCase().includes(filter.toLowerCase()));
+    
+    // check if typed value exactly matches an existing item
+    const exactMatch = items.some(i => i.tag.toLowerCase() === filter.toLowerCase());
+
+    // if there's a typed value and no exact match, show "Create new" option
+    if (filter.trim() && !exactMatch) {
+        const createDiv = document.createElement('div');
+        createDiv.classList.add('unit-option');
+        createDiv.style.cssText = 'color:#1E40AF; font-style:italic;';
+        createDiv.textContent = `+ Create "${filter.trim()}" as new ${column}`;
+        createDiv.addEventListener('click', () => {
+            const confirmCreate = confirm(
+                `"${filter.trim()}" doesn't exist yet.\n\nAre you sure you want to create a new ${column} called "${filter.trim()}"? This will add it to the database.`
+            );
+            if (confirmCreate) {
+                // mark as a new entry using a special prefix so makeform can handle it
+                newSearchInput.value = filter.trim();
+                hiddenInput.value = `__new__${filter.trim()}`;
+                dropdown.dataset.selectedId = `__new__${filter.trim()}`;
+                optionsDiv.style.display = 'none';
+            } else {
+                // user said no — clear the input
+                newSearchInput.value = '';
+                hiddenInput.value = '';
+                dropdown.dataset.selectedId = '';
+                optionsDiv.style.display = 'none';
             }
+        });
+        optionsDiv.appendChild(createDiv);
+    }
 
-            filtered.forEach(item => {
-                const div = document.createElement('div');
-                div.classList.add('unit-option');
-                div.textContent = item.tag;
-                div.addEventListener('click', () => {
-                    newSearchInput.value = item.tag;
-                    hiddenInput.value = item.id;
-                    dropdown.dataset.selectedId = item.id;
-                    optionsDiv.style.display = 'none';
-                });
-                optionsDiv.appendChild(div);
-            });
+    if (filtered.length === 0 && !filter.trim()) {
+        optionsDiv.innerHTML = '<div class="unit-option-empty">No items available</div>';
+    }
 
-            optionsDiv.style.display = filtered.length > 0 || filter ? 'block' : 'none';
-        }
+    filtered.forEach(item => {
+        const div = document.createElement('div');
+        div.classList.add('unit-option');
+        div.textContent = item.tag;
+        div.addEventListener('click', () => {
+            newSearchInput.value = item.tag;
+            hiddenInput.value = item.id;
+            dropdown.dataset.selectedId = item.id;
+            optionsDiv.style.display = 'none';
+        });
+        optionsDiv.appendChild(div);
+    });
+
+    optionsDiv.style.display = (filtered.length > 0 || filter.trim()) ? 'block' : 'none';
+}
 
         newSearchInput.addEventListener('focus', () => renderOptions(newSearchInput.value));
         newSearchInput.addEventListener('input', () => {
