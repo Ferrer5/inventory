@@ -1,51 +1,94 @@
-  <!DOCTYPE html>
-  <html lang="en">
+<!DOCTYPE html>
+<html lang="en">
 
-  <head>
-    <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="~/css/fulllist.css">
-      <title>Document</title>
-    </head>
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="~/css/fulllist.css">
+    <title>Document</title>
+  </head>
 
-    <body>
-      <div id="header">
-        <div class="left">
-          <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQd6n8vViTIwVsxFd540-Ai8MLg9SV5HXUCWg&s"
-              alt="School Logo" style="border-radius:20px; height:40px; width:40px;">
-          <p style="font-size:21px; font-weight:500">CTU - GINATILAN EXTENSION CAMPUS</p>
-        </div>
-        <div class="right">
-          <img src="https://cdn-icons-png.flaticon.com/512/3239/3239948.png " alt="callendar"
-              style="height:18px; width:18px; filter: invert(100%);">
+  <body>
+    <div id="header">
+      <div class="left">
+        <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQd6n8vViTIwVsxFd540-Ai8MLg9SV5HXUCWg&s"
+             alt="School Logo" style="border-radius:20px; height:40px; width:40px;">
+        <p style="font-size:21px; font-weight:500">CTU - GINATILAN EXTENSION CAMPUS</p>
+      </div>
+      <div class="right">
+        <img src="https://cdn-icons-png.flaticon.com/512/3239/3239948.png " alt="callendar"
+             style="height:18px; width:18px; filter: invert(100%);">
+      </div>
+    </div>
+    
+    <div id="container">
+      <div id="background-sidebar">
+        <div id=side-bar>
+          <img src="https://cdn-icons-png.flaticon.com/512/1828/1828765.png" alt="dashboard"
+               onclick="window.location.href='/Home/dashboard'">
+          <img src="https://cdn-icons-png.flaticon.com/512/9741/9741124.png" alt="full-list"
+               onclick="window.location.href='/Home/fulllist'">
+          <img class="current-page" src="https://cdn-icons-png.flaticon.com/512/3576/3576777.png" alt="unit"
+               onclick="window.location.href='/Home/unit'">
+          <img src="https://cdn-icons-png.flaticon.com/512/16989/16989698.png" alt="barrow"
+               onclick="window.location.href='/Home/borrow'">
         </div>
       </div>
-      
-      <div id="container">
-        <div id="background-sidebar">
-          <div id=side-bar>
-            <img src="https://cdn-icons-png.flaticon.com/512/1828/1828765.png" alt="dashboard"
-                onclick="window.location.href='/Home/dashboard'">
-            <img src="https://cdn-icons-png.flaticon.com/512/9741/9741124.png" alt="full-list"
-                onclick="window.location.href='/Home/fulllist'">
-            <img class="current-page" src="https://cdn-icons-png.flaticon.com/512/3576/3576777.png" alt="unit"
-                onclick="window.location.href='/Home/unit'">
-            <img src="https://cdn-icons-png.flaticon.com/512/16989/16989698.png" alt="barrow"
-                onclick="window.location.href='/Home/borrow'">
+  
+      <div id="main-content">
+        <div id="main-content-header">
+          <div class="MCHleft">
+            <form action="/search" method="GET">
+              <img src="https://cdn-icons-png.flaticon.com/512/17216/17216943.png" alt="searchicon"
+                   style="height:18px; width:18px; padding-left:14px;">
+              <input type="text" name="find" placeholder="ex. Tag/Mouse/CPU/Room....">
+            </form>
+            <p class="active">Active</p>
+            <p class="inactive">Inactive</p>
+            <p class="defect">Defect</p>
+            <p class="borrow">Borrow</p>
+          </div>
+          <div class="MCHright">
+            <button type="button" class="newasset">Add New Asset</button>
           </div>
         </div>
     
-        <div id="main-content">
-          <div id="main-content-header">
-            <div class="MCHleft">
-              <form action="/search" method="GET">
-                <img src="https://cdn-icons-png.flaticon.com/512/17216/17216943.png" alt="searchicon"
-                    style="height:18px; width:18px; padding-left:14px;">
-                <input type="text" name="find" placeholder="ex. Tag/Mouse/CPU/Room....">
+        <div id="overlay" style="display:none;">
+          <div id="overlay-card">
+            <div id="overlay-card-header">
+              <p id="item" class="active">Register Item</p>
+              <p id="unit">Register Unit</p>
+              <img class="discard-changes" src="https://cdn-icons-png.flaticon.com/512/9312/9312232.png" alt="back">
+            </div>
+            <div id="overlay-card-lower">
+
+              <form id="add-asset-box">
+                <p>Type</p>
+                <input type="hidden" name="type" id="type-item-input" value="">
+                <div id="add-type-select">
+                  <p class="selected" id="type-selected">Select Type</p>
+                  <div class="option" style="display:none;"></div>
+                </div>
+                <p>Tag</p>
+                <input class="add-asset-input" type="text" pattern="[A-Za-z0-9-]+" name="tag" required>
+                <p>Serial Number</p>
+                <input class="add-asset-input" type="text" pattern="[A-Za-z0-9-]+" name="serial">
+                <p>Status</p>
+                <input type="hidden" name="status" id="status-item-input" value="inactive">
+                <div id="add-asset-select">
+                  <p class="selected" value="inactive">Inactive</p>
+                  <div class="option">
+                    <p class="select" value="active">Active</p>
+                    <p class="select" value="inactive">Inactive</p>
+                  </div>
+                </div>
+                <div id="item-button">
+                  <button type="button" class="discard-changes" style="background:#E2E0E0;">Cancel</button>
+                  <button type="button" id="save-item" style="background:black; color:white;">Save</button>
+                </div>
               </form>
-<<<<<<< HEAD
 
               <form id="add-unit-box">
                 <div class="row">
@@ -152,210 +195,70 @@
                 </div>
               </form>
 
-=======
-              <p class="active">Active</p>
-              <p class="inactive">Inactive</p>
-              <p class="defect">Defect</p>
-              <p class="borrow">Borrow</p>
->>>>>>> 023a401fecdc22c52ed5fd5370d3342a2a80eef9
             </div>
-            <div class="MCHright">
-              <button type="button" class="newasset">Add New Asset</button>
-            </div>
-          </div>
-      
-          <div id="overlay" style="display:none;">
-            <div id="overlay-card">
-              <div id="overlay-card-header">
-                <p id="item" class="active">Register Item</p>
-                <p id="unit">Register Unit</p>
-                <img class="discard-changes" src="https://cdn-icons-png.flaticon.com/512/9312/9312232.png" alt="back">
+
+            <div id="save-data">
+              <div id="save-data-icon">
+                <img src="https://cdn-icons-png.flaticon.com/512/4743/4743125.png" alt="save-icon"
+                     style="height:24px; width:24px;">
               </div>
-              <div id="overlay-card-lower">
-
-                <form id="add-asset-box">
-                  <p>Type</p>
-                  <input type="hidden" name="type" id="type-item-input" value="">
-                  <div id="add-type-select">
-                    <p class="selected" id="type-selected">Select Type</p>
-                    <div class="option" style="display:none;"></div>
-                  </div>
-                  <p>Tag</p>
-                  <input class="add-asset-input" type="text" pattern="[A-Za-z0-9-]+" name="tag" required>
-                  <p>Serial Number</p>
-                  <input class="add-asset-input" type="text" pattern="[A-Za-z0-9-]+" name="serial">
-                  <p>Status</p>
-                  <input type="hidden" name="status" id="status-item-input" value="inactive">
-                  <div id="add-asset-select">
-                    <p class="selected" value="inactive">Inactive</p>
-                    <div class="option">
-                      <p class="select" value="active">Active</p>
-                      <p class="select" value="inactive">Inactive</p>
-                    </div>
-                  </div>
-                  <div id="item-button">
-                    <button type="button" class="discard-changes" style="background:#E2E0E0;">Cancel</button>
-                    <button type="button" id="save-item" style="background:black; color:white;">Save</button>
-                  </div>
-                </form>
-
-                <form id="add-unit-box">
-                  <div class="row">
-                    <div class="field">
-                      <p>No.</p>
-                      <input class="add-unit-input" type="text" id="unit-no" readonly>
-                    </div>
-                    <div class="field">
-                      <p>Room</p>
-                      <input class="add-unit-input" type="number" id="unit-room" min="1" max="4" placeholder="1-4">
-                    </div>
-                  </div>
-
-                  <div class="row">
-                    <div class="field">
-                      <p>Monitor</p>
-                      <div class="unit-dropdown" data-column="monitor" data-selected-id="">
-                        <input class="add-unit-input unit-search" type="text" placeholder="Search monitor...">
-                        <div class="unit-dropdown-options" style="display:none;"></div>
-                        <input type="hidden" class="unit-selected-id">
-                      </div>
-                    </div>
-                    <div class="field">
-                      <p>Keyboard</p>
-                      <div class="unit-dropdown" data-column="keyboard" data-selected-id="">
-                        <input class="add-unit-input unit-search" type="text" placeholder="Search keyboard...">
-                        <div class="unit-dropdown-options" style="display:none;"></div>
-                        <input type="hidden" class="unit-selected-id">
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="row">
-                    <div class="field">
-                      <p>Mouse</p>
-                      <div class="unit-dropdown" data-column="mouse" data-selected-id="">
-                        <input class="add-unit-input unit-search" type="text" placeholder="Search mouse...">
-                        <div class="unit-dropdown-options" style="display:none;"></div>
-                        <input type="hidden" class="unit-selected-id">
-                      </div>
-                    </div>
-                    <div class="field">
-                      <p>LAN</p>
-                      <div class="unit-dropdown" data-column="lan" data-selected-id="">
-                        <input class="add-unit-input unit-search" type="text" placeholder="Search LAN...">
-                        <div class="unit-dropdown-options" style="display:none;"></div>
-                        <input type="hidden" class="unit-selected-id">
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="row">
-                    <div class="field">
-                      <p>AVR</p>
-                      <div class="unit-dropdown" data-column="avr" data-selected-id="">
-                        <input class="add-unit-input unit-search" type="text" placeholder="Search AVR...">
-                        <div class="unit-dropdown-options" style="display:none;"></div>
-                        <input type="hidden" class="unit-selected-id">
-                      </div>
-                    </div>
-                    <div class="field">
-                      <p>HDMI</p>
-                      <div class="unit-dropdown" data-column="hdmi" data-selected-id="">
-                        <input class="add-unit-input unit-search" type="text" placeholder="Search HDMI...">
-                        <div class="unit-dropdown-options" style="display:none;"></div>
-                        <input type="hidden" class="unit-selected-id">
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="row">
-                    <div class="field">
-                      <p>Powercord</p>
-                      <div class="unit-dropdown" data-column="powercord" data-selected-id="">
-                        <input class="add-unit-input unit-search" type="text" placeholder="Search powercord...">
-                        <div class="unit-dropdown-options" style="display:none;"></div>
-                        <input type="hidden" class="unit-selected-id">
-                      </div>
-                    </div>
-                    <div class="field">
-                      <!-- empty spacer to keep layout balanced -->
-                    </div>
-                  </div>
-
-                  <div id="unit-button">
-                    <button type="button" class="discard-changes" style="background:#E2E0E0;">Cancel</button>
-                    <button type="button" id="save-unit" style="background:black; color:white;">Save</button>
-                  </div>
-                </form>
-
-              </div>
-
-              <div id="save-data">
-                <div id="save-data-icon">
-                  <img src="https://cdn-icons-png.flaticon.com/512/4743/4743125.png" alt="save-icon"
-                      style="height:24px; width:24px;">
+              <p style="font-size:20px;">Save Changes?</p>
+              <p style="color:#1C1C1C;">Are you sure you want to save your<br>changes? This will update the
+                current<br>record.</p>
+                <div id="item-save-button">
+                  <button type="button" class="discard-save" style="background:#E2E0E0;">Cancel</button>
+                  <button id="confirm-save-unit" style="background:#1E40AF; color:white;">Save</button>
                 </div>
-                <p style="font-size:20px;">Save Changes?</p>
-                <p style="color:#1C1C1C;">Are you sure you want to save your<br>changes? This will update the
+              </div>
+
+              <div id="discard-data">
+                <div id="discard-data-icon">
+                  <img src="https://cdn-icons-png.flaticon.com/512/3405/3405244.png" alt="discard-icon"
+                       style="height:24px; width:24px;">
+                </div>
+                <p style="font-size:20px;">Discard Changes?</p>
+                <p style="color:#1C1C1C;">Are you sure you want to discard your<br>changes? This will update the
                   current<br>record.</p>
-                  <div id="item-save-button">
-                    <button type="button" class="discard-save" style="background:#E2E0E0;">Cancel</button>
-                    <button id="confirm-save-unit" style="background:#1E40AF; color:white;">Save</button>
+                  <div id="item-discard-button">
+                    <button type="button" id="goback" style="background:#E2E0E0;">Keep editing</button>
+                    <button type="button" id="confirm-discard-unit" style="background:#991B1B; color:white;">Discard</button>
                   </div>
                 </div>
 
-                <div id="discard-data">
-                  <div id="discard-data-icon">
-                    <img src="https://cdn-icons-png.flaticon.com/512/3405/3405244.png" alt="discard-icon"
-                        style="height:24px; width:24px;">
-                  </div>
-                  <p style="font-size:20px;">Discard Changes?</p>
-                  <p style="color:#1C1C1C;">Are you sure you want to discard your<br>changes? This will update the
-                    current<br>record.</p>
-                    <div id="item-discard-button">
-                      <button type="button" id="goback" style="background:#E2E0E0;">Keep editing</button>
-                      <button type="button" id="confirm-discard-unit" style="background:#991B1B; color:white;">Discard</button>
-                    </div>
-                  </div>
-
-                </div>
               </div>
+            </div>
 
-<<<<<<< HEAD
+            <hr class="hr">
+    
+            <div id="main-content-categories">
+              <div id="category"></div>
+            </div>
+            <hr class="hr">
+            <div id="table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>No.</th>
+                    <th>Category</th>
+                    <th>Tag</th>
+                    <th>Serial Number</th>
+                    <th>Unit No.</th>
+                    <th>Building</th>
+                    <th>Room</th>
+                    <th>From</th>
+                    <th style="padding-left:64px;">Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="table-body"></tbody>
+              </table>
+              <div id="pagination" style="display:flex; justify-content:center; gap:10px; padding:10px;">
+                <button id="prevPage">Previous</button>
+                <span id="pageInfo"></span>
+                <button id="nextPage">Next</button>
+              </div>
+            </div>
+            <script src="~/js/fulllist.js"></script>
+          </body>
+
         </html>
-=======
-              <hr class="hr">
-      
-              <div id="main-content-categories">
-                <div id="category"></div>
-              </div>
-              <hr class="hr">
-              <div id="table">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>No.</th>
-                      <th>Category</th>
-                      <th>Tag</th>
-                      <th>Serial Number</th>
-                      <th>Unit No.</th>
-                      <th>Building</th>
-                      <th>Room</th>
-                      <th>From</th>
-                      <th style="padding-left:64px;">Status</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody id="table-body"></tbody>
-                </table>
-                <div id="pagination" style="display:flex; justify-content:center; gap:10px; padding:10px;">
-                  <button id="prevPage">Previous</button>
-                  <span id="pageInfo"></span>
-                  <button id="nextPage">Next</button>
-                </div>
-              </div>
-              <script src="~/js/fulllist.js"></script>
-            </body>
-
-          </html>
->>>>>>> 023a401fecdc22c52ed5fd5370d3342a2a80eef9
