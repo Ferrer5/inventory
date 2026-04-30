@@ -11,9 +11,15 @@ public partial class Keyboard
 
     public string? Serialno { get; set; }
 
-    public string? Brand { get; set; }
-
     public int? StatusId { get; set; }
+
+    public int? Locid { get; set; }
+
+    public int? From { get; set; }
+
+    public virtual From? FromNavigation { get; set; }
+
+    public virtual Loc? Loc { get; set; }
 
     public virtual Status? Status { get; set; }
 

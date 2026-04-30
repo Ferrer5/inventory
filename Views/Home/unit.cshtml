@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Unit</title>
+  <link rel="stylesheet" href="~/css/unit.css">
+</head>
+<body>
+  <header>
+    <div class="left">
+      <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQd6n8vViTIwVsxFd540-Ai8MLg9SV5HXUCWg&s" alt="logo" style="border-radius:20px; height:40px; width:40px;">
+      <h1>CTU - GINATILAN EXTENSION CAMPUS</h1>
+    </div>
+    <img src="https://cdn-icons-png.flaticon.com/512/3239/3239948.png" alt="calendar" style="height:20px; width:20px; filter:invert(100%);">
+  </header>
+
+  <div class="main">
+    <nav class="sidebar">
+      <div class="nav-btn">
+        <img src="https://cdn-icons-png.flaticon.com/512/1828/1828765.png" alt="Dashboard" onclick="window.location.href='/Home/dashboard'">
+      </div>
+      <div class="nav-btn">
+        <img src="https://cdn-icons-png.flaticon.com/512/9741/9741124.png" alt="Full List" onclick="window.location.href='/Home/fulllist'">
+      </div>
+      <div class="nav-btn active-nav">
+        <img src="https://cdn-icons-png.flaticon.com/512/3576/3576777.png" alt="Unit" onclick="window.location.href='/Home/unit'">
+      </div>
+      <div class="nav-btn">
+        <img src="https://cdn-icons-png.flaticon.com/512/5525/5525088.png" alt="Borrow" onclick="window.location.href='/Home/borrow'">
+      </div>
+    </nav>
+
+    <div class="content">
+      <div class="search-header">
+        <div class="search-wrapper">
+          <span class="icon">
+            <img src="https://cdn-icons-png.flaticon.com/128/54/54481.png" alt="search" style="height:16px; width:16px;">
+          </span>
+          <input type="text" id="searchInput" placeholder="ex. Tag / Mouse / CPU / Room...">
+        </div>
+        <div class="side-icons">
+          <div class="side-icon-btn" id="edit-grid-btn" title="Toggle edit mode">
+            <img src="https://cdn-icons-png.flaticon.com/128/891/891754.png" alt="edit-grid">
+          </div>
+          <div class="side-icon-btn" id="pull-out-btn" title="Toggle pull-out mode">
+            <img src="https://cdn-icons-png.flaticon.com/128/7258/7258092.png" alt="pull-out">
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="units">
+          <thead>
+            <tr>
+              <th>PC Set</th>
+              <th>Room</th>
+              <th>Monitor</th>
+              <th>Keyboard</th>
+              <th>Mouse</th>
+              <th>LAN</th>
+              <th>AVR</th>
+              <th>HDMI</th>
+              <th>Powercord</th>
+            </tr>
+          </thead>
+          <tbody>
+
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="popup-overlay" class="popup-overlay">
+    <div class="popup-box">
+      <div class="popup-header popup-dark">
+        <div class="popup-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M12 5v14M5 12h14"/></svg>
+        </div>
+        <p class="popup-title">Add new item</p>
+      </div>
+      <div class="popup-body">
+        <input id="popup-input" class="popup-input" type="text" placeholder="e.g. M-LGU-110725-02">
+      </div>
+      <div class="popup-actions">
+        <button id="popup-cancel" class="popup-btn cancel">Cancel</button>
+        <button id="popup-confirm" class="popup-btn dark">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="confirm-overlay" class="popup-overlay">
+    <div class="popup-box">
+      <div class="popup-header popup-red" id="confirm-header">
+        <div class="popup-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </div>
+        <p class="popup-title" id="confirm-message">Are you sure?</p>
+      </div>
+      <div class="popup-actions" style="padding-top: 20px;">
+        <button id="confirm-no" class="popup-btn cancel">Cancel</button>
+        <button id="confirm-yes" class="popup-btn red">Yes, proceed</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="~/js/unit.js"></script>
+</body>
+</html>
