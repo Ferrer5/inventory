@@ -114,7 +114,8 @@ p {
 
 .MCHleft .active,
 .MCHleft .inactive,
-.MCHleft .defect {
+.MCHleft .defect,
+.MCHleft .borrow {
   height:24px;
   display: inline-flex;
   align-items: center;       
@@ -125,6 +126,7 @@ p {
   margin:9.75px 0;
   color:#2F2F2F;
   border:0.6px solid #DCDCDD;
+  cursor:pointer;
 }
 
 
@@ -163,6 +165,7 @@ p {
   margin:0;
   border-top-right-radius:8px;
   border-top-left-radius:8px;
+  box-sizing:border-box;
 }
 
 
@@ -174,23 +177,69 @@ p {
   user-select:var(--select);
   font-size:12.5px;
   color:#686868;
+  margin-top:8px;
 }
+
+#add-asset-box p:nth-of-type(2){
+  margin-top: 16px;
+}
+
+
+#add-type-select {
+  position: relative;
+  margin-bottom: 8px;  /* controls space after the dropdown */
+}
+
+#add-type-select .selected {
+  width: 100%;        /* make it full width instead of 35% */
+  box-sizing: border-box;
+}
+#add-type-select .option p {
+  margin-top: 0;
+  margin-bottom: 0;
+  color: var(--black);
+  font-size: 14px;
+  padding: 8px 18px 8px 8px;
+  cursor: pointer;
+}
+
+#add-type-select .option p:hover {
+  background: #f0f0f0;
+}
+
+
+#add-type-select .option {
+  position: absolute;
+  width: 100%;
+  border: 1px solid #E3E3E3;
+  background: white;
+  border-radius: 6px;
+  margin-top: 4px;
+  padding:0;
+  z-index: 10;        /* make sure it appears above other elements */
+  box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+
 
 .add-asset-input , .add-unit-input{
   box-sizing: border-box;
   padding-left:10px;
-  font-size:16px;
+  font-size:14px;
   height:38px;
-  margin:8px 0 24px 0;
+  margin:8px 0 8px 0;
   width:100%;
-  max-width:100%;
   border:1px solid #E3E3E3;
   border-radius:4px;
 }
 
+.add-unit-input{
+  width:250px;
+}
+
 #add-asset-select {
   user-select:var(--select);
-  padding-top:8px;
+  padding:0;
   position:relative;
   width:35%;
 }
@@ -209,6 +258,7 @@ p {
   border-radius: 6px;
   cursor: pointer;
   background: white;
+  margin:0;
 }
 
 #add-asset-select .option, #add-unit-select .option{
@@ -219,7 +269,6 @@ p {
   border: 1px solid #E3E3E3;
   background: white;
   border-radius: 6px;
-  margin-top: 5px;
 }
 
 #add-asset-select p, #add-unit-select p{
@@ -230,7 +279,7 @@ p {
 #add-asset-select .option p , #add-unit-select .option p{
   font-size:14px;
   color:black;
-  padding: 10px;
+  padding:4px 8px 10px;
 }
 
 #add-asset-select .option p:hover , #add-unit-select .option p:hover{
@@ -240,6 +289,8 @@ p {
 
 #add-asset-box , #add-unit-box, #save-data, #discard-data{
   padding:16px;
+  width:100%;
+  box-sizing: border-box;
 }
 
 #overlay-card-header p {
@@ -270,14 +321,14 @@ p {
 
 #overlay-card-header img {
   filter:invert(100%);
-  padding-left:82px;
+  margin-left:auto;
   height:22px;
   width:22px;
 }
 
 #item-button , #unit-button {
   display:flex;
-  padding:22px 0 0 0;
+  padding:35px 0 0 0;
   justify-content: space-between;
 }
 
@@ -372,6 +423,9 @@ p {
 #overlay-card-lower {
   flex:1;
   overflow-y:auto;
+  background: white;
+  border-bottom-right-radius: 8px;
+  border-bottom-left-radius: 8px;
 }
 
 #overlay-card {
@@ -379,6 +433,10 @@ p {
   flex-direction:column;
   max-height:70%;
   scrollbar-width:none;
+  width:auto;
+  min-width:400px;
+  max-width:600px;
+  overflow: hidden;
 }
 
 #overlay-card-lower::-webkit-scrollbar {
@@ -426,6 +484,12 @@ p {
   padding-left: 50px;
   border-bottom:2px solid #F3F3F3;
   text-align:left;
+}
+#table th:first-child,
+#table td:first-child {
+  padding-left: 16px;
+  width: 40px;
+  text-align: center;
 }
 
 #table table {
@@ -496,7 +560,7 @@ p {
 
 .unit-dropdown {
     position: relative;
-    margin-bottom: 8px;
+    margin-bottom:0;
 }
 
 .unit-dropdown-options {
@@ -527,4 +591,86 @@ p {
     padding: 8px 12px;
     font-size: 13px;
     color: #999;
+}
+
+.edit-dropdown {
+    position: relative;
+}
+
+.edit-dropdown-options {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    max-height: 150px;
+    overflow-y: auto;
+    z-index: 120;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+.edit-dropdown-option,
+.edit-dropdown-empty {
+    padding: 8px 12px;
+    font-size: 13px;
+}
+
+.edit-dropdown-option {
+    cursor: pointer;
+}
+
+.edit-dropdown-option:hover {
+    background: #f5f5f5;
+}
+
+.edit-dropdown-empty {
+    color: #999;
+}
+
+.action-btn {
+    background: none;
+    border: none;
+    font-size: 18px;
+    cursor: pointer;
+    padding: 0 8px;
+    color: #555;
+    border-radius: 4px;
+}
+
+.action-btn:hover {
+    background: #f0f0f0;
+}
+
+.action-menu {
+    position: absolute;
+    right: 8px;
+    top: 100%;
+    background: white;
+    border: 0.6px solid #DCDCDD;
+    border-radius: 8px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    z-index: 10;
+    min-width: 100px;
+    overflow: hidden;
+}
+
+.action-option {
+    padding: 9px 16px;
+    font-size: 12px;
+    cursor: pointer;
+    color: #2F2F2F;
+}
+
+.action-option:hover {
+    background: #f5f5f5;
+}
+
+.delete-option {
+    color: #B03020;
+}
+
+.delete-option:hover {
+    background: #FFEFED;
 }
