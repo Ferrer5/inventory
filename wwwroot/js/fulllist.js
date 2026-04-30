@@ -73,12 +73,23 @@ tab.forEach(tabs => {
 let last_view = "item";
 
 close.forEach(click => {
-    click.addEventListener("click", (a) => {
-        a.preventDefault();
+    click.addEventListener("click", (e) => {
+        e.preventDefault();
 
         if (item.style.display === "block") last_view = "item";
         else if (unit.style.display === "block") last_view = "unit";
         else if (save_data.style.display === "flex") last_view = "save_data";
+
+        if (hasInput()) {
+            item.style.display = "none";
+            unit.style.display = "none";
+            save_data.style.display = "none";
+            discard_changes.style.display = "flex";
+            overlayHeader.classList.add("overlay-disabled");
+        } else {
+            resetTabs();
+            overlay.style.display = "none";
+        }
     });
 });
 
@@ -113,27 +124,6 @@ function hasInput() {
     return hasTyped;
 }
 
-close.forEach(click => {
-    click.addEventListener("click", (e) => {
-        e.preventDefault();
-
-        if (item.style.display === "block") last_view = "item";
-        else if (unit.style.display === "block") last_view = "unit";
-        else if (save_data.style.display === "flex") last_view = "save_data";
-
-        if (hasInput()) {
-            item.style.display = "none";
-            unit.style.display = "none";
-            save_data.style.display = "none";
-            discard_changes.style.display = "flex";
-            overlayHeader.classList.add("overlay-disabled");
-        } else {
-            resetTabs();
-            overlay.style.display = "none";
-        }
-    });
-});
-
 save_item.addEventListener("click", (e) => {
     e.preventDefault();
     last_view = "item";
@@ -153,7 +143,6 @@ save_unit.addEventListener("click", (e) => {
     overlayHeader.classList.add("overlay-disabled");
     makeform("unit");
 });
-
 
 confirm_discard.addEventListener("click", (a) => {
     a.preventDefault();
@@ -270,7 +259,6 @@ function renderTable() {
             </div>
         `;
 
-        // toggle menu open/close
         actionTd.querySelector(".action-btn").addEventListener("click", (e) => {
             e.stopPropagation();
             document.querySelectorAll(".action-menu").forEach(m => {
@@ -280,7 +268,6 @@ function renderTable() {
             menu.style.display = menu.style.display === "none" ? "block" : "none";
         });
 
-        // DELETE — calls /api/action/delete/{type_key}/{id}
         actionTd.querySelector(".delete-option").addEventListener("click", async () => {
             actionTd.querySelector(".action-menu").style.display = "none";
             if (!confirm(`Delete "${entry.tag ?? "this item"}"?`)) return;
@@ -294,7 +281,6 @@ function renderTable() {
             }
         });
 
-        // EDIT — calls /api/action/edit/{type_key}/{id}
         actionTd.querySelector(".edit-option").addEventListener("click", () => {
             actionTd.querySelector(".action-menu").style.display = "none";
             openEditOverlay(entry);
@@ -368,7 +354,6 @@ function initEditDropdown(modal, config) {
 }
 
 async function openEditOverlay(entry) {
-    // reuse existing overlay structure or build a simple modal
     const existing = document.getElementById("edit-overlay");
     if (existing) existing.remove();
 
@@ -542,14 +527,8 @@ async function makeform(type) {
         }, { once: true });
     }
     else if (type === "unit") {
-        const building = resolveUnitField('.unit-dropdown[data-column="building"] .unit-selected-id');
-        const room = resolveUnitField('.unit-dropdown[data-column="room"] .unit-selected-id');
-
         const payload = {
-            buildingId: building.id,
-            newBuilding: building.newName,
-            roomId: room.id,
-            newRoom: room.newName,
+            room: parseInt(document.getElementById('unit-room').value) || null,
             monitorId: parseInt(document.querySelector('.unit-dropdown[data-column="monitor"] .unit-selected-id').value) || null,
             keyboardId: parseInt(document.querySelector('.unit-dropdown[data-column="keyboard"] .unit-selected-id').value) || null,
             mouseId: parseInt(document.querySelector('.unit-dropdown[data-column="mouse"] .unit-selected-id').value) || null,
@@ -559,12 +538,9 @@ async function makeform(type) {
             powercordId: parseInt(document.querySelector('.unit-dropdown[data-column="powercord"] .unit-selected-id').value) || null,
         };
 
-        const hasAnyValue = payload.buildingId || payload.newBuilding ||
-            payload.roomId || payload.newRoom ||
-            payload.monitorId || payload.keyboardId ||
-            payload.mouseId || payload.lanId ||
-            payload.avrId || payload.hdmiId ||
-            payload.powercordId;
+        const hasAnyValue = payload.room || payload.monitorId || payload.keyboardId ||
+            payload.mouseId || payload.lanId || payload.avrId ||
+            payload.hdmiId || payload.powercordId;
 
         if (!hasAnyValue) {
             alert("Please fill in at least one field.");
@@ -583,7 +559,7 @@ async function makeform(type) {
             });
 
             if (response.ok) {
-
+                document.getElementById('unit-room').value = '';
                 document.querySelectorAll('.unit-dropdown').forEach(d => {
                     d.querySelector('.unit-search').value = '';
                     d.querySelector('.unit-selected-id').value = '';
@@ -670,21 +646,27 @@ async function loadData() {
 loadData();
 
 // ─── status filter buttons ───────────────────────────────────────────────────
-document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect").forEach(btn => {
-    document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect, .MCHleft .borrow").forEach(btn => {
-        btn.addEventListener("click", () => {
-            const clicked = btn.textContent.trim().toLowerCase();
-            if (activeStatus === clicked) {
-                activeStatus = null;
-                btn.classList.remove("active-status");
-            } else {
-                document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect, .MCHleft .borrow")
-                    .forEach(b => b.classList.remove("active-status"));
-                activeStatus = clicked;
-                btn.classList.add("active-status");
-            }
-            renderTable();
-        });
+document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect, .MCHleft .borrow").forEach(btn => {
+    btn.addEventListener("click", () => {
+        const statusMap = {
+            "active":   "active",
+            "inactive": "inactive",
+            "defect":   "defect",
+            "borrow":   "borrowed"
+        };
+        const clicked = btn.textContent.trim().toLowerCase();
+        const mapped = statusMap[clicked] ?? clicked;
+
+        if (activeStatus === mapped) {
+            activeStatus = null;
+            btn.classList.remove("active-status");
+        } else {
+            document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect, .MCHleft .borrow")
+                .forEach(b => b.classList.remove("active-status"));
+            activeStatus = mapped;
+            btn.classList.add("active-status");
+        }
+        renderTable();
     });
 });
 
@@ -698,24 +680,6 @@ async function initUnitDropdowns() {
         document.getElementById('unit-no').value = '';
     }
 
-    //temporary data sa
-    const tempData = {
-        building: [
-            { id: 1, tag: 'Building 1' },
-            { id: 2, tag: 'Building 2' },
-            { id: 3, tag: 'Building 3' },
-        ],
-        room: [
-            { id: 1, tag: 'Room 101' },
-            { id: 2, tag: 'Room 102' },
-            { id: 3, tag: 'Room 201' },
-            { id: 4, tag: 'Room 202' },
-        ],
-    };
-
-
-
-
     const dropdowns = document.querySelectorAll('.unit-dropdown');
     for (const dropdown of dropdowns) {
         const column = dropdown.dataset.column;
@@ -723,57 +687,36 @@ async function initUnitDropdowns() {
         const optionsDiv = dropdown.querySelector('.unit-dropdown-options');
         const hiddenInput = dropdown.querySelector('.unit-selected-id');
 
-        //remove the condition of ussing the temprary data if e connect na
-        const items = tempData[column]
-            ? tempData[column]
-            : await (await fetch(`/api/unit/available/${column}`)).json();
-
+        const res = await fetch(`/api/unit/available/${column}`);
+        const items = await res.json();
 
         const newSearchInput = searchInput.cloneNode(true);
         searchInput.parentNode.replaceChild(newSearchInput, searchInput);
 
         function renderOptions(filter = '') {
-    optionsDiv.innerHTML = '';
-    const filtered = items.filter(i => i.tag && i.tag.toLowerCase().includes(filter.toLowerCase()));
-    const exactMatch = items.some(i => i.tag.toLowerCase() === filter.toLowerCase());
+            optionsDiv.innerHTML = '';
+            const filtered = items.filter(i => i.tag && i.tag.toLowerCase().includes(filter.toLowerCase()));
 
-    if (filter.trim() && !exactMatch) {
-        if (column === 'building' || column === 'room') {
-            // silently mark as new — backend will create it
-            const noticeDiv = document.createElement('div');
-            noticeDiv.classList.add('unit-option-empty');
-            noticeDiv.textContent = `"${filter.trim()}" not found — will be created as new ${column}.`;
-            hiddenInput.value = `__new__${filter.trim()}`;
-            dropdown.dataset.selectedId = `__new__${filter.trim()}`;
-            optionsDiv.appendChild(noticeDiv);
-        } else {
-            // all other columns: just say no results
-            const noticeDiv = document.createElement('div');
-            noticeDiv.classList.add('unit-option-empty');
-            noticeDiv.textContent = 'No items available';
-            hiddenInput.value = '';
-            dropdown.dataset.selectedId = '';
-            optionsDiv.appendChild(noticeDiv);
+            if (filtered.length === 0) {
+                optionsDiv.innerHTML = '<div class="unit-option-empty">No items available</div>';
+            }
+
+            filtered.forEach(item => {
+                const div = document.createElement('div');
+                div.classList.add('unit-option');
+                div.textContent = item.tag;
+                div.addEventListener('click', () => {
+                    newSearchInput.value = item.tag;
+                    hiddenInput.value = item.id;
+                    dropdown.dataset.selectedId = item.id;
+                    optionsDiv.style.display = 'none';
+                });
+                optionsDiv.appendChild(div);
+            });
+
+            optionsDiv.style.display = filtered.length > 0 || filter ? 'block' : 'none';
         }
-    } else if (filtered.length === 0 && !filter.trim()) {
-        optionsDiv.innerHTML = '<div class="unit-option-empty">No items available</div>';
-    }
 
-    filtered.forEach(item => {
-        const div = document.createElement('div');
-        div.classList.add('unit-option');
-        div.textContent = item.tag;
-        div.addEventListener('click', () => {
-            newSearchInput.value = item.tag;
-            hiddenInput.value = item.id;
-            dropdown.dataset.selectedId = item.id;
-            optionsDiv.style.display = 'none';
-        });
-        optionsDiv.appendChild(div);
-    });
-
-    optionsDiv.style.display = filter.trim() || filtered.length > 0 ? 'block' : 'none';
-}
         newSearchInput.addEventListener('focus', () => renderOptions(newSearchInput.value));
         newSearchInput.addEventListener('input', () => {
             hiddenInput.value = '';
