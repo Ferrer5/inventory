@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
@@ -9,160 +10,149 @@
   <link rel="stylesheet" href="~/css/dashboard.css">
   <title>Document</title>
 </head>
+
 <body>
-  <div id="header"> 
+
+  <div id="header">
     <div class="left">
-      <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQd6n8vViTIwVsxFd540-Ai8MLg9SV5HXUCWg&s" alt="School Logo" style="border-radius:20px; height:40px; width:40px;">
+      <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQd6n8vViTIwVsxFd540-Ai8MLg9SV5HXUCWg&s"
+           alt="School Logo" style="border-radius:20px; height:40px; width:40px;">
       <p style="font-size:25px; font-weight:500">CTU - GINATILAN EXTENSION CAMPUS</p>
     </div>
     <div class="right">
-      <img src="https://cdn-icons-png.flaticon.com/512/3239/3239948.png" alt="callendar" style="height:20px; width:20px; filter: invert(100%);">
+      <img src="https://cdn-icons-png.flaticon.com/512/3239/3239948.png" alt="calendar"
+           style="height:20px; width:20px; filter: invert(100%);">
     </div>
   </div>
-    
+
   <div id="container">
+
+    <!-- SIDEBAR -->
     <div id="background-sidebar">
-      <div id=side-bar>
-       <img src="https://cdn-icons-png.flaticon.com/512/1828/1828765.png" alt="dashboard" >
-       <img src="https://cdn-icons-png.flaticon.com/512/9741/9741124.png" alt="full-list" onclick="window.location.href='/Home/fulllist'">
-       <img src="https://cdn-icons-png.flaticon.com/512/3576/3576777.png" alt="unit" onclick="window.location.href='/Home/unit'">
-       <img src="https://cdn-icons-png.flaticon.com/512/5525/5525088.png" alt="barrow" style="height:32px; width:32px;" onclick="window.location.href='/Home/borrow'">
+      <div id="side-bar">
+        <img src="https://cdn-icons-png.flaticon.com/512/1828/1828765.png" alt="dashboard">
+        <img src="https://cdn-icons-png.flaticon.com/512/9741/9741124.png" alt="full-list"
+             onclick="window.location.href='/Home/fulllist'">
+        <img src="https://cdn-icons-png.flaticon.com/512/3576/3576777.png" alt="unit"
+             onclick="window.location.href='/Home/unit'">
+        <img src="https://cdn-icons-png.flaticon.com/512/5525/5525088.png" alt="borrow"
+             style="height:32px; width:32px;" onclick="window.location.href='/Home/borrow'">
       </div>
     </div>
-    
-    <!-- this is the center content yall-->
+
+    <!-- MAIN AREA -->
     <div id="gap">
-      <div id="main-content-header">
-        <p class="inventoryreport">Inventory Report</p>
-       <p class="monitoring"><span class="status-dot"></span> Monitoring - <span id= "current-date" ></span></p>
-      </div>
-        
+
+      <!-- LEFT COLUMN -->
+      <div id="main-left">
+
+        <!-- page header -->
+        <div id="main-content-header">
+          <p class="inventoryreport">Inventory Report</p>
+          <p class="monitoring">
+            <span class="status-dot"></span> Monitoring - <span id="current-date"></span>
+          </p>
+        </div>
+
+        <!-- stat cards -->
+        <p style="font-family: var(--fontp); font-size:15px; color:#413839; font-weight:500;">Today's Summary</p>
         <div id="statcards">
-          <div id="totalperipherals"class="card">
-            <p>Total Peripherals</p>
+          <div id="totalperipherals" class="card">
+            <p>Total peripherals</p>
             <p id="total_peripheral_value">1028</p>
             <p>Inventory items</p>
           </div>
-          <div id="operational"class="card">
+          <div id="operational" class="card">
             <p>Operational</p>
             <p id="operational_value">931</p>
             <p>85.1% uptime</p>
           </div>
-          <div id="nonoperational"class="card">
+          <div id="nonoperational" class="card">
             <p>Non - Operational</p>
             <p id="non-operational_value">117</p>
             <p>Unavailable</p>
           </div>
-          <div id="defect"class="card">
-            <p>Defects Today</p>
+          <div id="defect" class="card">
+            <p>Defects today</p>
             <p id="defect_value">9</p>
             <p>Needs attention</p>
           </div>
         </div>
-        
 
+        <!-- activity log + defect report -->
+        <div id="main-content">
+          <div id="main-content-category">
+            <button class="active">Activity log</button>
+            <button>Defect report</button>
+            <div>
+              <p id="see-more-btn">See more...</p>
+            </div>
+          </div>
 
-<div id="main-content">
-<div id="main-content-category">
-  <button class="active">Activity log</button>
-  <button>Defect report</button>
-  <div>
-  <p id="see-more-btn">See more...</p>
-  </div>
-</div>
-  <div id="main-content-data">
-    <div class="activity-log">
-      <div id="activity-log-header">
-        <span id="activity-log-day"></span>
-        <span>-</span>
-        <span id="activity-log-date"></span>
-      </div>
-      <div id="activity-log-data"></div>
-     </div>
-    
-    <div class="defect-report">
-      <table>
-        <thead>
-          <th>Unit</th>
-          <th>Issue</th>
-          <th>Building</th>
-          <th>Room</th>
-          <th>Date</th>
-          <th>Time</th>
-          <th>Status</th>
-        </thead>
-        <tbody id="defect-report-table"></tbody>
-      </table> 
-    </div>
-    
-    <div class="storage-category">
-      
-    </div>
-  </div>
-</div>
+          <div id="main-content-data">
+            <div class="activity-log">
+              <div id="activity-log-header">
+                <span id="activity-log-day"></span>
+                <span>-</span>
+                <span id="activity-log-date"></span>
+              </div>
+              <div id="activity-log-data"></div>
+            </div>
 
+            <div class="defect-report">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Unit</th>
+                    <th>Issue</th>
+                    <th>Building</th>
+                    <th>Room</th>
+                    <th>Date</th>
+                    <th>Time</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="defect-report-table"></tbody>
+              </table>
+            </div>
 
-
-
-
-
-
-
-
-        
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        
-        
-        
-     
-        
-      </div>
-      
-<div id="right_panel_spacer"></div>
-
-      <!-- the right side of the dashboa
-      rd poeple-->
-      <div id="right_panel_dashboard">
-        <div id="item_mapping">
-          <img src="https://cdn-icons-png.flaticon.com/512/916/916771.png" alt="building">
-          <p id="building-name"></p>
-          <img src="https://cdn-icons-png.flaticon.com/512/271/271228.png" alt="arrow">
-        </div> 
-        <div id="building-dropdown"></div> 
-        <div id="item_mapping_header">
-          <p class="room_label"></p>
+            <div class="storage-category"></div>
+          </div>
         </div>
-        <div id="item_mapping_content">
-          <table>
-            <thead>
-              <tr>
-                <th class="th">No.</th>
-                <th class="th">Category</th>
-                <th class="th">Tag</th>
-                <th class="th">Serial Number</th>
-              </tr>
-            </thead>
-            <tbody id="table-body">
-              
-            </tbody>
-          </table>
-          
+
+      </div>
+      <!-- END LEFT COLUMN -->
+
+      <!-- RIGHT COLUMN -->
+      <div id="right-column">
+
+        <!-- item mapping -->
+        <div id="item-mapping-panel">
+          <div id="item_mapping">
+            <img src="https://cdn-icons-png.flaticon.com/512/916/916771.png" alt="building">
+            <p id="building-name"></p>
+            <img src="https://cdn-icons-png.flaticon.com/512/271/271228.png" alt="arrow">
+          </div>
+          <div id="building-dropdown"></div>
+          <div id="item_mapping_header">
+            <p class="room_label"></p>
+          </div>
+          <div id="item_mapping_content">
+            <table>
+              <thead>
+                <tr>
+                  <th>No.</th>
+                  <th>Type</th>
+                  <th>Tag</th>
+                  <th>Serial Number</th>
+                </tr>
+              </thead>
+              <tbody id="table-body"></tbody>
+            </table>
+          </div>
         </div>
-        
+
+        <!-- borrow system -->
         <div id="borrow_system">
           <div id="button-container-swithcher">
             <div>
@@ -174,19 +164,18 @@
 
           <div id="request">
             <div class="header">
-              <img src="https://cdn-icons-png.flaticon.com/512/11550/11550543.png" alt="peding request">
+              <img src="https://cdn-icons-png.flaticon.com/512/11550/11550543.png" alt="pending request">
               <div>
                 <p>Pending Request</p>
                 <p class="seemore">See more...</p>
               </div>
             </div>
-  
             <div class="lower">
               <table>
                 <thead>
                   <tr>
                     <th>Name</th>
-                    <th>Item Issue</th>
+                    <th>Item Issued</th>
                     <th>Date of Request</th>
                   </tr>
                 </thead>
@@ -197,36 +186,39 @@
 
           <div id="return">
             <div class="header">
-              <img src="https://cdn-icons-png.flaticon.com/512/11550/11550543.png" alt="peding request">
+              <img src="https://cdn-icons-png.flaticon.com/512/11550/11550543.png" alt="pending return">
               <div>
                 <p>Pending Return</p>
                 <p class="seemore">See more...</p>
               </div>
             </div>
-  
             <div class="lower">
               <table>
                 <thead>
                   <tr>
                     <th>Name</th>
-                    <th>Item Issue</th>
+                    <th>Item Issued</th>
                     <th>Date of Request</th>
                   </tr>
                 </thead>
                 <tbody id="pending_return"></tbody>
               </table>
+            </div>
           </div>
 
-
         </div>
-
+        <!-- END borrow system -->
 
       </div>
-      
-      </div>
-      
-   </div>
+      <!-- END RIGHT COLUMN -->
 
-   <script src="~/js/dashboard.js"></script>
-  </body>
-  </html>
+    </div>
+    <!-- END gap -->
+
+  </div>
+  <!-- END container -->
+
+  <script src="~/js/dashboard.js"></script>
+</body>
+
+</html>

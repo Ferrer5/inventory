@@ -12,6 +12,7 @@
 body {
   font-family: var(--font);
   margin: 0;
+  background-image:url("Img/waves_bw.png");
 }
 
 input:focus,
@@ -40,6 +41,7 @@ p {
   margin: 0px;
   position: fixed;
   overflow: hidden;
+  z-index:1000;
 }
 
 #header .left {
@@ -84,7 +86,8 @@ p {
 
 #container {
   display: flex;
-  margin-right: 50px;
+  width: 100%;          /* add this */
+  margin-right: 0;      /* remove the old margin-right: 50px */
 }
 
 #main-content-header {
@@ -113,23 +116,50 @@ p {
 
 #gap {
   display: flex;
-  flex-direction: column;
-  padding: 16px;
-  width: 100%;
-  gap: 32px;
-  margin-top: 43px;
-  margin-left: 55px;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 8px;
+  margin-top: 53px;
+  margin-left: 60px;
+  width: 100%;          /* add this */
+  box-sizing: border-box; /* add this so padding doesn't cause overflow */
 }
 
-#right_panel_spacer {
-  width: 290px;
+
+#main-left {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+#right-column {
+  width: 380px;
   flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  position: sticky;
+  top: 60px;
+  align-self: flex-start;
+  background:white;
+  border-radius:12px;
+  border: 1px solid #e8e8e8;
+}
+
+#item-mapping-panel {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  padding: 12px;
 }
 
 #statcards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 50px;
+  gap: 32px;
 }
 
 .card {
@@ -168,13 +198,15 @@ p {
   color: #b03020;
 }
 
-#right_panel_dashboard {
-  position: fixed;
-  top: 65px;
-  right: 20px;
-  width: 320px;
+.right_panel_dashboard {
+  width: 290px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 60px;
+  align-self: flex-start;
   background: white;
-  z-index: 100;
 }
 
 #item_mapping {
@@ -265,9 +297,9 @@ p {
 }
 
 #item_mapping_content {
-  height: 300px;
-  max-height: 300px;
-  overflow-y: auto;
+    height: 300px;
+    max-height: 300px;
+    overflow-y: auto;
 }
 
 #item_mapping_content th {
@@ -358,6 +390,7 @@ p {
 #return .header img {
   height: 37px;
   width: 37px;
+  padding-left:16px;
 }
 
 #request .header p,
