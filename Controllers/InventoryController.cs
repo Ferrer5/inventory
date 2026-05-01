@@ -245,12 +245,59 @@ public async Task<IActionResult> GetList()
         var statusId = await statusCmd.ExecuteScalarAsync();
         if (statusId == null) return BadRequest("Invalid status");
 
+        // ── resolve building ────────────────────────────────────────────────
+        int? buildingId = dto.BuildingId;
+        if (buildingId == null && !string.IsNullOrWhiteSpace(dto.NewBuilding))
+        {
+            var buildingCmd = new MySqlCommand(
+                "INSERT INTO building (name) VALUES (@name); SELECT LAST_INSERT_ID();", connection);
+            buildingCmd.Parameters.AddWithValue("@name", dto.NewBuilding.Trim());
+            buildingId = Convert.ToInt32(await buildingCmd.ExecuteScalarAsync());
+        }
+
+        // ── resolve room ────────────────────────────────────────────────────
+        int? roomId = dto.RoomId;
+        if (roomId == null && !string.IsNullOrWhiteSpace(dto.NewRoom))
+        {
+            var roomCmd = new MySqlCommand(
+                "INSERT INTO room (name) VALUES (@name); SELECT LAST_INSERT_ID();", connection);
+            roomCmd.Parameters.AddWithValue("@name", dto.NewRoom.Trim());
+            roomId = Convert.ToInt32(await roomCmd.ExecuteScalarAsync());
+        }
+
+        // ── resolve loc ─────────────────────────────────────────────────────
+        int? locId = null;
+        if (buildingId.HasValue && roomId.HasValue)
+        {
+            var locCheck = new MySqlCommand(
+                "SELECT id FROM loc WHERE buildingid = @b AND roomid = @r LIMIT 1", connection);
+            locCheck.Parameters.AddWithValue("@b", buildingId.Value);
+            locCheck.Parameters.AddWithValue("@r", roomId.Value);
+            var existingLoc = await locCheck.ExecuteScalarAsync();
+
+            if (existingLoc != null)
+            {
+                locId = Convert.ToInt32(existingLoc);
+            }
+            else
+            {
+                var locCmd = new MySqlCommand(
+                    "INSERT INTO loc (buildingid, roomid) VALUES (@b, @r); SELECT LAST_INSERT_ID();", connection);
+                locCmd.Parameters.AddWithValue("@b", buildingId.Value);
+                locCmd.Parameters.AddWithValue("@r", roomId.Value);
+                locId = Convert.ToInt32(await locCmd.ExecuteScalarAsync());
+            }
+        }
+
+        // ── insert item ─────────────────────────────────────────────────────
         var insertCmd = new MySqlCommand($@"
-            INSERT INTO `{dto.Type.ToLower()}` (tag, serialno, status_id)
-            VALUES (@tag, @serial, @statusId)", connection);
+            INSERT INTO `{dto.Type.ToLower()}` (tag, serialno, status_id, `from`, locid)
+            VALUES (@tag, @serial, @statusId, @fromId, @locId)", connection);
         insertCmd.Parameters.AddWithValue("@tag", dto.Tag);
         insertCmd.Parameters.AddWithValue("@serial", string.IsNullOrEmpty(dto.Serial) ? DBNull.Value : dto.Serial);
         insertCmd.Parameters.AddWithValue("@statusId", statusId);
+        insertCmd.Parameters.AddWithValue("@fromId", dto.FromId.HasValue ? dto.FromId.Value : DBNull.Value);
+        insertCmd.Parameters.AddWithValue("@locId", locId.HasValue ? locId.Value : DBNull.Value);
 
         await insertCmd.ExecuteNonQueryAsync();
         return Ok(new { message = "Item added successfully." });
@@ -428,10 +475,13 @@ public async Task<IActionResult> GetList()
 
 public class AddItemDto
 {
-    public string Type    { get; set; } = "";
-    public string Tag     { get; set; } = "";
-    public string? Serial { get; set; }
-    public string Status  { get; set; } = "";
+    public string Type       { get; set; } = "";
+    public string Tag        { get; set; } = "";
+    public string? Serial    { get; set; }
+    public string Status     { get; set; } = "";
+    public int?   FromId     { get; set; }
+    public int?   BuildingId { get; set; }
+    public string? NewBuilding { get; set; }
+    public int?   RoomId     { get; set; }
+    public string? NewRoom   { get; set; }
 }
-
-
