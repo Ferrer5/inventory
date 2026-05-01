@@ -11,6 +11,7 @@ public partial class AppDbContext : DbContext
         : base(options)
     {
     }
+    public virtual DbSet<RecordItem> RecordItems { get; set; }
 
     public virtual DbSet<Account> Accounts { get; set; }
 
@@ -715,7 +716,7 @@ public partial class AppDbContext : DbContext
             entity.HasIndex(e => e.Borrowid, "borrowid");
 
             entity.Property(e => e.Id)
-                .HasColumnType("int(10) unsigned")
+                .HasColumnType("int")
                 .HasColumnName("id");
             entity.Property(e => e.Borrowid)
                 .HasColumnType("int(11)")
@@ -733,6 +734,11 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.Borrow).WithMany(p => p.Records)
                 .HasForeignKey(d => d.Borrowid)
                 .HasConstraintName("record_ibfk_1");
+                entity.Property(e => e.Borrowitem).HasColumnName("borrowitem");
+
+            entity.HasOne(e => e.BorrowitemNavigation)
+                .WithMany()
+                .HasForeignKey(e => e.Borrowitem);
         });
 
         modelBuilder.Entity<Report>(entity =>
@@ -1009,9 +1015,23 @@ public partial class AppDbContext : DbContext
                 .HasMaxLength(50)
                 .HasColumnName("yearandsection");
         });
+        modelBuilder.Entity<RecordItem>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.ToTable("record_items");
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.RecordId).HasColumnName("record_id");
+            entity.Property(e => e.TableName).HasColumnName("table_name");
+            entity.Property(e => e.ItemId).HasColumnName("item_id");
+
+            entity.HasOne(e => e.Record)
+                  .WithMany(r => r.RecordItems)
+                  .HasForeignKey(e => e.RecordId);
+        });
 
         OnModelCreatingPartial(modelBuilder);
     }
 
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder);
+
 }
