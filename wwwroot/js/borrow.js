@@ -38,19 +38,23 @@ async function loadItems() {
 
   document.getElementById('count-items').textContent = data.length;
 
-  data.forEach(item => {
-    const card = document.createElement('div');
-    card.classList.add('item-card');
-    card.innerHTML = `
-      <div class="item-card-img">
-        <img src="${item.image_url}" alt="${item.name}">
-      </div>
-      <p class="item-card-name">${item.name}</p>
-      <p class="item-card-stock">Stock : ${item.stock}</p>
-    `;
-    itemsGrid.appendChild(card);
+  data.forEach((item, meta) => {
+      const card = document.createElement('div');
+      card.classList.add('item-card');
+      card.style.cursor = 'pointer';
+      card.innerHTML = `
+          <div class="item-card-img">
+              <img src="${item.image_url ?? ''}" alt="${item.name}">
+          </div>
+          <p class="item-card-name">${item.name}</p>
+          <p class="item-card-stock">Stock : ${item.stock}</p>
+      `;
+      card.addEventListener('click', () => {
+          openItemEditPopup(item.id, item.raw_name, item.name, item.is_deletable);
+      });
+      itemsGrid.appendChild(card);
   });
-}
+};
 
 function makeYearSeparator(year, colCount) {
   const tr = document.createElement('tr');
@@ -136,5 +140,100 @@ async function loadRecords() {
   }
 }
 
+
+
 loadRecords();
 loadCounts();
+
+
+// ─── item card edit popup ────────────────────────────────────────────────────
+async function openItemEditPopup(itemId, itemName, displayName, isDeletable) {
+    const existing = document.getElementById('item-edit-overlay');
+    if (existing) existing.remove();
+
+    const modal = document.createElement('div');
+    modal.id = 'item-edit-overlay';
+    modal.style.cssText = `
+        position:fixed; top:0; left:0; width:100%; height:100%;
+        background:rgba(0,0,0,0.3); display:flex;
+        justify-content:center; align-items:center; z-index:99;
+    `;
+
+    modal.innerHTML = `
+        <div style="background:white; border-radius:12px; width:400px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.15);">
+            <div style="background:#282828; padding:14px 16px; display:flex; justify-content:space-between; align-items:center;">
+                <span style="color:white; font-size:14px; font-weight:500;">Edit Item</span>
+                <button id="item-edit-close" style="background:none; border:none; color:white; font-size:18px; cursor:pointer;">✕</button>
+            </div>
+            <div style="padding:20px; display:flex; flex-direction:column; gap:14px;">
+                <div>
+                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">Display Name</p>
+                    <input id="item-edit-name" style="width:100%; padding:9px 12px; border:1px solid #ddd; border-radius:8px; font-size:14px; box-sizing:border-box;"
+                        value="${displayName ?? ''}">
+                </div>
+                <div>
+                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">Photo</p>
+                    <input id="item-edit-pic" type="file" accept="image/*"
+                        style="width:100%; font-size:13px;">
+                </div>
+            </div>
+            <div style="padding:0 20px 20px; display:flex; gap:10px; justify-content:${isDeletable ? 'space-between' : 'flex-end'};">
+                ${isDeletable ? `<button id="item-delete-btn" style="padding:9px 20px; border-radius:8px; border:none; background:#991B1B; color:white; font-size:13px; cursor:pointer;">Delete Type</button>` : ''}
+                <div style="display:flex; gap:10px;">
+                    <button id="item-edit-cancel" style="padding:9px 20px; border-radius:8px; border:1px solid #ddd; background:white; font-size:13px; cursor:pointer;">Cancel</button>
+                    <button id="item-edit-save" style="padding:9px 20px; border-radius:8px; border:none; background:#282828; color:white; font-size:13px; cursor:pointer;">Save</button>
+                </div>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+
+    document.getElementById('item-edit-close').addEventListener('click', () => modal.remove());
+    document.getElementById('item-edit-cancel').addEventListener('click', () => modal.remove());
+    modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
+
+    // ── save ─────────────────────────────────────────────────────────────
+    document.getElementById('item-edit-save').addEventListener('click', async () => {
+        const formData = new FormData();
+        formData.append('displayName', document.getElementById('item-edit-name').value);
+        const picFile = document.getElementById('item-edit-pic').files[0];
+        if (picFile) formData.append('pic', picFile);
+
+        const res = await fetch(`/api/editdelete/${itemId}/edit`, {
+            method: 'PUT',
+            body: formData
+        });
+
+        if (res.ok) {
+            modal.remove();
+            loadItems();
+        } else {
+            alert('Failed to update item.');
+        }
+    });
+
+    // ── delete (3-step confirmation) ─────────────────────────────────────
+    if (isDeletable) {
+        document.getElementById('item-delete-btn').addEventListener('click', () => {
+            if (!confirm(`Step 1 of 3: Are you sure you want to delete the type "${displayName}"?`)) return;
+            if (!confirm(`Step 2 of 3: This will permanently delete the table and ALL its data. Continue?`)) return;
+
+            const typed = prompt(`Step 3 of 3: Type "${itemName}" to confirm deletion:`);
+            if (typed !== itemName) {
+                alert('Name did not match. Deletion cancelled.');
+                return;
+            }
+
+            fetch(`/api/editdelete/${itemId}/delete`, { method: 'DELETE' })
+                .then(res => {
+                    if (res.ok) {
+                        modal.remove();
+                        loadItems();
+                    } else {
+                        alert('Failed to delete type.');
+                    }
+                });
+        });
+    }
+}
