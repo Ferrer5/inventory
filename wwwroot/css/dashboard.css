@@ -1,5 +1,5 @@
 :root {
-  --font: Roboto, sans-serif;
+  --font: 'Roboto', sans-serif;
   --fontp: "Poppins", sans-serif;
   --black: #282828;
   --gap1: 8px;
@@ -12,6 +12,7 @@
 body {
   font-family: var(--font);
   margin: 0;
+  background:#f4f5f7;
 }
 
 input:focus,
@@ -32,22 +33,32 @@ p {
   margin: 0;
 }
 
+#header .left img {
+  height: 50px;   /* or try 120px, 150px, etc */
+  width: 50px;
+  padding:2px;     /* keeps aspect ratio */
+}
+
 #header {
   display: flex;
   justify-content: space-between;
-  background: var(--black);
+  background-image: url("/Img/waves_bw.png");
+  background-size: cover;
+  background-position: center;
+  background-repeat:no-repeat;
   width: 100%;
   margin: 0px;
   position: fixed;
   overflow: hidden;
+  z-index:1000;
 }
 
 #header .left {
   display: flex;
   align-items: center;
-  padding: 6.5px 24px;
+  padding: 2px 24px;
   margin: 0;
-  gap: 10px;
+  gap: 16px;
 }
 
 #header .right {
@@ -57,24 +68,34 @@ p {
 }
 
 #header p {
+  font-family:var(--font);
+  letter-spacing:.8px;
+  font-size:32px;
   color: white;
+  text-shadow: 
+    -1px -1px 0 black,
+     1px -1px 0 black,
+    -1px  1px 0 black,
+     1px  1px 0 black;
 }
 
 #side-bar {
   display: flex;
   flex-direction: column;
-  padding-top: var(--gap3);
   gap: var(--gap3);
-  box-shadow: 1px 5px 8px 0px rgba(0, 0, 0, 0.25);
+  box-shadow: 2px 0 10px rgba(0, 0, 0, 0.05);
   min-height: 100vh;
-  padding-left: 12px;
-  padding-right: 12px;
+  padding:32px 12px 0 12px;
+  margin-top: 16px;
+  
+  
 }
 
 #background-sidebar {
   position: fixed;
   margin-top: 43px;
   z-index: 200;
+  background:#ffffff;
 }
 
 #side-bar img {
@@ -84,7 +105,8 @@ p {
 
 #container {
   display: flex;
-  margin-right: 50px;
+  width: 100%;          /* add this */
+  margin-right: 0;      /* remove the old margin-right: 50px */
 }
 
 #main-content-header {
@@ -92,8 +114,8 @@ p {
 }
 
 .inventoryreport {
-  font-size: 26px;
-  color: #413839;
+  font-size: 32px;
+  color: black;
 }
 
 .monitoring {
@@ -113,31 +135,68 @@ p {
 
 #gap {
   display: flex;
-  flex-direction: column;
-  padding: 16px;
-  width: 100%;
-  gap: 32px;
-  margin-top: 43px;
-  margin-left: 55px;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 8px;
+  margin-top: 58px;
+  margin-left: 57px;
+  width: 100%;          /* add this */
+  box-sizing: border-box; /* add this so padding doesn't cause overflow */
 }
 
-#right_panel_spacer {
-  width: 290px;
+
+#main-left {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+#right-column {
+  width: 380px;
   flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 60px;
+  align-self: flex-start;
+  gap:16px;
+}
+
+#item-mapping-panel {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  padding: 12px;
+  background-color: white;
+  border-radius:12px;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1)
 }
 
 #statcards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 50px;
+  gap: 32px;
+  padding-right:16px;
+}
+
+#todayssummary {
+  font-family: var(--fontp);
+  font-size:18px;
+  padding-top:12px;
+  color:#413839;
+  font-weight:500;
 }
 
 .card {
-  padding: 9px 14px;
+  padding: 14px 14px;
   background: #fbfbfb;
-  width: 190px;
-  max-width: 190px;
+  width: 235px;
+  max-width: 235px;
   border-radius: 19px;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
 }
 
 .card p {
@@ -168,13 +227,15 @@ p {
   color: #b03020;
 }
 
-#right_panel_dashboard {
-  position: fixed;
-  top: 65px;
-  right: 20px;
-  width: 320px;
+.right_panel_dashboard {
+  width: 290px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 60px;
+  align-self: flex-start;
   background: white;
-  z-index: 100;
 }
 
 #item_mapping {
@@ -207,6 +268,7 @@ p {
   z-index: 300;
   min-width: 200px;
   display: none;
+  top:40px;
 }
 
 #building-dropdown p {
@@ -253,6 +315,7 @@ p {
   margin: 0;
   flex: 1;
   text-align: center;
+  padding:8px 0;
 }
 
 #item_mapping_header .room_label {
@@ -265,12 +328,14 @@ p {
 }
 
 #item_mapping_content {
-  height: 300px;
-  max-height: 300px;
-  overflow-y: auto;
+    height: 300px;
+    max-height: 300px;
+    overflow-y: auto;
 }
 
 #item_mapping_content th {
+  border-top:1px solid #e8e8e8;
+  padding:8px 0;
   font-weight: 100;
   font-size: 12px;
   color: #636363;
@@ -279,7 +344,7 @@ p {
 }
 
 #item_mapping_content td {
-  color: #303030;
+  color: #292929;
   font-size: 14.5px;
   padding: 8px;
   border-bottom: 1.5px solid #f6f6f6;
@@ -326,9 +391,17 @@ p {
   position: absolute;
   width: 50%;
   height: 100%;
-  background: #2f2f2f;
+  background: #000000;
   border-radius: 30px;
   transition: transform 0.3s ease;
+}
+
+#borrow_system {
+  background:white;
+  border-radius:12px;
+  padding:16px 0;
+  width:100%;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1)
 }
 
 .toggle-btn {
@@ -358,6 +431,8 @@ p {
 #return .header img {
   height: 37px;
   width: 37px;
+  padding-left:16px;
+  text-align:center;
 }
 
 #request .header p,
@@ -365,7 +440,7 @@ p {
   font-family: var(--fontp);
   font-size: 19px;
   margin: 0;
-  padding: 0;
+  padding:0;
   padding: 0 0 0 6px;
 }
 
@@ -395,7 +470,7 @@ p {
 #request .lower table,
 #return .lower table {
   table-layout: fixed;
-  width: 100%;
+  width: 364px;
   border-collapse: separate;
   border-spacing: 0 8px;
 }
@@ -432,6 +507,7 @@ p {
   display: flex;
   gap: 4px;
   padding: 16px;
+  justify-content:center;
 }
 
 #main-content-category button {
@@ -450,6 +526,7 @@ p {
   border-top-right-radius: 2px;
   border-bottom-left-radius: 8px;
   border-bottom-right-radius: 2px;
+  padding-left:13px;
 }
 
 #main-content-category button:nth-child(2) {
@@ -469,6 +546,8 @@ p {
 #main-content {
   border: 1px solid #e8e8e8;
   border-radius: 16px;
+  background:#fdfdfd;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1)
 }
 
 #activity-log-header {
@@ -534,14 +613,6 @@ p {
   width: 100%;
 }
 
-#see-more-btn {
-  font-size: 13px;
-  font-weight: 100;
-  color: #7b7b7b;
-  background: none;
-  border: none;
-  cursor: pointer;
-}
 
 #main-content-category div {
   margin-left: auto;

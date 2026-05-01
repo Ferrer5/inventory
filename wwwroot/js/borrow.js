@@ -27,6 +27,7 @@ filterBtns.forEach(btn => {
     filterBtns.forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     activeFilter = btn.dataset.filter;
+    switchTableHead(activeFilter);
     loadRecords();
   });
 });
@@ -99,13 +100,12 @@ async function loadRecords() {
     const data = await response.json();
     tbody.innerHTML = '';
 
-    if (!Array.isArray(data)) {
-      console.error('Unexpected response:', data);
-      return;
-    }
+    if (!Array.isArray(data)) { console.error('Unexpected response:', data); return; }
 
     let lastYear = null;
-    const colCount = 9;
+    const colCount = activeFilter === 'returned' ? 9
+                   : activeFilter === 'pending'  ? 8
+                   : 6; // request
 
     data.forEach(r => {
       const year = r.year_group;
@@ -116,21 +116,52 @@ async function loadRecords() {
 
       const tr = document.createElement('tr');
       tr.dataset.recordId = r.id;
-      tr.innerHTML = `
-        <td>${r.name ?? 'N/A'}</td>
-        <td>${r.id_number ?? 'N/A'}</td>
-        <td>${r.year_section ?? 'N/A'}</td>
-        <td>${r.issued_item ?? 'N/A'}</td>
-        <td>${r.quantity ?? 'N/A'}</td>
-        <td>${r.released_by ?? 'N/A'}</td>
-        <td>${r.date_issued ?? 'N/A'}</td>
-        <td>${r.date_of_return ?? 'N/A'}</td>
-        <td>${statusBadge(r.status)}</td>
-      `;
 
-      tr.querySelector('.status-badge').addEventListener('click', (e) => {
+      if (activeFilter === 'request') {
+        tr.innerHTML = `
+          <td>${r.name ?? 'N/A'}</td>
+          <td>${r.id_number ?? 'N/A'}</td>
+          <td>${r.year_section ?? 'N/A'}</td>
+          <td>${r.issued_item ?? 'N/A'}</td>
+          <td>${r.quantity ?? 'N/A'}</td>
+          <td><button class="action-btn accept-btn" data-id="${r.id}">Accept Request</button></td>
+        `;
+      } else if (activeFilter === 'pending') {
+        tr.innerHTML = `
+          <td>${r.name ?? 'N/A'}</td>
+          <td>${r.id_number ?? 'N/A'}</td>
+          <td>${r.year_section ?? 'N/A'}</td>
+          <td>${r.issued_item ?? 'N/A'}</td>
+          <td>${r.quantity ?? 'N/A'}</td>
+          <td>${r.released_by ?? 'N/A'}</td>
+          <td>${r.date_issued ?? 'N/A'}</td>
+          <td><button class="action-btn return-btn" data-id="${r.id}">Accept Return</button></td>
+        `;
+      } else {
+        tr.innerHTML = `
+          <td>${r.name ?? 'N/A'}</td>
+          <td>${r.id_number ?? 'N/A'}</td>
+          <td>${r.year_section ?? 'N/A'}</td>
+          <td>${r.issued_item ?? 'N/A'}</td>
+          <td>${r.quantity ?? 'N/A'}</td>
+          <td>${r.released_by ?? 'N/A'}</td>
+          <td>${r.date_issued ?? 'N/A'}</td>
+          <td>${r.date_of_return ?? 'N/A'}</td>
+          <td>${statusBadge(r.status)}</td>
+        `;
+      }
+
+      // Action button listeners
+      const acceptReq = tr.querySelector('.accept-btn');
+      if (acceptReq) acceptReq.addEventListener('click', (e) => {
         e.stopPropagation();
-        console.log('Status clicked for record:', r.id);
+        handleAcceptRequest(r.id);
+      });
+
+      const acceptRet = tr.querySelector('.return-btn');
+      if (acceptRet) acceptRet.addEventListener('click', (e) => {
+        e.stopPropagation();
+        handleAcceptReturn(r.id);
       });
 
       tbody.appendChild(tr);
@@ -141,7 +172,14 @@ async function loadRecords() {
 }
 
 
+// Default to Items tab
+document.querySelector('[data-tab="items"]').click();
 
+// Default record filter to request
+activeFilter = 'request';
+switchTableHead('request');
+document.querySelector('[data-filter="request"]').classList.add('active');
+document.querySelector('[data-filter="pending"]').classList.remove('active');
 loadRecords();
 loadCounts();
 
@@ -237,3 +275,174 @@ async function openItemEditPopup(itemId, itemName, displayName, isDeletable) {
         });
     }
 }
+
+
+function switchTableHead(filter) {
+  document.getElementById('thead-request').style.display  = filter === 'request'  ? '' : 'none';
+  document.getElementById('thead-pending').style.display  = filter === 'pending'  ? '' : 'none';
+  document.getElementById('thead-returned').style.display = filter === 'returned' ? '' : 'none';
+}
+
+
+async function handleAcceptRequest(recordId) {
+  if (!confirm('Accept this borrow request?')) return;
+  const res = await fetch(`/api/borrowaction/${recordId}/accept-request`, { method: 'POST' });
+  if (res.ok) { loadRecords(); loadCounts();  }
+  else alert('Failed to accept request.');
+}
+
+async function handleAcceptReturn(recordId) {
+  if (!confirm('Confirm return of this item?')) return;
+  const res = await fetch(`/api/borrowaction/${recordId}/accept-return`, { method: 'POST' });
+  if (res.ok) { loadRecords(); loadCounts(); loadItems(); }
+  else alert('Failed to accept return.');
+}
+
+
+async function handleAcceptRequest(borrowId) {
+  const res = await fetch(`/api/borrowaction/${borrowId}/available-items`);
+  if (!res.ok) { alert('Failed to load available items.'); return; }
+  const data = await res.json();
+
+  const existing = document.getElementById('accept-request-overlay');
+  if (existing) existing.remove();
+
+  const modal = document.createElement('div');
+  modal.id = 'accept-request-overlay';
+  modal.style.cssText = `
+    position:fixed; top:0; left:0; width:100%; height:100%;
+    background:rgba(0,0,0,0.3); display:flex;
+    justify-content:center; align-items:center; z-index:99;
+  `;
+
+  modal.innerHTML = `
+    <div style="background:white; border-radius:12px; width:420px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.15);">
+      <div style="background:#282828; padding:14px 16px; display:flex; justify-content:space-between; align-items:center;">
+        <span style="color:white; font-size:14px; font-weight:500;">Accept Request — ${data.display_name}</span>
+        <button id="ar-close" style="background:none; border:none; color:white; font-size:18px; cursor:pointer;">✕</button>
+      </div>
+      <div style="padding:20px; display:flex; flex-direction:column; gap:14px;">
+
+        <div>
+          <p style="font-size:12px; color:#686868; margin-bottom:4px;">
+            Select Items (Tags) 
+            <span style="color:#999;">— requested: ${data.quantity}, available: ${data.items.length}</span>
+          </p>
+          <div id="ar-selected-tags" style="display:flex; flex-wrap:wrap; gap:6px; min-height:32px; margin-bottom:8px;"></div>
+          <input id="ar-search" placeholder="Search tag..." autocomplete="off"
+            style="width:100%; padding:9px 12px; border:1px solid #ddd; border-radius:8px; font-size:14px; box-sizing:border-box;">
+          <div id="ar-dropdown" style="border:1px solid #ddd; border-top:none; border-radius:0 0 8px 8px; max-height:160px; overflow-y:auto; display:none;"></div>
+        </div>
+
+        <div>
+          <p style="font-size:12px; color:#686868; margin-bottom:6px;">Released By</p>
+          <input id="ar-released-by" placeholder="Enter full name..."
+            style="width:100%; padding:9px 12px; border:1px solid #ddd; border-radius:8px; font-size:14px; box-sizing:border-box;">
+        </div>
+
+      </div>
+      <div style="padding:0 20px 20px; display:flex; gap:10px; justify-content:flex-end;">
+        <button id="ar-cancel" style="padding:9px 20px; border-radius:8px; border:1px solid #ddd; background:white; font-size:13px; cursor:pointer;">Cancel</button>
+        <button id="ar-confirm" style="padding:9px 20px; border-radius:8px; border:none; background:#282828; color:white; font-size:13px; cursor:pointer;">Confirm</button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(modal);
+
+  const searchInput   = document.getElementById('ar-search');
+  const dropdown      = document.getElementById('ar-dropdown');
+  const selectedTags  = document.getElementById('ar-selected-tags');
+  const maxSelect     = data.quantity;
+  const allItems      = data.items;
+  let selectedIds     = []; // { id, tag }
+
+  function renderTags() {
+    selectedTags.innerHTML = '';
+    selectedIds.forEach(item => {
+      const chip = document.createElement('div');
+      chip.style.cssText = `
+        display:inline-flex; align-items:center; gap:4px;
+        background:#f0f0f0; border-radius:6px; padding:4px 10px; font-size:13px;
+      `;
+      chip.innerHTML = `${item.tag} <span data-id="${item.id}" style="cursor:pointer; color:#999; font-size:15px;">✕</span>`;
+      chip.querySelector('span').addEventListener('click', () => {
+        selectedIds = selectedIds.filter(i => i.id !== item.id);
+        renderTags();
+        renderDropdown(searchInput.value);
+      });
+      selectedTags.appendChild(chip);
+    });
+  }
+
+  function renderDropdown(query) {
+    const alreadySelected = selectedIds.map(i => i.id);
+    const filtered = allItems.filter(i =>
+      !alreadySelected.includes(i.id) &&
+      (i.tag ?? '').toLowerCase().includes(query.toLowerCase())
+    );
+    dropdown.innerHTML = '';
+    if (filtered.length === 0 || selectedIds.length >= maxSelect) {
+      dropdown.style.display = 'none';
+      return;
+    }
+    filtered.forEach(i => {
+      const div = document.createElement('div');
+      div.textContent = i.tag ?? `ID: ${i.id}`;
+      div.style.cssText = 'padding:9px 12px; cursor:pointer; font-size:14px;';
+      div.addEventListener('mouseenter', () => div.style.background = '#f5f5f5');
+      div.addEventListener('mouseleave', () => div.style.background = 'white');
+      div.addEventListener('click', () => {
+        selectedIds.push({ id: i.id, tag: i.tag ?? `ID: ${i.id}` });
+        searchInput.value = '';
+        dropdown.style.display = 'none';
+        renderTags();
+        renderDropdown('');
+      });
+      dropdown.appendChild(div);
+    });
+    dropdown.style.display = 'block';
+  }
+
+  searchInput.addEventListener('input', () => renderDropdown(searchInput.value));
+  searchInput.addEventListener('focus', () => renderDropdown(searchInput.value));
+  document.addEventListener('mousedown', (e) => {
+    if (!searchInput.contains(e.target) && !dropdown.contains(e.target))
+      dropdown.style.display = 'none';
+  });
+
+  document.getElementById('ar-close').addEventListener('click', () => modal.remove());
+  document.getElementById('ar-cancel').addEventListener('click', () => modal.remove());
+  modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
+
+  document.getElementById('ar-confirm').addEventListener('click', async () => {
+    if (selectedIds.length === 0) { alert('Please select at least one item.'); return; }
+    const releasedBy = document.getElementById('ar-released-by').value.trim();
+    if (!releasedBy) { alert('Please enter the name of who is releasing.'); return; }
+
+    const res = await fetch(`/api/borrowaction/${borrowId}/accept-request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        itemIds: selectedIds.map(i => i.id),
+        releasedBy
+      })
+    });
+
+    if (res.ok) {
+      modal.remove();
+      loadRecords();
+      loadCounts();
+    } else {
+      alert('Failed to accept request.');
+    }
+  });
+}
+
+/*
+REMOVE THIS COMMENT LATER WHEN USING LOCAL DB TO AVOID UNNECESSARY LOADS ON OUR REMOTE DB.
+setInterval(() => {
+  loadRecords();
+  loadCounts();
+  loadItems();
+}, 30000);*/
