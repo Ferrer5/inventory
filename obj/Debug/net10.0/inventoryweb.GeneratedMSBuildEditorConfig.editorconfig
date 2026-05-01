@@ -11,57 +11,57 @@ build_property.EnforceExtendedAnalyzerRules =
 build_property._SupportedPlatformList = Linux,macOS,Windows
 build_property.RootNamespace = inventoryweb
 build_property.RootNamespace = inventoryweb
-build_property.ProjectDir = C:\Users\Kheven\Inventory\
+build_property.ProjectDir = C:\Users\nicol\VScode\inventoryweb\
 build_property.EnableComHosting = 
 build_property.EnableGeneratedComInterfaceComImportInterop = 
 build_property.RazorLangVersion = 9.0
 build_property.SupportLocalizedComponentNames = 
 build_property.GenerateRazorMetadataSourceChecksumAttributes = 
-build_property.MSBuildProjectDirectory = C:\Users\Kheven\Inventory
+build_property.MSBuildProjectDirectory = C:\Users\nicol\VScode\inventoryweb
 build_property._RazorSourceGeneratorDebug = 
 build_property.EffectiveAnalysisLevelStyle = 10.0
 build_property.EnableCodeStyleSeverity = 
 
-[C:/Users/Kheven/Inventory/Views/Home/borrow.cshtml]
+[C:/Users/nicol/VScode/inventoryweb/Views/Home/borrow.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSG9tZVxib3Jyb3cuY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 
 
-[C:/Users/Kheven/Inventory/Views/Home/dashboard.cshtml]
+[C:/Users/nicol/VScode/inventoryweb/Views/Home/dashboard.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSG9tZVxkYXNoYm9hcmQuY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 
 
-[C:/Users/Kheven/Inventory/Views/Home/fulllist.cshtml]
+[C:/Users/nicol/VScode/inventoryweb/Views/Home/fulllist.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSG9tZVxmdWxsbGlzdC5jc2h0bWw=
 build_metadata.AdditionalFiles.CssScope = 
 
-[C:/Users/Kheven/Inventory/Views/Home/Index.cshtml]
+[C:/Users/nicol/VScode/inventoryweb/Views/Home/Index.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSG9tZVxJbmRleC5jc2h0bWw=
 build_metadata.AdditionalFiles.CssScope = 
 
-[C:/Users/Kheven/Inventory/Views/Home/Privacy.cshtml]
+[C:/Users/nicol/VScode/inventoryweb/Views/Home/Privacy.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSG9tZVxQcml2YWN5LmNzaHRtbA==
 build_metadata.AdditionalFiles.CssScope = 
 
-[C:/Users/Kheven/Inventory/Views/Home/unit.cshtml]
+[C:/Users/nicol/VScode/inventoryweb/Views/Home/unit.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSG9tZVx1bml0LmNzaHRtbA==
 build_metadata.AdditionalFiles.CssScope = 
 
-[C:/Users/Kheven/Inventory/Views/Shared/Error.cshtml]
+[C:/Users/nicol/VScode/inventoryweb/Views/Shared/Error.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXEVycm9yLmNzaHRtbA==
 build_metadata.AdditionalFiles.CssScope = 
 
-[C:/Users/Kheven/Inventory/Views/Shared/_ValidationScriptsPartial.cshtml]
+[C:/Users/nicol/VScode/inventoryweb/Views/Shared/_ValidationScriptsPartial.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXF9WYWxpZGF0aW9uU2NyaXB0c1BhcnRpYWwuY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 
 
-[C:/Users/Kheven/Inventory/Views/_ViewImports.cshtml]
+[C:/Users/nicol/VScode/inventoryweb/Views/_ViewImports.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcX1ZpZXdJbXBvcnRzLmNzaHRtbA==
 build_metadata.AdditionalFiles.CssScope = 
 
-[C:/Users/Kheven/Inventory/Views/_ViewStart.cshtml]
+[C:/Users/nicol/VScode/inventoryweb/Views/_ViewStart.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcX1ZpZXdTdGFydC5jc2h0bWw=
 build_metadata.AdditionalFiles.CssScope = 
 
-[C:/Users/Kheven/Inventory/Views/Shared/_Layout.cshtml]
+[C:/Users/nicol/VScode/inventoryweb/Views/Shared/_Layout.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXF9MYXlvdXQuY3NodG1s
 build_metadata.AdditionalFiles.CssScope = b-srp7uzh6wj
