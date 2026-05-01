@@ -40,7 +40,7 @@ public class RecordController : ControllerBase
                                  name         = s != null ? s.Studentfname + " " + s.Studentlname : "N/A",
                                  id_number    = s != null ? (int?)s.Studentid : null,
                                  year_section = yas != null ? yas.Yearandsection : null,
-                                 issued_item  = item != null ? item.Name : null,
+                                 issued_item  = item != null ? item.DisplayName ?? item.Name : null,
                                  quantity     = b.Quantity,
                                  date_created = b.Datecreated
                              })
@@ -85,7 +85,7 @@ public class RecordController : ControllerBase
                              name         = s != null ? s.Studentfname + " " + s.Studentlname : "N/A",
                              id_number    = s != null ? (int?)s.Studentid : null,
                              year_section = yas != null ? yas.Yearandsection : null,
-                             issued_item  = item != null ? item.Name : null,
+                             issued_item  = item != null ? item.DisplayName ?? item.Name : null,
                              quantity     = b.Quantity,
                              released_by  = r.Releasedby,
                              date_issued  = r.Dateissued,
