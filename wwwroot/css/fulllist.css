@@ -463,6 +463,7 @@ p {
   padding:10px 32px;
   font-size:12px;
   color:#969696;
+  cursor:pointer;
 }
 
 #table th{
@@ -553,8 +554,7 @@ p {
 }
 
 .MCHleft p.active-status {
-    font-weight: 600;
-    outline: 2px solid currentColor;
+    outline:1px solid #B2BEB5;
 }
 
 
