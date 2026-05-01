@@ -1,5 +1,5 @@
 :root {
-  --font: Roboto, sans-serif;
+  --font: 'Roboto', sans-serif;
   --fontp: "Poppins", sans-serif;
   --black: #282828;
   --gap1: 8px;
@@ -68,6 +68,7 @@ p {
 }
 
 #header p {
+  font-family:var(--font);
   letter-spacing:.8px;
   font-size:32px;
   color: white;
@@ -139,7 +140,7 @@ p {
   gap: 16px;
   padding: 8px;
   margin-top: 58px;
-  margin-left: 67px;
+  margin-left: 57px;
   width: 100%;          /* add this */
   box-sizing: border-box; /* add this so padding doesn't cause overflow */
 }
@@ -431,6 +432,7 @@ p {
   height: 37px;
   width: 37px;
   padding-left:16px;
+  text-align:center;
 }
 
 #request .header p,
@@ -438,7 +440,7 @@ p {
   font-family: var(--fontp);
   font-size: 19px;
   margin: 0;
-  padding: 0;
+  padding:0;
   padding: 0 0 0 6px;
 }
 
