@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
 using MySql.Data.MySqlClient;
-using inventoryweb.Data;
 using Microsoft.Extensions.Configuration;
 
 namespace inventoryweb.Controllers;
@@ -16,7 +15,6 @@ public class UnitSearchController : ControllerBase
         _connStr = configuration.GetConnectionString("DefaultConnection");
     }
 
-    // GET /api/unit/available/{column}?q=searchterm
     [HttpGet("available/{column}")]
     public async Task<IActionResult> Search(string column, [FromQuery] string q = "")
     {
