@@ -484,4 +484,5 @@ public class AddItemDto
     public string? NewBuilding { get; set; }
     public int?   RoomId     { get; set; }
     public string? NewRoom   { get; set; }
+    public string? NewFrom { get; set; }
 }

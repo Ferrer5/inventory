@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
 using MySql.Data.MySqlClient;
-using inventoryweb.Data;
 using Microsoft.Extensions.Configuration;
 
 namespace inventoryweb.Controllers;
@@ -16,23 +15,18 @@ public class UnitSearchController : ControllerBase
         _connStr = configuration.GetConnectionString("DefaultConnection");
     }
 
-    // GET /api/unit/available/{column}?q=searchterm
     [HttpGet("available/{column}")]
     public async Task<IActionResult> Search(string column, [FromQuery] string q = "")
     {
-        // Whitelist valid column names — these map directly to table names
         var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "monitor", "keyboard", "mouse", "lan", "avr",
-            "hdmi", "powercord", "building", "room"
+            "hdmi", "powercord", "building", "room", "from"  // added from
         };
 
         if (!allowed.Contains(column))
             return BadRequest("Invalid column.");
 
-        // building and room have their own dedicated tables
-        // All others are peripheral item tables (monitor, keyboard, etc.)
-        // and we filter by status via JOIN to the status table
         using var conn = new MySqlConnection(_connStr);
         await conn.OpenAsync();
 
@@ -54,9 +48,16 @@ public class UnitSearchController : ControllerBase
                     WHERE (@q = '' OR name LIKE @qlike)
                     ORDER BY name LIMIT 20";
         }
+        else if (safeCol == "from")
+        {
+            // backticks required — from is a reserved word in MySQL
+            sql = @"SELECT id, source AS tag FROM `from`
+                    WHERE (@q = '' OR source LIKE @qlike)
+                    ORDER BY source LIMIT 20";
+        }
         else
         {
-            // Peripheral tables: filter by inactive status
+            // peripheral tables: filter by inactive status
             sql = $@"SELECT p.id, p.tag FROM `{safeCol}` p
                      JOIN status s ON p.status_id = s.id
                      WHERE LOWER(s.status) = 'inactive'
