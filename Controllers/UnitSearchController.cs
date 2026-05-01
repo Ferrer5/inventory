@@ -20,19 +20,12 @@ public class UnitSearchController : ControllerBase
     [HttpGet("available/{column}")]
     public async Task<IActionResult> Search(string column, [FromQuery] string q = "")
     {
-        // Whitelist valid column names — these map directly to table names
-        var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        // static non-peripheral columns
+        var staticAllowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "monitor", "keyboard", "mouse", "lan", "avr",
-            "hdmi", "powercord", "building", "room"
+            "building", "room", "from"
         };
 
-        if (!allowed.Contains(column))
-            return BadRequest("Invalid column.");
-
-        // building and room have their own dedicated tables
-        // All others are peripheral item tables (monitor, keyboard, etc.)
-        // and we filter by status via JOIN to the status table
         using var conn = new MySqlConnection(_connStr);
         await conn.OpenAsync();
 
@@ -54,10 +47,34 @@ public class UnitSearchController : ControllerBase
                     WHERE (@q = '' OR name LIKE @qlike)
                     ORDER BY name LIMIT 20";
         }
+        else if (safeCol == "from")
+        {
+            sql = @"SELECT id, source AS tag FROM `from`
+                    WHERE (@q = '' OR source LIKE @qlike)
+                    ORDER BY source LIMIT 20";
+        }
+        else if (safeCol == "type")
+        {
+            sql = @"SELECT id, type AS tag FROM type_peri
+                    WHERE (@q = '' OR type LIKE @qlike OR display_name LIKE @qlike)
+                    ORDER BY display_name LIMIT 20";
+        }
+    
         else
         {
-            // Peripheral tables: filter by inactive status
-            sql = $@"SELECT p.id, p.tag FROM `{safeCol}` p
+            // dynamically look up actual table name from type_peri
+            var typeCmd = new MySqlCommand(
+                @"SELECT type FROM type_peri 
+                  WHERE LOWER(@col) LIKE CONCAT(LOWER(type), '%')
+                  OR LOWER(type) LIKE CONCAT(LOWER(@col), '%')
+                  LIMIT 1", conn);
+            typeCmd.Parameters.AddWithValue("@col", safeCol);
+            var tableName = await typeCmd.ExecuteScalarAsync() as string;
+
+            if (string.IsNullOrEmpty(tableName))
+                return BadRequest("Invalid column.");
+
+            sql = $@"SELECT p.id, p.tag FROM `{tableName}` p
                      JOIN status s ON p.status_id = s.id
                      WHERE LOWER(s.status) = 'inactive'
                      AND (@q = '' OR p.tag LIKE @qlike)
