@@ -49,7 +49,7 @@ const select_item_box = document.getElementById("add-asset-select");
         unit.style.display = "none";
         save_data.style.display = "none";
         discard_changes.style.display = "none";
-        initUnitDropdowns(); // initialize dropdowns for item form (from, building, room)
+        initUnitDropdowns();
     })
 
     tab.forEach(tabs => {
@@ -203,12 +203,11 @@ const select_item_box = document.getElementById("add-asset-select");
                 entry.status && entry.status.toLowerCase() === activeStatus.toLowerCase()
             );
         }
+        
+        const start = 0;
+        const paginatedData = filtered;
 
-        const start = (currentPage - 1) * rowsPerPage;
-        const end = start + rowsPerPage;
-        const paginatedData = filtered.slice(start, end);
-
-        paginatedData.forEach((entry, index) => {
+        filtered.forEach((entry, index) => {
             const row = document.createElement("tr");
 
             const no = document.createElement("td");
@@ -291,8 +290,6 @@ const select_item_box = document.getElementById("add-asset-select");
             row.appendChild(actionTd);
             tbody.appendChild(row);
         });
-
-        renderPagination(filtered.length);
     }
 
     // ─── edit overlay ────────────────────────────────────────────────────────────
@@ -475,35 +472,19 @@ const select_item_box = document.getElementById("add-asset-select");
         });
     }
 
-    // ─── pagination ──────────────────────────────────────────────────────────────
-    function renderPagination(totalItems) {
-        const totalPages = Math.ceil(totalItems / rowsPerPage);
-        document.getElementById("pageInfo").textContent = `Page ${currentPage} of ${totalPages}`;
-        document.getElementById("prevPage").disabled = currentPage === 1;
-        document.getElementById("nextPage").disabled = currentPage === totalPages;
-    }
-
-    document.getElementById("prevPage").addEventListener("click", () => {
-        if (currentPage > 1) {
-            currentPage--;
-            renderTable();
-        }
-    });
-
-    document.getElementById("nextPage").addEventListener("click", () => {
-        currentPage++;
-        renderTable();
-    });
-
     // ─── add item / unit ─────────────────────────────────────────────────────────
     async function makeform(type) {
         if (type === "item") {
+            const typeField     = resolveUnitField('#add-asset-box .unit-dropdown[data-column="type"] .unit-selected-id');
             const buildingField = resolveUnitField('#add-asset-box .unit-dropdown[data-column="building"] .unit-selected-id');
             const roomField     = resolveUnitField('#add-asset-box .unit-dropdown[data-column="room"] .unit-selected-id');
             const fromField     = resolveUnitField('#add-asset-box .unit-dropdown[data-column="from"] .unit-selected-id');
 
+            // for type: if __new__, use newName; if existing, id holds the type string (table name)
+            const typeValue = typeField.newName ?? typeField.id?.toString() ?? '';
+
             const payload = {
-                type:        document.getElementById("type-item-input").value,
+                type:        typeValue,
                 tag:         document.querySelector("#add-asset-box input[name='tag']").value,
                 serial:      document.querySelector("#add-asset-box input[name='serial']").value,
                 status:      document.getElementById("status-item-input").value,
@@ -526,12 +507,10 @@ const select_item_box = document.getElementById("add-asset-select");
                 if (response.ok) {
                     document.querySelector("#add-asset-box input[name='tag']").value = "";
                     document.querySelector("#add-asset-box input[name='serial']").value = "";
-                    document.getElementById("type-item-input").value = "";
-                    document.getElementById("type-selected").textContent = "Select Type";
                     selectedi.textContent = "Inactive";
                     status_inputi.value = "inactive";
 
-                    // clear item form dropdowns
+                    // clear all item form dropdowns including type
                     document.querySelectorAll('#add-asset-box .unit-dropdown').forEach(d => {
                         d.querySelector('.unit-search').value = '';
                         d.querySelector('.unit-selected-id').value = '';
@@ -559,7 +538,7 @@ const select_item_box = document.getElementById("add-asset-select");
                 keyboardId:  parseInt(document.querySelector('#add-unit-box .unit-dropdown[data-column="keyboard"] .unit-selected-id').value) || null,
                 mouseId:     parseInt(document.querySelector('#add-unit-box .unit-dropdown[data-column="mouse"] .unit-selected-id').value) || null,
                 lanId:       parseInt(document.querySelector('#add-unit-box .unit-dropdown[data-column="lan"] .unit-selected-id').value) || null,
-                avrId:       parseInt(document.querySelector('#add-unit-box .unit-dropdown[data-column="avr"] .unit-selected-id').value) || null,
+                avrId:       parseInt(document.querySelector('#add-unit-box .unit-dropdown[data-column="avrs"] .unit-selected-id').value) || null,
                 hdmiId:      parseInt(document.querySelector('#add-unit-box .unit-dropdown[data-column="hdmi"] .unit-selected-id').value) || null,
                 powercordId: parseInt(document.querySelector('#add-unit-box .unit-dropdown[data-column="powercord"] .unit-selected-id').value) || null,
             };
@@ -633,35 +612,6 @@ const select_item_box = document.getElementById("add-asset-select");
                 renderTable();
             });
             categories.appendChild(div);
-
-            const typeOption = document.createElement("p");
-            typeOption.textContent = categ.display_name;
-            typeOption.classList.add("select");
-            typeOption.setAttribute("value", categ.name);
-            document.querySelector("#add-type-select .option").appendChild(typeOption);
-        });
-
-        const type_select_box = document.getElementById("add-type-select");
-        const type_selected = document.getElementById("type-selected");
-        const type_input = document.getElementById("type-item-input");
-        const type_options = type_select_box.querySelector(".option");
-
-        type_select_box.addEventListener("click", (e) => {
-            e.stopPropagation();
-            type_options.style.display = type_options.style.display === "none" ? "block" : "none";
-        });
-
-        type_select_box.querySelectorAll(".select").forEach(opt => {
-            opt.addEventListener("click", () => {
-                type_selected.textContent = opt.textContent;
-                type_input.value = opt.getAttribute("value");
-            });
-        });
-
-        document.addEventListener("click", (e) => {
-            if (!type_select_box.contains(e.target)) {
-                type_options.style.display = "none";
-            }
         });
     }
     loadCategories();
@@ -748,13 +698,18 @@ const select_item_box = document.getElementById("add-asset-select");
                 );
 
                 if (trimmed && !exactMatch) {
-                    // building, room, and from all support creating new rows
-                    if (column === 'building' || column === 'room' || column === 'from') {
+                    if (column === 'building' || column === 'room' || column === 'from' || column === 'type') {
                         const notice = document.createElement('div');
                         notice.classList.add('unit-option-empty');
                         notice.textContent = `"${trimmed}" not found — will be created as new ${column}.`;
-                        hiddenInput.value           = `__new__${trimmed}`;
-                        dropdown.dataset.selectedId = `__new__${trimmed}`;
+                        // for type: store the type name string, not __new__ prefix
+                        if (column === 'type') {
+                            hiddenInput.value           = `__new__${trimmed}`;
+                            dropdown.dataset.selectedId = `__new__${trimmed}`;
+                        } else {
+                            hiddenInput.value           = `__new__${trimmed}`;
+                            dropdown.dataset.selectedId = `__new__${trimmed}`;
+                        }
                         optionsDiv.appendChild(notice);
                     } else {
                         const notice = document.createElement('div');
@@ -774,9 +729,10 @@ const select_item_box = document.getElementById("add-asset-select");
                     div.classList.add('unit-option');
                     div.textContent = item.tag;
                     div.addEventListener('click', () => {
-                        newSearchInput.value        = item.tag;
-                        hiddenInput.value           = item.id;
-                        dropdown.dataset.selectedId = item.id;
+                        newSearchInput.value = item.tag;
+                        // for type column: store the type name (tag) not the id
+                        hiddenInput.value           = column === 'type' ? item.tag : item.id;
+                        dropdown.dataset.selectedId = column === 'type' ? item.tag : item.id;
                         optionsDiv.style.display    = 'none';
                     });
                     optionsDiv.appendChild(div);
@@ -810,7 +766,7 @@ const select_item_box = document.getElementById("add-asset-select");
         }
     }
 
-    // ─── resolve building/room/from __new__ values ───────────────────────────────
+    // ─── resolve building/room/from/type __new__ values ─────────────────────────
     function resolveUnitField(selector) {
         const el = document.querySelector(selector);
         const value = el ? el.value : '';
@@ -821,5 +777,5 @@ const select_item_box = document.getElementById("add-asset-select");
             return { id: null, newName: value.replace("__new__", "") };
         }
 
-        return { id: parseInt(value), newName: null };
+        return { id: parseInt(value) || value, newName: null };
     }
