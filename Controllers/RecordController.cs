@@ -15,7 +15,6 @@ public class RecordController : ControllerBase
         _context = context;
     }
 
-    // GET: /api/record/list?filter=pending|returned|request
     [HttpGet("list")]
     public async Task<IActionResult> GetList([FromQuery] string filter = "pending")
     {
@@ -32,11 +31,11 @@ public class RecordController : ControllerBase
                              from item in itemJoin.DefaultIfEmpty()
                              join yas in _context.Yands on (s != null ? s.Yearandsection ?? 0 : 0) equals yas.Id into yasJoin
                              from yas in yasJoin.DefaultIfEmpty()
-                             where sts.Sts.ToLower() == "requestpending"
+                             where sts.Sts.ToLower() == "reserved"
                              orderby b.Datecreated descending
                              select new
                              {
-                                 id           = b.Id,   // <-- borrow.id, used by handleAcceptRequest
+                                 id           = b.Id,
                                  name         = s != null ? s.Studentfname + " " + s.Studentlname : "N/A",
                                  id_number    = s != null ? (int?)s.Studentid : null,
                                  year_section = yas != null ? yas.Yearandsection : null,
@@ -59,15 +58,14 @@ public class RecordController : ControllerBase
                 date_issued    = (string?)null,
                 date_of_return = (string?)null,
                 year_group     = (int?)r.date_created.Year,
-                status         = "requestpending"
+                status         = "reserved"
             });
 
             return Ok(records);
         }
 
-        // ── PENDING / RETURNED tabs: query from record (record row exists) ─────
-        var dbFilter = filterLower == "returned" ? "returned" : "borrowed";
-
+        // ── PENDING tab: borrowed + returnpending ─────────────────────────────
+        // ── RETURNED tab: returned ────────────────────────────────────────────
         var rawRecords = await (from r in _context.Records
                          join b in _context.Borrows on r.Borrowid equals b.Id
                          join sts in _context.Bstatuses on b.Borrowstatus equals sts.Id
@@ -77,11 +75,13 @@ public class RecordController : ControllerBase
                          from item in itemJoin.DefaultIfEmpty()
                          join yas in _context.Yands on (s != null ? s.Yearandsection ?? 0 : 0) equals yas.Id into yasJoin
                          from yas in yasJoin.DefaultIfEmpty()
-                         where sts.Sts.ToLower() == dbFilter
+                         where filterLower == "returned"
+                               ? sts.Sts.ToLower() == "returned"
+                               : (sts.Sts.ToLower() == "borrowed" || sts.Sts.ToLower() == "returnpending")
                          orderby r.Dateissued descending
                          select new
                          {
-                             id           = r.Id,   // <-- record.id, used by handleAcceptReturn
+                             id           = r.Id,
                              name         = s != null ? s.Studentfname + " " + s.Studentlname : "N/A",
                              id_number    = s != null ? (int?)s.Studentid : null,
                              year_section = yas != null ? yas.Yearandsection : null,
@@ -116,23 +116,21 @@ public class RecordController : ControllerBase
     [HttpGet("counts")]
     public async Task<IActionResult> GetCounts()
     {
-        // pending + returned come from record (already processed)
         var recordCounts = await (from r in _context.Records
                                   join b in _context.Borrows on r.Borrowid equals b.Id
                                   join sts in _context.Bstatuses on b.Borrowstatus equals sts.Id
                                   select sts.Sts.ToLower())
                                  .ToListAsync();
 
-        // requests come from borrow directly
         var requestCount = await (from b in _context.Borrows
                                   join sts in _context.Bstatuses on b.Borrowstatus equals sts.Id
-                                  where sts.Sts.ToLower() == "requestpending"
+                                  where sts.Sts.ToLower() == "reserved"
                                   select b.Id)
                                  .CountAsync();
 
         return Ok(new
         {
-            pending  = recordCounts.Count(s => s == "borrowed"),
+            pending  = recordCounts.Count(s => s == "borrowed" || s == "returnpending"),
             returned = recordCounts.Count(s => s == "returned"),
             request  = requestCount
         });

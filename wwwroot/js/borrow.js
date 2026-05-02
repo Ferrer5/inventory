@@ -69,14 +69,16 @@ function makeYearSeparator(year, colCount) {
 
 function statusBadge(status) {
   const map = {
-    'borrowed':       'pending-return',
-    'returned':       'returned',
-    'requestpending': 'request'
+    'borrowed':      'pending-return',
+    'returnpending': 'pending-return',
+    'returned':      'returned',
+    'reserved':      'request'
   };
   const key = (status || '').toLowerCase();
   const cls = map[key] || '';
-  const label = key === 'borrowed' ? 'Pending Return'
-              : key === 'requestpending' ? 'Request'
+  const label = key === 'borrowed'      ? 'Borrowed'
+              : key === 'returnpending' ? 'Pending Return'
+              : key === 'reserved'      ? 'Reserved'
               : status ?? 'N/A';
   return `<button class="status-badge ${cls}">${label}</button>`;
 }
@@ -126,18 +128,23 @@ async function loadRecords() {
           <td>${r.quantity ?? 'N/A'}</td>
           <td><button class="action-btn accept-btn" data-id="${r.id}">Accept Request</button></td>
         `;
-      } else if (activeFilter === 'pending') {
-        tr.innerHTML = `
-          <td>${r.name ?? 'N/A'}</td>
-          <td>${r.id_number ?? 'N/A'}</td>
-          <td>${r.year_section ?? 'N/A'}</td>
-          <td>${r.issued_item ?? 'N/A'}</td>
-          <td>${r.quantity ?? 'N/A'}</td>
-          <td>${r.released_by ?? 'N/A'}</td>
-          <td>${r.date_issued ?? 'N/A'}</td>
-          <td><button class="action-btn return-btn" data-id="${r.id}">Accept Return</button></td>
-        `;
-      } else {
+        } else if (activeFilter === 'pending') {
+          const isReturnPending = (r.status ?? '').toLowerCase() === 'returnpending';
+          tr.innerHTML = `
+            <td>${r.name ?? 'N/A'}</td>
+            <td>${r.id_number ?? 'N/A'}</td>
+            <td>${r.year_section ?? 'N/A'}</td>
+            <td>${r.issued_item ?? 'N/A'}</td>
+            <td>${r.quantity ?? 'N/A'}</td>
+            <td>${r.released_by ?? 'N/A'}</td>
+            <td>${r.date_issued ?? 'N/A'}</td>
+            <td>${isReturnPending
+              ? `<button class="action-btn return-btn" data-id="${r.id}">Accept Return</button>`
+              : statusBadge(r.status)
+            }</td>
+          `;
+        }
+        else {
         tr.innerHTML = `
           <td>${r.name ?? 'N/A'}</td>
           <td>${r.id_number ?? 'N/A'}</td>
