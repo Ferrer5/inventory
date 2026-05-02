@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using inventoryweb.Data;
 using Microsoft.EntityFrameworkCore;
-using MySql.Data.MySqlClient;
+using MySqlConnector;
 using Microsoft.Extensions.Configuration;
 
 namespace inventoryweb.Controllers;
@@ -21,26 +21,55 @@ public class ItemsController : ControllerBase
 
     private async Task SyncBorrowList(MySqlConnection connection)
     {
-        var syncQuery = new MySqlCommand(@"
-            UPDATE borrowlist bl
-            JOIN (
-                SELECT 'monitor'   AS type, COUNT(*) AS cnt FROM monitor   JOIN status ON monitor.status_id   = status.id WHERE status.status = 'inactive'
-                UNION ALL
-                SELECT 'keyboard'  AS type, COUNT(*) AS cnt FROM keyboard  JOIN status ON keyboard.status_id  = status.id WHERE status.status = 'inactive'
-                UNION ALL
-                SELECT 'mouse'     AS type, COUNT(*) AS cnt FROM mouse     JOIN status ON mouse.status_id     = status.id WHERE status.status = 'inactive'
-                UNION ALL
-                SELECT 'avrs'      AS type, COUNT(*) AS cnt FROM avrs      JOIN status ON avrs.status_id      = status.id WHERE status.status = 'inactive'
-                UNION ALL
-                SELECT 'lan'       AS type, COUNT(*) AS cnt FROM lan       JOIN status ON lan.status_id       = status.id WHERE status.status = 'inactive'
-                UNION ALL
-                SELECT 'hdmi'      AS type, COUNT(*) AS cnt FROM hdmi      JOIN status ON hdmi.status_id      = status.id WHERE status.status = 'inactive'
-                UNION ALL
-                SELECT 'powercord' AS type, COUNT(*) AS cnt FROM powercord JOIN status ON powercord.status_id = status.id WHERE status.status = 'inactive'
-            ) AS counts ON bl.name = counts.type
-            SET bl.quantity = counts.cnt", connection);
+        var typeNames = new List<(string type, string displayName)>();
+        var typesQuery = new MySqlCommand(
+            "SELECT type, COALESCE(display_name, type) FROM type_peri WHERE type IS NOT NULL AND type != 'pc_set'", connection);
+        using var reader = await typesQuery.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+            typeNames.Add((reader.GetString(0), reader.GetString(1)));
+        reader.Close();
 
-        await syncQuery.ExecuteNonQueryAsync();
+        // ── sync peripheral items from type_peri ────────────────────────────
+        if (typeNames.Count > 0)
+        {
+            var unionParts = typeNames.Select(t =>
+                $"SELECT '{t.type}' AS type, '{t.displayName}' AS display_name, COUNT(*) AS cnt " +
+                $"FROM `{t.type}` JOIN status ON `{t.type}`.status_id = status.id WHERE status.status = 'Inactive'"
+            );
+
+            var sql = $@"
+                INSERT INTO borrowlist (name, display_name, quantity)
+                SELECT type, display_name, cnt FROM (
+                    {string.Join(" UNION ALL ", unionParts)}
+                ) AS counts
+                ON DUPLICATE KEY UPDATE 
+                    quantity = VALUES(quantity),
+                    display_name = VALUES(display_name)";
+
+            await new MySqlCommand(sql, connection).ExecuteNonQueryAsync();
+        }
+
+        // ── sync PC-Set count from units ─────────────────────────────────────
+        var unitCount = new MySqlCommand(@"
+            SELECT COUNT(*) FROM units u
+            JOIN status s ON u.status_id = s.id
+            WHERE s.status = 'Inactive'", connection);
+        var count = Convert.ToInt32(await unitCount.ExecuteScalarAsync());
+
+        var upsertUnit = new MySqlCommand(@"
+            INSERT INTO borrowlist (name, display_name, quantity)
+            VALUES ('pc_set', 'PC-Set', @count)
+            ON DUPLICATE KEY UPDATE
+                quantity     = @count,
+                display_name = 'PC-Set'", connection);
+        upsertUnit.Parameters.AddWithValue("@count", count);
+        await upsertUnit.ExecuteNonQueryAsync();
+
+        // ── update availability ──────────────────────────────────────────────
+        await new MySqlCommand(@"
+            UPDATE borrowlist 
+            SET availability = CASE WHEN quantity > 0 THEN 1 ELSE 0 END",
+            connection).ExecuteNonQueryAsync();
     }
 
     [HttpGet]
@@ -49,20 +78,27 @@ public class ItemsController : ControllerBase
         using var connection = new MySqlConnection(_connStr);
         await connection.OpenAsync();
         await SyncBorrowList(connection);
-
+    
+        var coreTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "monitor", "keyboard", "mouse", "lan", "avrs", "hdmi", "powercord", "pc_set"
+        };
+    
         var items = await _context.Borrowlists
             .Select(i => new
             {
-                id        = i.Id,
-                name      = i.Name,
-                stock     = i.Quantity ?? 0,
-                image_url = i.Pic != null
+                id          = i.Id,
+                raw_name    = i.Name,
+                name        = i.DisplayName ?? i.Name,
+                stock       = i.Quantity ?? 0,
+                is_deletable = !coreTypes.Contains(i.Name ?? ""),
+                image_url   = i.Pic != null
                     ? $"data:image/png;base64,{Convert.ToBase64String(i.Pic)}"
                     : null
             })
             .OrderBy(i => i.name)
             .ToListAsync();
-
+    
         return Ok(items);
     }
 }

@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 MySql.Data.MySqlClient.MySqlException (0x80004005): Cannot delete or update a parent row: a foreign key constraint fails (`sphinx0945_inventory`.`record`, CONSTRAINT `record_ibfk_1` FOREIGN KEY (`borrowid`) REFERENCES `borrow` (`id`))
    at MySql.Data.MySqlClient.MySqlStream.ReadPacketAsync(Boolean execAsync)
    at MySql.Data.MySqlClient.NativeDriver.GetResultAsync(Int32 affectedRow, Int64 insertedId, Boolean execAsync)
@@ -11,3 +12,21 @@ MySql.Data.MySqlClient.MySqlException (0x80004005): Cannot delete or update a pa
    at MySql.Data.MySqlClient.MySqlCommand.ExecuteNonQueryAsync(Boolean execAsync, CancellationToken cancellationToken)
    at inventoryweb.Services.ReservationChecker.CancelExpiredReservations() in C:\Users\jaymark.pimentel\inventory\Services\ReservationChecker.cs:line 66
    at inventoryweb.Services.ReservationChecker.<>c.<<Start>b__1_0>d.MoveNext() in C:\Users\jaymark.pimentel\inventory\Services\ReservationChecker.cs:line 18
+=======
+MySqlConnector.MySqlException (0x80004005): Unable to connect to any of the specified MySQL hosts.
+ ---> System.ArgumentException: The host name or IP address is invalid.
+   at MySql.Data.Common.StreamCreator.GetTcpStreamAsync(MySqlConnectionStringBuilder settings, CancellationToken cancellationToken, Boolean execAsync)
+   at MySql.Data.Common.StreamCreator.GetStreamAsync(MySqlConnectionStringBuilder settings, CancellationToken cancellationToken, Boolean execAsync)
+   at MySqlConnector.NativeDriver.OpenAsync(Boolean execAsync, CancellationToken cancellationToken)
+   at MySqlConnector.NativeDriver.OpenAsync(Boolean execAsync, CancellationToken cancellationToken)
+   at MySqlConnector.Driver.OpenAsync(Boolean execAsync, CancellationToken cancellationToken)
+   at MySqlConnector.Driver.CreateAsync(MySqlConnectionStringBuilder settings, Boolean execAsync, CancellationToken cancellationToken)
+   at MySqlConnector.Driver.CreateAsync(MySqlConnectionStringBuilder settings, Boolean execAsync, CancellationToken cancellationToken)
+   at MySqlConnector.MySqlPool.CreateNewPooledConnectionAsync(Boolean execAsync, CancellationToken cancellationToken)
+   at MySqlConnector.MySqlPool.GetPooledConnectionAsync(Boolean execAsync, CancellationToken cancellationToken)
+   at MySqlConnector.MySqlPool.TryToGetDriverAsync(Boolean execAsync, CancellationToken cancellationToken)
+   at MySqlConnector.MySqlPool.GetConnectionAsync(Boolean execAsync, CancellationToken cancellationToken)
+   at MySqlConnector.MySqlConnection.OpenAsync(Boolean execAsync, CancellationToken cancellationToken)
+   at inventoryweb.Services.ReservationChecker.CancelExpiredReservations() in C:\Users\nicol\VScode\inventoryweb\Services\ReservationChecker.cs:line 35
+   at inventoryweb.Services.ReservationChecker.<>c.<<Start>b__1_0>d.MoveNext() in C:\Users\nicol\VScode\inventoryweb\Services\ReservationChecker.cs:line 18
+>>>>>>> 6b9fab596f610977bd638b7c5ac34dc874db587b

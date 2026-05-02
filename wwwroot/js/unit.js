@@ -1,6 +1,6 @@
-// ── Column order (doc2 order: pcSet, room first as locked, then the rest) ─────
-const COLUMNS     = ['pcSet', 'monitor', 'keyboard', 'mouse', 'lan', 'avr', 'hdmi', 'powercord'];
-const LOCKED_COLS = ['pcSet', 'room'];
+// ── Column order ──────────────────────────────────────────────────────────────
+const COLUMNS     = ['pcSet', 'monitor', 'keyboard', 'mouse', 'lan', 'avr', 'hdmi', 'powercord', 'room', 'building', 'status'];
+const LOCKED_COLS = ['pcSet', 'room', 'building', 'status'];
 
 // ── Runtime state ─────────────────────────────────────────────────────────────
 let units         = [];   // populated by loadUnits()
@@ -48,21 +48,24 @@ function makePlusIcon(rowIdx, col) {
 function apiRowToUnit(u) {
   return {
     id:               u.id,
-    pcSet:            u.pc_set       ?? '',
-    monitor:          u.monitor      ?? '',
-    monitorStatus:    u.monitor_status   ?? '',
-    keyboard:         u.keyboard     ?? '',
-    keyboardStatus:   u.keyboard_status  ?? '',
-    mouse:            u.mouse        ?? '',
-    mouseStatus:      u.mouse_status     ?? '',
-    lan:              u.lan          ?? '',
-    lanStatus:        u.lan_status       ?? '',
-    avr:              u.avr          ?? '',
-    avrStatus:        u.avr_status       ?? '',
-    hdmi:             u.hdmi         ?? '',
-    hdmiStatus:       u.hdmi_status      ?? '',
-    powercord:        u.powercord    ?? '',
-    powercordStatus:  u.powercord_status ?? '',
+    pcSet:            u.pc_set            ?? '',
+    monitor:          u.monitor           ?? '',
+    monitorStatus:    u.monitor_status    ?? '',
+    keyboard:         u.keyboard          ?? '',
+    keyboardStatus:   u.keyboard_status   ?? '',
+    mouse:            u.mouse             ?? '',
+    mouseStatus:      u.mouse_status      ?? '',
+    lan:              u.lan               ?? '',
+    lanStatus:        u.lan_status        ?? '',
+    avr:              u.avr               ?? '',
+    avrStatus:        u.avr_status        ?? '',
+    hdmi:             u.hdmi              ?? '',
+    hdmiStatus:       u.hdmi_status       ?? '',
+    powercord:        u.powercord         ?? '',
+    powercordStatus:  u.powercord_status  ?? '',
+    room:             u.room              ?? '',
+    building:         u.building          ?? '',
+    status:           u.status            ?? '',
   };
 }
 
@@ -78,6 +81,67 @@ function colStatus(unit, col) {
     powercord: unit.powercordStatus,
   };
   return map[col] ?? '';
+}
+
+// ── Status dropdown ───────────────────────────────────────────────────────────
+const STATUS_OPTIONS = ['', 'Active', 'Inactive', 'Defect', 'Stored'];
+
+function applyStatusColor(select) {
+  // Remove all status classes first
+  select.classList.remove('status--active', 'status--inactive', 'status--defect', 'status--stored');
+  if (select.value) {
+    select.classList.add(`status--${select.value.toLowerCase()}`);
+  }
+}
+
+function makeStatusDropdown(rowIdx, currentValue) {
+  const select = document.createElement('select');
+  select.style.cssText = `
+    border: 1.5px solid #e5e7eb;
+    border-radius: 999px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-family: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    outline: none;
+    width: auto;
+    transition: border-color 0.15s;
+  `;
+
+  STATUS_OPTIONS.forEach(opt => {
+    const option = document.createElement('option');
+    option.value = opt;
+    option.textContent = opt || '— select —';
+    if ((currentValue || '') === opt) option.selected = true;
+    select.appendChild(option);
+  });
+
+  applyStatusColor(select);
+
+  select.addEventListener('change', async () => {
+    units[rowIdx]['status'] = select.value;
+    applyStatusColor(select);
+
+    await fetch('/api/unit/update', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({
+        unitId: units[rowIdx].id,
+        column: 'status',
+        value:  select.value,
+      }),
+    });
+  });
+
+  select.addEventListener('focus', () => {
+    select.style.borderColor = '#4285f4';
+  });
+  select.addEventListener('blur', () => {
+    select.style.borderColor = '#e5e7eb';
+  });
+
+  return select;
 }
 
 // ── Render ────────────────────────────────────────────────────────────────────
@@ -102,15 +166,21 @@ function renderTable(filter = '') {
       const pulled  = !locked && isPulledOut(rowIdx, col);
       const hasVal  = !!(row[col]);
 
-      if (!locked && (pulled || !hasVal)) {
+      // Status column — always render dropdown regardless of value
+      if (col === 'status') {
+        td.style.overflow = 'visible';
+        td.appendChild(makeStatusDropdown(rowIdx, row[col]));
+
+      } else if (!locked && (pulled || !hasVal)) {
         td.classList.add('empty-cell');
         if (pulled) td.classList.add('pulled-out');
         td.appendChild(makePlusIcon(rowIdx, col));
+
       } else {
         if (col === 'pcSet') {
           td.textContent      = row[col];
           td.style.fontWeight = '500';
-        } else if (col === 'room') {
+        } else if (col === 'room' || col === 'building') {
           td.textContent = row[col];
         } else {
           td.appendChild(makeCellContent(row[col], colStatus(row, col)));
@@ -121,9 +191,7 @@ function renderTable(filter = '') {
             td.setAttribute('draggable', 'true');
             td.classList.add('draggable');
             td.addEventListener('click', () => openEditCell(td, rowIdx, col));
-
-            // Reinforce grabbing cursor on mousedown/mouseup
-            td.addEventListener('mousedown', () => { td.style.cursor = 'grabbing'; });
+            td.addEventListener('mousedown', () => { td.style.cursor = ''; });
             td.addEventListener('mouseup',   () => { td.style.cursor = ''; });
           } else if (pulloutMode) {
             td.classList.add('pullout-mode');
@@ -141,7 +209,7 @@ function renderTable(filter = '') {
 
 // ── Inline edit ───────────────────────────────────────────────────────────────
 function openEditCell(td, rowIdx, col) {
-  if (activeCell && activeCell.td !== td) closeEditCell(true);
+  if (activeCell && activeCell.td !== td) closeEditCell(false);
 
   activeCell = { td, rowIdx, col, dropdown: null };
   const currentVal = units[rowIdx][col] || '';
@@ -187,7 +255,6 @@ function openEditCell(td, rowIdx, col) {
     'font-size:10px;color:#888;padding:6px 10px 4px;border-bottom:1px solid #f0f0f0;white-space:nowrap;';
   dropdown.appendChild(dropLabel);
 
-  // Build the "unused" pool for this column from inventory not currently assigned
   function getUnusedPool(col) {
     const assigned = new Set(units.map(u => u[col]).filter(Boolean));
     const pool = [];
@@ -232,10 +299,10 @@ function openEditCell(td, rowIdx, col) {
 
   input.addEventListener('input',   () => updateSuggestions(input.value));
   input.addEventListener('focus',   () => updateSuggestions(input.value));
-  input.addEventListener('blur',    () => setTimeout(() => closeEditCell(true), 150));
+  input.addEventListener('blur',    () => setTimeout(() => closeEditCell(false), 150));
   input.addEventListener('keydown', e => {
-    if (e.key === 'Enter')  commitValue(input.value, rowIdx, col);
     if (e.key === 'Escape') closeEditCell(false);
+    if (e.key === 'Enter')  closeEditCell(false);
   });
 
   wrapper.appendChild(input);
@@ -272,7 +339,7 @@ function closeEditCell(save) {
 
 // ── Pull out ──────────────────────────────────────────────────────────────────
 function doPullOut(rowIdx, col) {
-  showConfirm('Pull out this value?', async () => {
+  showConfirm('Pull out?', async () => {
     pulledOut[`${rowIdx}:${col}`] = units[rowIdx][col];
     units[rowIdx][col] = '';
     renderTable(searchInput.value);
@@ -288,8 +355,8 @@ function doPullOut(rowIdx, col) {
 
 // ── Drag-and-drop swap ────────────────────────────────────────────────────────
 let dragSrc      = null;
-let dragSrcIdx   = null;  // rowIdx
-let dragColName  = null;  // col name
+let dragSrcIdx   = null;
+let dragColName  = null;
 
 const table = document.querySelector('table.units');
 
@@ -300,14 +367,14 @@ table.addEventListener('dragstart', e => {
   dragSrcIdx  = parseInt(td.dataset.rowIdx);
   dragColName = td.dataset.col;
   td.classList.add('dragging');
-  document.body.style.cursor = 'grabbing';   // force fist cursor during drag
+  document.body.style.cursor = 'grabbing';
 });
 
 table.addEventListener('dragend', e => {
   const td = e.target.closest('td');
   if (td) td.classList.remove('dragging');
   table.querySelectorAll('td').forEach(c => c.classList.remove('drag-over'));
-  document.body.style.cursor = '';           // restore cursor after drag
+  document.body.style.cursor = '';
 });
 
 table.addEventListener('dragover', e => {
@@ -329,16 +396,14 @@ table.addEventListener('drop', e => {
   const col     = dragColName;
 
   showConfirm('Swap these values?', async () => {
-    // Swap in local state
     const tmp              = units[dragSrcIdx][col];
     units[dragSrcIdx][col] = units[destIdx][col];
     units[destIdx][col]    = tmp;
 
-    // Also swap status fields if they exist
     const statusKey = col + 'Status';
-    const tmpS                      = units[dragSrcIdx][statusKey];
-    units[dragSrcIdx][statusKey]    = units[destIdx][statusKey];
-    units[destIdx][statusKey]       = tmpS;
+    const tmpS                   = units[dragSrcIdx][statusKey];
+    units[dragSrcIdx][statusKey] = units[destIdx][statusKey];
+    units[destIdx][statusKey]    = tmpS;
 
     table.querySelectorAll('td').forEach(c => c.classList.remove('drag-over'));
     renderTable(searchInput.value);
@@ -363,7 +428,7 @@ editGridBtn.addEventListener('click', () => {
     pullOutBtn.classList.remove('active-edit');
   }
   editGridBtn.classList.toggle('active-edit', editMode);
-  if (!editMode && activeCell) closeEditCell(true);
+  if (!editMode && activeCell) closeEditCell(false);
   renderTable(searchInput.value);
 });
 
@@ -372,7 +437,7 @@ pullOutBtn.addEventListener('click', () => {
   if (pulloutMode) {
     editMode = false;
     editGridBtn.classList.remove('active-edit');
-    if (activeCell) closeEditCell(true);
+    if (activeCell) closeEditCell(false);
   }
   pullOutBtn.classList.toggle('active-edit', pulloutMode);
   renderTable(searchInput.value);
@@ -380,13 +445,13 @@ pullOutBtn.addEventListener('click', () => {
 
 // ── Search ────────────────────────────────────────────────────────────────────
 searchInput.addEventListener('input', () => {
-  if (activeCell) closeEditCell(true);
+  if (activeCell) closeEditCell(false);
   renderTable(searchInput.value);
 });
 
 // ── Click outside ─────────────────────────────────────────────────────────────
 document.addEventListener('click', e => {
-  if (activeCell && !activeCell.td.contains(e.target)) closeEditCell(true);
+  if (activeCell && !activeCell.td.contains(e.target)) closeEditCell(false);
 });
 
 // ── Confirm dialog ────────────────────────────────────────────────────────────

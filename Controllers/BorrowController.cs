@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using MySql.Data.MySqlClient;
+using MySqlConnector;
 using Microsoft.Extensions.Configuration;
 using inventoryweb.Models;
 
@@ -16,6 +16,40 @@ namespace inventoryweb.Controllers
             _connStr = configuration.GetConnectionString("DefaultConnection");
         }
 
+        private async Task SyncBorrowList(MySqlConnection connection)
+        {
+            var typeNames = new List<(string type, string displayName)>();
+            var typesQuery = new MySqlCommand(
+                "SELECT type, COALESCE(display_name, type) FROM type_peri WHERE type IS NOT NULL", connection);
+            using var reader = await typesQuery.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+                typeNames.Add((reader.GetString(0), reader.GetString(1)));
+            reader.Close();
+
+            if (typeNames.Count == 0) return;
+
+            var unionParts = typeNames.Select(t =>
+                $"SELECT '{t.type}' AS type, '{t.displayName}' AS display_name, COUNT(*) AS cnt " +
+                $"FROM `{t.type}` JOIN status ON `{t.type}`.status_id = status.id WHERE status.status = 'inactive'"
+            );
+
+            var sql = $@"
+                INSERT INTO borrowlist (name, display_name, quantity)
+                SELECT type, display_name, cnt FROM (
+                    {string.Join(" UNION ALL ", unionParts)}
+                ) AS counts
+                ON DUPLICATE KEY UPDATE 
+                    quantity = VALUES(quantity),
+                    display_name = VALUES(display_name)";
+
+            await new MySqlCommand(sql, connection).ExecuteNonQueryAsync();
+
+            await new MySqlCommand(@"
+                UPDATE borrowlist 
+                SET availability = CASE WHEN quantity > 0 THEN 1 ELSE 0 END",
+                connection).ExecuteNonQueryAsync();
+        }
+
         [HttpGet("available")]
         public async Task<IActionResult> GetAvailableItems()
         {
@@ -23,31 +57,30 @@ namespace inventoryweb.Controllers
             {
                 using var connection = new MySqlConnection(_connStr);
                 await connection.OpenAsync();
+                await SyncBorrowList(connection);
 
-                var query = new MySqlCommand("SELECT id, name, quantity, pic FROM borrowlist WHERE quantity > 0 AND availability = 1 ", connection);
+                var query = new MySqlCommand(
+                    "SELECT id, COALESCE(display_name, name) AS name, quantity, pic FROM borrowlist WHERE quantity > 0 AND availability = 1",
+                    connection);
 
                 var items = new List<object>();
                 using var reader = await query.ExecuteReaderAsync();
-
                 while (await reader.ReadAsync())
                 {
                     string? picBase64 = null;
-
                     if (!reader.IsDBNull(reader.GetOrdinal("pic")))
                     {
                         byte[] picBytes = (byte[])reader["pic"];
                         picBase64 = Convert.ToBase64String(picBytes);
                     }
-
                     items.Add(new
                     {
-                        id = reader["id"],
-                        name = reader["name"],
+                        id       = reader["id"],
+                        name     = reader["name"],
                         quantity = reader["quantity"],
-                        pic = picBase64
+                        pic      = picBase64
                     });
                 }
-
                 return Ok(items);
             }
             catch (Exception ex)
@@ -64,7 +97,14 @@ namespace inventoryweb.Controllers
                 using var connection = new MySqlConnection(_connStr);
                 await connection.OpenAsync();
 
-                var query = new MySqlCommand(@"SELECT b.id, bl.name, b.quantity, b.datecreated, b.duedate, b.tag as tag, bs.sts as status, bl.pic FROM borrow b LEFT JOIN borrowlist bl ON b.item_id = bl.id LEFT JOIN bstatus bs ON b.borrowstatus = bs.id WHERE b.studentid = @sid AND b.borrowstatus = 1 ORDER BY b.datecreated DESC", connection);
+                var query = new MySqlCommand(@"
+                    SELECT b.id, COALESCE(bl.display_name, bl.name) AS name, b.quantity, 
+                           b.datecreated, b.duedate, b.tag, bs.sts AS status, bl.pic 
+                    FROM borrow b 
+                    LEFT JOIN borrowlist bl ON b.item_id = bl.id 
+                    LEFT JOIN bstatus bs ON b.borrowstatus = bs.id 
+                    WHERE b.studentid = @sid AND b.borrowstatus = 1 
+                    ORDER BY b.datecreated DESC", connection);
                 query.Parameters.AddWithValue("@sid", studentId);
 
                 var items = new List<object>();
@@ -77,17 +117,16 @@ namespace inventoryweb.Controllers
                         byte[] picBytes = (byte[])reader["pic"];
                         picBase64 = Convert.ToBase64String(picBytes);
                     }
-
                     items.Add(new
                     {
-                        id = reader["id"],
-                        name = reader["name"],
+                        id       = reader["id"],
+                        name     = reader["name"],
                         quantity = reader["quantity"],
-                        date = reader["datecreated"],
-                        status = reader["status"],
+                        date     = reader["datecreated"],
+                        status   = reader["status"],
                         deadline = reader["duedate"],
-                        tag = reader["tag"]?.ToString(),
-                        pic = picBase64
+                        tag      = reader["tag"]?.ToString(),
+                        pic      = picBase64
                     });
                 }
                 return Ok(items);
@@ -106,7 +145,14 @@ namespace inventoryweb.Controllers
                 using var connection = new MySqlConnection(_connStr);
                 await connection.OpenAsync();
 
-                var query = new MySqlCommand(@"SELECT b.id, bl.name, b.quantity, b.datecreated, b.duedate, b.tag, bs.sts as status, bl.pic FROM borrow b LEFT JOIN borrowlist bl ON b.item_id = bl.id LEFT JOIN bstatus bs ON b.borrowstatus = bs.id WHERE b.studentid = @sid AND b.borrowstatus = 3 ORDER BY b.datecreated DESC", connection);
+                var query = new MySqlCommand(@"
+                    SELECT b.id, COALESCE(bl.display_name, bl.name) AS name, b.quantity, 
+                           b.datecreated, b.duedate, b.tag, bs.sts AS status, bl.pic 
+                    FROM borrow b 
+                    LEFT JOIN borrowlist bl ON b.item_id = bl.id 
+                    LEFT JOIN bstatus bs ON b.borrowstatus = bs.id 
+                    WHERE b.studentid = @sid AND b.borrowstatus = 3 
+                    ORDER BY b.datecreated DESC", connection);
                 query.Parameters.AddWithValue("@sid", studentId);
 
                 var items = new List<object>();
@@ -121,14 +167,62 @@ namespace inventoryweb.Controllers
                     }
                     items.Add(new
                     {
-                        id = reader["id"],
-                        name = reader["name"],
+                        id       = reader["id"],
+                        name     = reader["name"],
                         quantity = reader["quantity"],
-                        date = reader["datecreated"],
-                        status = reader["status"],
+                        date     = reader["datecreated"],
+                        status   = reader["status"],
                         deadline = reader["duedate"],
-                        tag = reader["tag"]?.ToString(),
-                        pic = picBase64
+                        tag      = reader["tag"]?.ToString(),
+                        pic      = picBase64
+                    });
+                }
+                return Ok(items);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = "Error: " + ex.Message });
+            }
+        }
+
+        [HttpGet("returned/{studentId}")]
+        public async Task<IActionResult> GetReturned(int studentId)
+        {
+            try
+            {
+                using var connection = new MySqlConnection(_connStr);
+                await connection.OpenAsync();
+
+                var query = new MySqlCommand(@"
+                    SELECT b.id, COALESCE(bl.display_name, bl.name) AS name, b.quantity, 
+                           b.datecreated, b.duedate, b.tag, bs.sts AS status, bl.pic 
+                    FROM borrow b 
+                    LEFT JOIN borrowlist bl ON b.item_id = bl.id 
+                    LEFT JOIN bstatus bs ON b.borrowstatus = bs.id 
+                    WHERE b.studentid = @sid AND b.borrowstatus = 2 
+                    ORDER BY b.datecreated DESC", connection);
+                query.Parameters.AddWithValue("@sid", studentId);
+
+                var items = new List<object>();
+                using var reader = await query.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    string? picBase64 = null;
+                    if (!reader.IsDBNull(reader.GetOrdinal("pic")))
+                    {
+                        byte[] picBytes = (byte[])reader["pic"];
+                        picBase64 = Convert.ToBase64String(picBytes);
+                    }
+                    items.Add(new
+                    {
+                        id       = reader["id"],
+                        name     = reader["name"],
+                        quantity = reader["quantity"],
+                        date     = reader["datecreated"],
+                        status   = reader["status"],
+                        deadline = reader["duedate"],
+                        tag      = reader["tag"]?.ToString(),
+                        pic      = picBase64
                     });
                 }
                 return Ok(items);
@@ -157,7 +251,9 @@ namespace inventoryweb.Controllers
                 if (request.Quantity > available)
                     return BadRequest(new { message = $"Only {available} available" });
 
-                var nameCmd = new MySqlCommand("SELECT name FROM borrowlist WHERE id = @id", connection);
+                // use display_name for notification message
+                var nameCmd = new MySqlCommand(
+                    "SELECT COALESCE(display_name, name) FROM borrowlist WHERE id = @id", connection);
                 nameCmd.Parameters.AddWithValue("@id", request.ItemId);
                 var itemName = await nameCmd.ExecuteScalarAsync() as string;
 
@@ -166,23 +262,26 @@ namespace inventoryweb.Controllers
                 studentCmd.Parameters.AddWithValue("@sid", request.StudentId);
                 var studentName = await studentCmd.ExecuteScalarAsync() as string;
 
-                var borrow = new MySqlCommand(@"INSERT INTO borrow (studentid, item_id, quantity, datecreated, duedate, borrowstatus) VALUES (@studentid, @itemid, @quantity, NOW(), @duedate, @status)", connection);
-
+                var borrow = new MySqlCommand(@"
+                    INSERT INTO borrow (studentid, item_id, quantity, datecreated, duedate, borrowstatus) 
+                    VALUES (@studentid, @itemid, @quantity, NOW(), @duedate, @status)", connection);
                 borrow.Parameters.AddWithValue("@studentid", request.StudentId);
                 borrow.Parameters.AddWithValue("@itemid", request.ItemId);
                 borrow.Parameters.AddWithValue("@quantity", request.Quantity);
                 borrow.Parameters.AddWithValue("@duedate",
                     string.IsNullOrEmpty(request.Deadline) ? DBNull.Value : request.Deadline);
-                borrow.Parameters.AddWithValue("@status", 5);
+                borrow.Parameters.AddWithValue("@status", 3);
                 await borrow.ExecuteNonQueryAsync();
 
-                var update = new MySqlCommand("UPDATE borrowlist SET quantity = quantity - @quantity WHERE id = @id", connection);
+                var update = new MySqlCommand(
+                    "UPDATE borrowlist SET quantity = quantity - @quantity WHERE id = @id", connection);
                 update.Parameters.AddWithValue("@quantity", request.Quantity);
                 update.Parameters.AddWithValue("@id", request.ItemId);
                 await update.ExecuteNonQueryAsync();
 
                 var notifMsg = $"{studentName} requested to borrow {request.Quantity}x {itemName}.";
-                var notifCmd = new MySqlCommand("INSERT INTO notifications (notif, `read`, studentid) VALUES (@msg, 0, -1)", connection);
+                var notifCmd = new MySqlCommand(
+                    "INSERT INTO notifications (notif, `read`, studentid) VALUES (@msg, 0, -1)", connection);
                 notifCmd.Parameters.AddWithValue("@msg", notifMsg);
                 await notifCmd.ExecuteNonQueryAsync();
 
@@ -202,14 +301,15 @@ namespace inventoryweb.Controllers
                 using var connection = new MySqlConnection(_connStr);
                 await connection.OpenAsync();
 
-                var getCmd = new MySqlCommand("SELECT item_id, quantity FROM borrow WHERE id = @id", connection);
+                var getCmd = new MySqlCommand(
+                    "SELECT item_id, quantity FROM borrow WHERE id = @id", connection);
                 getCmd.Parameters.AddWithValue("@id", borrowId);
 
                 int itemId = 0, quantity = 0;
                 using var reader = await getCmd.ExecuteReaderAsync();
                 if (await reader.ReadAsync())
                 {
-                    itemId = Convert.ToInt32(reader["item_id"]);
+                    itemId   = Convert.ToInt32(reader["item_id"]);
                     quantity = Convert.ToInt32(reader["quantity"]);
                 }
                 reader.Close();
@@ -217,14 +317,16 @@ namespace inventoryweb.Controllers
                 if (itemId == 0)
                     return NotFound(new { message = "Borrow record not found" });
 
-                var updateBorrow = new MySqlCommand("UPDATE borrow SET borrowstatus = 2 WHERE id = @id", connection);
+                var updateBorrow = new MySqlCommand(
+                    "UPDATE borrow SET borrowstatus = 4 WHERE id = @id", connection);
                 updateBorrow.Parameters.AddWithValue("@id", borrowId);
                 await updateBorrow.ExecuteNonQueryAsync();
 
-                var restoreQty = new MySqlCommand("UPDATE borrowlist SET quantity = quantity + @quantity WHERE id = @id", connection);
+                /*var restoreQty = new MySqlCommand(
+                    "UPDATE borrowlist SET quantity = quantity + @quantity WHERE id = @id", connection);
                 restoreQty.Parameters.AddWithValue("@quantity", quantity);
                 restoreQty.Parameters.AddWithValue("@id", itemId);
-                await restoreQty.ExecuteNonQueryAsync();
+                await restoreQty.ExecuteNonQueryAsync();*/
 
                 return Ok(new { message = "Returned successfully!" });
             }
@@ -242,7 +344,9 @@ namespace inventoryweb.Controllers
                 using var connection = new MySqlConnection(_connStr);
                 await connection.OpenAsync();
 
-                var query = new MySqlCommand("SELECT id, name, quantity, pic FROM borrowlist WHERE id = @id", connection);
+                var query = new MySqlCommand(
+                    "SELECT id, COALESCE(display_name, name) AS name, quantity, pic FROM borrowlist WHERE id = @id",
+                    connection);
                 query.Parameters.AddWithValue("@id", id);
 
                 using var reader = await query.ExecuteReaderAsync();
@@ -255,12 +359,14 @@ namespace inventoryweb.Controllers
                         picBase64 = Convert.ToBase64String(picBytes);
                     }
 
-                    var itemId = reader["id"];
-                    var name = reader["name"];
+                    var itemId   = reader["id"];
+                    var name     = reader["name"];
                     var quantity = reader["quantity"];
                     reader.Close();
 
-                    var reservedCmd = new MySqlCommand("SELECT COALESCE(SUM(quantity), 0) FROM borrow WHERE item_id = @id AND borrowstatus = 3", connection);
+                    var reservedCmd = new MySqlCommand(
+                        "SELECT COALESCE(SUM(quantity), 0) FROM borrow WHERE item_id = @id AND borrowstatus = 3",
+                        connection);
                     reservedCmd.Parameters.AddWithValue("@id", itemId);
                     var reserved = await reservedCmd.ExecuteScalarAsync();
 
@@ -272,48 +378,6 @@ namespace inventoryweb.Controllers
             catch (Exception ex)
             {
                 return StatusCode(500, new { message = "Error: " + ex.Message });
-            }
-        }
-
-        [HttpGet("returned/{studentId}")]
-        public async Task<IActionResult> GetReturned(int studentId)
-        {
-            try
-            {
-                using var connection = new MySqlConnection(_connStr);
-                await connection.OpenAsync();
-
-                var query = new MySqlCommand(@"SELECT b.id, bl.name, b.quantity, b.datecreated, b.duedate, b.tag, bs.sts as status, bl.pic FROM borrow b LEFT JOIN borrowlist bl ON b.item_id = bl.id LEFT JOIN bstatus bs ON b.borrowstatus = bs.id WHERE b.studentid = @sid AND b.borrowstatus = 2 ORDER BY b.datecreated DESC", connection);
-                query.Parameters.AddWithValue("@sid", studentId);
-                var items = new List<object>();
-                using var reader = await query.ExecuteReaderAsync();
-                while (await reader.ReadAsync())
-                {
-                    string? picBase64 = null;
-                    if (!reader.IsDBNull(reader.GetOrdinal("pic")))
-                    {
-                        byte[] picBytes = (byte[])reader["pic"];
-                        picBase64 = Convert.ToBase64String(picBytes);
-                    }
-                    items.Add(new
-                    {
-                        id = reader["id"],
-                        name = reader["name"],
-                        quantity = reader["quantity"],
-                        date = reader["datecreated"],
-                        status = reader["status"],
-                        deadline = reader["duedate"],
-                        tag = reader["tag"]?.ToString(),
-                        pic = picBase64
-                    });
-                }
-                return Ok(items);
-            } catch (Exception ex)
-            {
-                return StatusCode(500, new
-                {
-                    message= "Error " + ex.Message
-                });
             }
         }
     }
