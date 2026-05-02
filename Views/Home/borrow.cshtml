@@ -47,7 +47,6 @@
           <button class="filter-btn" data-filter="request">Request <span class="filter-count" id="fc-request">0</span></button>
           <button class="filter-btn active" data-filter="pending">Pending Return <span class="filter-count" id="fc-pending">0</span></button>
           <button class="filter-btn" data-filter="returned">Returned <span class="filter-count" id="fc-returned">0</span></button>
-          <button class="add-record-btn" id="add-record-btn">Add new Record</button>
         </div>
       </div>
       <div id="tab-items-content" class="tab-content" style="display:none;">
@@ -57,7 +56,35 @@
       <div id="tab-record-content" class="tab-content">
         <div class="table-wrap">
           <table class="borrow-table">
-            <thead>
+          
+            <!-- Request tab columns -->
+            <thead id="thead-request" style="display:none;">
+              <tr>
+                <th>Name</th>
+                <th>ID Number</th>
+                <th>Year &amp; Section</th>
+                <th>Item</th>
+                <th>Quantity</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+
+            <!-- Pending Return tab columns -->
+            <thead id="thead-pending" style="display:none;">
+              <tr>
+                <th>Name</th>
+                <th>ID Number</th>
+                <th>Year &amp; Section</th>
+                <th>Item</th>
+                <th>Quantity</th>
+                <th>Released By</th>
+                <th>Date Issued</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+
+            <!-- Returned tab columns -->
+            <thead id="thead-returned" style="display:none;">
               <tr>
                 <th>Name</th>
                 <th>ID Number</th>
@@ -70,10 +97,12 @@
                 <th>Status</th>
               </tr>
             </thead>
+
             <tbody id="borrow-tbody"></tbody>
           </table>
         </div>
       </div>
+<<<<<<< HEAD
     </div>
   </div>
 
@@ -116,6 +145,8 @@
         <button id="modal-cancel" class="modal-btn cancel">Cancel</button>
         <button id="modal-confirm" class="modal-btn confirm">Yes, confirm</button>
       </div>
+=======
+>>>>>>> 6b9fab596f610977bd638b7c5ac34dc874db587b
     </div>
   </div>
 

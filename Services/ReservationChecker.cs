@@ -1,4 +1,4 @@
-using MySql.Data.MySqlClient;
+using MySqlConnector;
 
 namespace inventoryweb.Services
 {
@@ -37,7 +37,7 @@ namespace inventoryweb.Services
             var findCmd = new MySqlCommand(@"
                 SELECT b.id, b.item_id, b.quantity 
                 FROM borrow b
-                WHERE b.borrowstatus = 2 
+                WHERE b.borrowstatus = 3
                 AND b.datecreated < DATE_SUB(NOW(), INTERVAL 7 DAY)", conn);
 
             var expired = new List<(int id, int itemId, int qty)>();

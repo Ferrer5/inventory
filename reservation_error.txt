@@ -1,21 +1,16 @@
-MySql.Data.MySqlClient.MySqlException (0x80004005): Authentication to host 'johnny.heliohost.org' for user 'sphinx0945_clydes' using method 'mysql_native_password' failed with message: User sphinx0945_clydes already has more than 'max_user_connections' active connections
- ---> MySql.Data.MySqlClient.MySqlException (0x80004005): User sphinx0945_clydes already has more than 'max_user_connections' active connections
-   at MySql.Data.MySqlClient.MySqlStream.ReadPacketAsync(Boolean execAsync)
-   at MySql.Data.MySqlClient.NativeDriver.ReadPacketAsync(Boolean execAsync)
-   at MySql.Data.MySqlClient.Authentication.MySqlAuthenticationPlugin.ReadPacketAsync(Boolean execAsync)
-   at MySql.Data.MySqlClient.Authentication.MySqlAuthenticationPlugin.AuthenticationFailed(MySqlException ex)
-   at MySql.Data.MySqlClient.Authentication.MySqlAuthenticationPlugin.ReadPacketAsync(Boolean execAsync)
-   at MySql.Data.MySqlClient.Authentication.MySqlAuthenticationPlugin.AuthenticateAsync(Boolean reset, Boolean execAsync)
-   at MySql.Data.MySqlClient.NativeDriver.AuthenticateAsync(String authMethod, Boolean reset, Boolean execAsync)
-   at MySql.Data.MySqlClient.NativeDriver.OpenAsync(Boolean execAsync, CancellationToken cancellationToken)
-   at MySql.Data.MySqlClient.NativeDriver.OpenAsync(Boolean execAsync, CancellationToken cancellationToken)
-   at MySql.Data.MySqlClient.Driver.OpenAsync(Boolean execAsync, CancellationToken cancellationToken)
-   at MySql.Data.MySqlClient.Driver.CreateAsync(MySqlConnectionStringBuilder settings, Boolean execAsync, CancellationToken cancellationToken)
-   at MySql.Data.MySqlClient.Driver.CreateAsync(MySqlConnectionStringBuilder settings, Boolean execAsync, CancellationToken cancellationToken)
-   at MySql.Data.MySqlClient.MySqlPool.CreateNewPooledConnectionAsync(Boolean execAsync, CancellationToken cancellationToken)
-   at MySql.Data.MySqlClient.MySqlPool.GetPooledConnectionAsync(Boolean execAsync, CancellationToken cancellationToken)
-   at MySql.Data.MySqlClient.MySqlPool.TryToGetDriverAsync(Boolean execAsync, CancellationToken cancellationToken)
-   at MySql.Data.MySqlClient.MySqlPool.GetConnectionAsync(Boolean execAsync, CancellationToken cancellationToken)
-   at MySql.Data.MySqlClient.MySqlConnection.OpenAsync(Boolean execAsync, CancellationToken cancellationToken)
-   at inventoryweb.Services.ReservationChecker.CancelExpiredReservations() in C:\Users\jaymark.pimentel\inventory\Services\ReservationChecker.cs:line 35
-   at inventoryweb.Services.ReservationChecker.<>c.<<Start>b__1_0>d.MoveNext() in C:\Users\jaymark.pimentel\inventory\Services\ReservationChecker.cs:line 18
+MySqlConnector.MySqlException (0x80004005): Unable to connect to any of the specified MySQL hosts.
+ ---> System.ArgumentException: The host name or IP address is invalid.
+   at MySql.Data.Common.StreamCreator.GetTcpStreamAsync(MySqlConnectionStringBuilder settings, CancellationToken cancellationToken, Boolean execAsync)
+   at MySql.Data.Common.StreamCreator.GetStreamAsync(MySqlConnectionStringBuilder settings, CancellationToken cancellationToken, Boolean execAsync)
+   at MySqlConnector.NativeDriver.OpenAsync(Boolean execAsync, CancellationToken cancellationToken)
+   at MySqlConnector.NativeDriver.OpenAsync(Boolean execAsync, CancellationToken cancellationToken)
+   at MySqlConnector.Driver.OpenAsync(Boolean execAsync, CancellationToken cancellationToken)
+   at MySqlConnector.Driver.CreateAsync(MySqlConnectionStringBuilder settings, Boolean execAsync, CancellationToken cancellationToken)
+   at MySqlConnector.Driver.CreateAsync(MySqlConnectionStringBuilder settings, Boolean execAsync, CancellationToken cancellationToken)
+   at MySqlConnector.MySqlPool.CreateNewPooledConnectionAsync(Boolean execAsync, CancellationToken cancellationToken)
+   at MySqlConnector.MySqlPool.GetPooledConnectionAsync(Boolean execAsync, CancellationToken cancellationToken)
+   at MySqlConnector.MySqlPool.TryToGetDriverAsync(Boolean execAsync, CancellationToken cancellationToken)
+   at MySqlConnector.MySqlPool.GetConnectionAsync(Boolean execAsync, CancellationToken cancellationToken)
+   at MySqlConnector.MySqlConnection.OpenAsync(Boolean execAsync, CancellationToken cancellationToken)
+   at inventoryweb.Services.ReservationChecker.CancelExpiredReservations() in C:\Users\nicol\VScode\inventoryweb\Services\ReservationChecker.cs:line 35
+   at inventoryweb.Services.ReservationChecker.<>c.<<Start>b__1_0>d.MoveNext() in C:\Users\nicol\VScode\inventoryweb\Services\ReservationChecker.cs:line 18

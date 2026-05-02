@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using MySql.Data.MySqlClient;
+using MySqlConnector;
 using Microsoft.Extensions.Configuration;
 using inventoryweb.Models;
 
@@ -270,7 +270,7 @@ namespace inventoryweb.Controllers
                 borrow.Parameters.AddWithValue("@quantity", request.Quantity);
                 borrow.Parameters.AddWithValue("@duedate",
                     string.IsNullOrEmpty(request.Deadline) ? DBNull.Value : request.Deadline);
-                borrow.Parameters.AddWithValue("@status", 5);
+                borrow.Parameters.AddWithValue("@status", 3);
                 await borrow.ExecuteNonQueryAsync();
 
                 var update = new MySqlCommand(
@@ -318,15 +318,15 @@ namespace inventoryweb.Controllers
                     return NotFound(new { message = "Borrow record not found" });
 
                 var updateBorrow = new MySqlCommand(
-                    "UPDATE borrow SET borrowstatus = 2 WHERE id = @id", connection);
+                    "UPDATE borrow SET borrowstatus = 4 WHERE id = @id", connection);
                 updateBorrow.Parameters.AddWithValue("@id", borrowId);
                 await updateBorrow.ExecuteNonQueryAsync();
 
-                var restoreQty = new MySqlCommand(
+                /*var restoreQty = new MySqlCommand(
                     "UPDATE borrowlist SET quantity = quantity + @quantity WHERE id = @id", connection);
                 restoreQty.Parameters.AddWithValue("@quantity", quantity);
                 restoreQty.Parameters.AddWithValue("@id", itemId);
-                await restoreQty.ExecuteNonQueryAsync();
+                await restoreQty.ExecuteNonQueryAsync();*/
 
                 return Ok(new { message = "Returned successfully!" });
             }
