@@ -40,5 +40,10 @@ namespace inventoryweb.Models
             set;
         }
 
+        public string DisplayName 
+        {
+            get;
+            set;
+        }
     }
 }
