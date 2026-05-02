@@ -498,11 +498,13 @@ const select_item_box = document.getElementById("add-asset-select");
 
             const confirm_save = document.getElementById("confirm-save-unit");
             confirm_save.addEventListener("click", async () => {
+                showSaveLoading(true);
                 const response = await fetch("/api/inventory/additem", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify(payload)
                 });
+                showSaveLoading(false);
 
                 if (response.ok) {
                     document.querySelector("#add-asset-box input[name='tag']").value = "";
@@ -560,11 +562,13 @@ const select_item_box = document.getElementById("add-asset-select");
 
             const confirm_save = document.getElementById("confirm-save-unit");
             confirm_save.addEventListener("click", async () => {
+                showSaveLoading(true);
                 const response = await fetch("/api/registerunit/addunit", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify(payload)
                 });
+                showSaveLoading(false);
 
                 if (response.ok) {
                     document.querySelectorAll('#add-unit-box .unit-dropdown').forEach(d => {
@@ -779,3 +783,50 @@ const select_item_box = document.getElementById("add-asset-select");
 
         return { id: parseInt(value) || value, newName: null };
     }
+
+    function showSaveLoading(show) {
+    let loader = document.getElementById("save-loading-overlay");
+
+    if (show) {
+        if (!loader) {
+            loader = document.createElement("div");
+            loader.id = "save-loading-overlay";
+            loader.style.cssText = `
+                position: absolute;
+                inset: 0;
+                background: rgba(255,255,255,0.85);
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 12px;
+                border-radius: 8px;
+                z-index: 10;
+            `;
+            loader.innerHTML = `
+                <div style="
+                    width: 28px; height: 28px;
+                    border: 3px solid #E3E3E3;
+                    border-top-color: #282828;
+                    border-radius: 50%;
+                    animation: spin 0.7s linear infinite;
+                "></div>
+                <p style="font-size: 13px; color: #686868; margin: 0;">Saving...</p>
+            `;
+
+            // inject keyframe once
+            if (!document.getElementById("spin-keyframe")) {
+                const style = document.createElement("style");
+                style.id = "spin-keyframe";
+                style.textContent = `@keyframes spin { to { transform: rotate(360deg); } }`;
+                document.head.appendChild(style);
+            }
+
+            document.getElementById("save-data").style.position = "relative";
+            document.getElementById("save-data").appendChild(loader);
+        }
+        loader.style.display = "flex";
+    } else {
+        if (loader) loader.style.display = "none";
+    }
+}
