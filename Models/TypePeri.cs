@@ -9,5 +9,7 @@ public partial class TypePeri
 
     public string? Type { get; set; }
 
+    public string? DisplayName { get; set; }
+
     public virtual ICollection<Type> Types { get; set; } = new List<Type>();
 }
