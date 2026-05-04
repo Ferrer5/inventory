@@ -59,6 +59,15 @@
   ],
   "logs": [
     {
+      "code": "Undefined",
+      "level": "Warning",
+      "message": "Problem reading the cache file C:\\Users\\jayvince.singco\\inventory\\obj\\project.nuget.cache : '<' is an invalid start of a property name. Expected a '\"'. Path: $ | LineNumber: 2 | BytePositionInLine: 0.",
+      "projectPath": "C:\\Users\\jayvince.singco\\inventory\\inventoryweb.csproj",
+      "warningLevel": 1,
+      "filePath": "C:\\Users\\jayvince.singco\\inventory\\inventoryweb.csproj",
+      "targetGraphs": []
+    },
+    {
       "code": "NU1902",
       "level": "Warning",
       "message": "Package 'Azure.Identity' 1.10.3 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-m5vv-6r4h-3vj9",

@@ -8,74 +8,85 @@
   <link rel="stylesheet" href="~/css/unit.css">
 </head>
 <body>
-  <header>
+
+  <!-- ── HEADER (from dashboard) ─────────────────────────────────────────── -->
+  <div id="header">
     <div class="left">
-      <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQd6n8vViTIwVsxFd540-Ai8MLg9SV5HXUCWg&s" alt="logo" style="border-radius:20px; height:40px; width:40px;">
-      <h1>CTU - GINATILAN EXTENSION CAMPUS</h1>
+      <img src="~/img/logo1.png" alt="School Logo">
+      <p style="font-weight:500">Grid-Optimized Asset Tracking & Equipment Distribution</p>
     </div>
-    <img src="https://cdn-icons-png.flaticon.com/512/3239/3239948.png" alt="calendar" style="height:20px; width:20px; filter:invert(100%);">
-  </header>
-
-  <div class="main">
-    <nav class="sidebar">
-      <div class="nav-btn">
-        <img src="https://cdn-icons-png.flaticon.com/512/1828/1828765.png" alt="Dashboard" onclick="window.location.href='/Home/dashboard'">
-      </div>
-      <div class="nav-btn">
-        <img src="https://cdn-icons-png.flaticon.com/512/9741/9741124.png" alt="Full List" onclick="window.location.href='/Home/fulllist'">
-      </div>
-      <div class="nav-btn active-nav">
-        <img src="https://cdn-icons-png.flaticon.com/512/3576/3576777.png" alt="Unit" onclick="window.location.href='/Home/unit'">
-      </div>
-      <div class="nav-btn">
-        <img src="https://cdn-icons-png.flaticon.com/512/5525/5525088.png" alt="Borrow" onclick="window.location.href='/Home/borrow'">
-      </div>
-    </nav>
-
-    <div class="content">
-      <div class="search-header">
-        <div class="search-wrapper">
-          <span class="icon">
-            <img src="https://cdn-icons-png.flaticon.com/128/54/54481.png" alt="search" style="height:16px; width:16px;">
-          </span>
-          <input type="text" id="searchInput" placeholder="ex. Tag / Mouse / CPU / Room...">
-        </div>
-        <div class="side-icons">
-          <div class="side-icon-btn" id="edit-grid-btn" title="Toggle edit mode">
-            <img src="https://cdn-icons-png.flaticon.com/128/891/891754.png" alt="edit-grid">
-          </div>
-          <div class="side-icon-btn" id="pull-out-btn" title="Toggle pull-out mode">
-            <img src="https://cdn-icons-png.flaticon.com/128/7258/7258092.png" alt="pull-out">
-          </div>
-        </div>
-      </div>
-
-      <div class="table-wrap">
-        <table class="units">
-          <thead>
-            <tr>
-              <!-- Equipment columns -->
-              <th>PC Set</th>
-              <th>Monitor</th>
-              <th>Keyboard</th>
-              <th>Mouse</th>
-              <th>LAN</th>
-              <th>AVR</th>
-              <th>HDMI</th>
-              <th>Powercord</th>
-              <!-- Info columns (separated by left border via CSS) -->
-              <th class="info-group-header">Room</th>
-              <th class="info-group-header">Building</th>
-              <th class="info-group-header">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-          </tbody>
-        </table>
-      </div>
+    <div class="right">
+      <img src="https://cdn-icons-png.flaticon.com/512/3239/3239948.png" alt="calendar"
+           style="height:20px; width:20px; filter:invert(100%);">
     </div>
   </div>
+  <!-- ── END HEADER ──────────────────────────────────────────────────────── -->
 
+  <div id="container">
+
+    <!-- ── SIDEBAR (from dashboard) ──────────────────────────────────────── -->
+    <div id="background-sidebar">
+      <div id="side-bar">
+        <img src="https://cdn-icons-png.flaticon.com/512/1828/1828765.png" alt="dashboard"
+             onclick="window.location.href='/Home/dashboard'">
+        <img src="https://cdn-icons-png.flaticon.com/512/9741/9741124.png" alt="full-list"
+             onclick="window.location.href='/Home/fulllist'">
+        <img src="https://cdn-icons-png.flaticon.com/512/3576/3576777.png" alt="unit"
+             onclick="window.location.href='/Home/unit'">
+        <img src="https://cdn-icons-png.flaticon.com/512/16989/16989698.png" alt="borrow"
+             onclick="window.location.href='/Home/borrow'">
+      </div>
+    </div>
+    <!-- ── END SIDEBAR ────────────────────────────────────────────────────── -->
+
+    <!-- ── MAIN CONTENT ───────────────────────────────────────────────────── -->
+    <div id="gap">
+      <div class="content">
+        <div class="search-header">
+          <div class="search-wrapper">
+            <span class="icon">
+              <img src="https://cdn-icons-png.flaticon.com/128/54/54481.png" alt="search" style="height:16px; width:16px;">
+            </span>
+            <input type="text" id="searchInput" placeholder="ex. Tag / Mouse / CPU / Room...">
+          </div>
+          <div class="side-icons">
+            <div class="side-icon-btn" id="edit-grid-btn" title="Toggle edit mode">
+              <img src="https://cdn-icons-png.flaticon.com/128/891/891754.png" alt="edit-grid">
+            </div>
+            <div class="side-icon-btn" id="pull-out-btn" title="Toggle pull-out mode">
+              <img src="https://cdn-icons-png.flaticon.com/128/7258/7258092.png" alt="pull-out">
+            </div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="units">
+            <thead>
+              <tr>
+                <th>PC Set</th>
+                <th>Monitor</th>
+                <th>Keyboard</th>
+                <th>Mouse</th>
+                <th>LAN</th>
+                <th>AVR</th>
+                <th>HDMI</th>
+                <th>Powercord</th>
+                <th>Room</th>
+                <th>Building</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <!-- ── END MAIN CONTENT ───────────────────────────────────────────────── -->
+
+  </div>
+
+  <!-- ── POPUPS (unchanged) ─────────────────────────────────────────────── -->
   <div id="popup-overlay" class="popup-overlay">
     <div class="popup-box">
       <div class="popup-header popup-dark">
@@ -108,6 +119,7 @@
       </div>
     </div>
   </div>
+  <!-- ── END POPUPS ─────────────────────────────────────────────────────── -->
 
   <script src="~/js/unit.js"></script>
 </body>

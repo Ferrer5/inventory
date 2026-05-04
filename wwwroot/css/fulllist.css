@@ -598,7 +598,7 @@ padding-left:14px;
   overflow-y:auto;
 }
 
-#table thead,
+#table thead, 
 #table tbody tr {
   display: table;
   width: 100%;
