@@ -249,28 +249,23 @@ const select_item_box = document.getElementById("add-asset-select");
             statusTd.appendChild(statusSpan);
             row.appendChild(statusTd);
 
+
+
             // --- ACTION COLUMN ---
             const actionTd = document.createElement("td");
-            actionTd.style.position = "relative";
+            actionTd.style.whiteSpace = "nowrap";
             actionTd.innerHTML = `
-                <button class="action-btn">⋮</button>
-                <div class="action-menu" style="display:none;">
-                    <div class="action-option edit-option">Edit</div>
-                    <div class="action-option delete-option">Delete</div>
-                </div>
+                <button class="action-btn edit-btn" type="button">Edit</button>
+                <button class="action-btn delete-btn" type="button">Delete</button>
             `;
 
-            actionTd.querySelector(".action-btn").addEventListener("click", (e) => {
-                e.stopPropagation();
-                document.querySelectorAll(".action-menu").forEach(m => {
-                    if (m !== actionTd.querySelector(".action-menu")) m.style.display = "none";
-                });
-                const menu = actionTd.querySelector(".action-menu");
-                menu.style.display = menu.style.display === "none" ? "block" : "none";
-            });
 
-            actionTd.querySelector(".delete-option").addEventListener("click", async () => {
-                actionTd.querySelector(".action-menu").style.display = "none";
+
+
+
+
+
+            actionTd.querySelector(".delete-btn").addEventListener("click", async () => {
                 if (!confirm(`Delete "${entry.tag ?? "this item"}"?`)) return;
                 const res = await fetch(`/api/action/delete/${entry.type_key}/${entry.id}`, {
                     method: "DELETE"
@@ -282,8 +277,7 @@ const select_item_box = document.getElementById("add-asset-select");
                 }
             });
 
-            actionTd.querySelector(".edit-option").addEventListener("click", () => {
-                actionTd.querySelector(".action-menu").style.display = "none";
+            actionTd.querySelector(".edit-btn").addEventListener("click", () => {
                 openEditOverlay(entry);
             });
 
