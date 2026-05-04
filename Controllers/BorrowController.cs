@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using MySql.Data.MySqlClient;
+using MySqlConnector;
 using Microsoft.Extensions.Configuration;
 using inventoryweb.Models;
 
@@ -76,7 +76,7 @@ namespace inventoryweb.Controllers
                     items.Add(new
                     {
                         id       = reader["id"],
-                        name     = reader["name"],
+                        name     = reader["display_name"],
                         quantity = reader["quantity"],
                         pic      = picBase64
                     });
@@ -120,7 +120,7 @@ namespace inventoryweb.Controllers
                     items.Add(new
                     {
                         id       = reader["id"],
-                        name     = reader["name"],
+                        name     = reader["display_name"],
                         quantity = reader["quantity"],
                         date     = reader["datecreated"],
                         status   = reader["status"],
@@ -168,7 +168,7 @@ namespace inventoryweb.Controllers
                     items.Add(new
                     {
                         id       = reader["id"],
-                        name     = reader["name"],
+                        name     = reader["display_name"],
                         quantity = reader["quantity"],
                         date     = reader["datecreated"],
                         status   = reader["status"],
@@ -216,7 +216,7 @@ namespace inventoryweb.Controllers
                     items.Add(new
                     {
                         id       = reader["id"],
-                        name     = reader["name"],
+                        name     = reader["display_name"],
                         quantity = reader["quantity"],
                         date     = reader["datecreated"],
                         status   = reader["status"],
@@ -360,7 +360,7 @@ namespace inventoryweb.Controllers
                     }
 
                     var itemId   = reader["id"];
-                    var name     = reader["name"];
+                    var name     = reader["display_name"];
                     var quantity = reader["quantity"];
                     reader.Close();
 

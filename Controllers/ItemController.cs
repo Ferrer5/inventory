@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using inventoryweb.Data;
 using Microsoft.EntityFrameworkCore;
-using MySql.Data.MySqlClient;
+using MySqlConnector;
 using Microsoft.Extensions.Configuration;
 
 namespace inventoryweb.Controllers;
@@ -23,7 +23,7 @@ public class ItemsController : ControllerBase
     {
         var typeNames = new List<(string type, string displayName)>();
         var typesQuery = new MySqlCommand(
-            "SELECT type, COALESCE(display_name, type) FROM type_peri WHERE type IS NOT NULL", connection);
+            "SELECT type, COALESCE(display_name, type) FROM type_peri WHERE type IS NOT NULL AND type != 'pc_set'", connection);
         using var reader = await typesQuery.ExecuteReaderAsync();
         while (await reader.ReadAsync())
             typeNames.Add((reader.GetString(0), reader.GetString(1)));
@@ -102,3 +102,4 @@ public class ItemsController : ControllerBase
         return Ok(items);
     }
 }
+//check test

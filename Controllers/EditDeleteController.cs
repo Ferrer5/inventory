@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using inventoryweb.Data;
 using inventoryweb.Models;
 using Microsoft.EntityFrameworkCore;
-using MySql.Data.MySqlClient;
+using MySqlConnector;
 using Microsoft.Extensions.Configuration;
 
 namespace inventoryweb.Controllers;
