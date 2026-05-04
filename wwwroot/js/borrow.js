@@ -87,7 +87,9 @@ async function loadCounts() {
   try {
     const response = await fetch('/api/record/counts');
     const data = await response.json();
-    document.getElementById('count-records').textContent = data.pending + data.returned + data.request;
+    document.getElementById('count-records').textContent = data.request + data.tobeclaimed + data.borrowed + data.pending + data.returned;
+    document.getElementById('fc-tobeclaimed').textContent = data.tobeclaimed;
+    document.getElementById('fc-borrowed').textContent = data.borrowed;
     document.getElementById('fc-pending').textContent  = data.pending;
     document.getElementById('fc-returned').textContent = data.returned;
     document.getElementById('fc-request').textContent  = data.request;
@@ -107,6 +109,8 @@ async function loadRecords() {
     let lastYear = null;
     const colCount = activeFilter === 'returned' ? 9
                    : activeFilter === 'pending'  ? 8
+                   : activeFilter === 'tobeclaimed' ? 7
+                   :activeFilter === 'borrowed' ? 7
                    : 6; // request
 
     data.forEach(r => {
@@ -143,6 +147,29 @@ async function loadRecords() {
               : statusBadge(r.status)
             }</td>
           `;
+        
+        }
+         else if (activeFilter === 'tobeclaimed') {
+          tr.innerHTML = `
+            <td>${r.name ?? 'N/A'}</td>
+            <td>${r.id_number ?? 'N/A'}</td>
+            <td>${r.year_section ?? 'N/A'}</td>
+            <td>${r.issued_item ?? 'N/A'}</td>
+            <td>${r.quantity ?? 'N/A'}</td>
+            <td>${r.released_by ?? 'N/A'}</td>
+            <td><button class="action-btn release-btn" data-id="${r.id}">Release</button></td>
+          `;
+        }
+        
+         else if (activeFilter === 'borrowed') {
+          tr.innerHTML = `
+            <td>${r.name ?? 'N/A'}</td>
+            <td>${r.id_number ?? 'N/A'}</td>
+            <td>${r.year_section ?? 'N/A'}</td>
+            <td>${r.issued_item ?? 'N/A'}</td>
+            <td>${r.quantity ?? 'N/A'}</td>
+            <td>${r.released_by ?? 'N/A'}</td>
+          `;
         }
         else {
         tr.innerHTML = `
@@ -169,6 +196,11 @@ async function loadRecords() {
       if (acceptRet) acceptRet.addEventListener('click', (e) => {
         e.stopPropagation();
         handleAcceptReturn(r.id);
+      });
+      const releaseBtn = tr.querySelector('.release-btn');
+      if (releaseBtn) releaseBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        handleRelease(r.id);
       });
 
       tbody.appendChild(tr);
@@ -286,6 +318,8 @@ async function openItemEditPopup(itemId, itemName, displayName, isDeletable) {
 
 function switchTableHead(filter) {
   document.getElementById('thead-request').style.display  = filter === 'request'  ? '' : 'none';
+  document.getElementById('thead-tobeclaimed').style.display = filter === 'tobeclaimed' ? '' : 'none';
+  document.getElementById('thead-borrowed').style.display = filter === 'borrowed' ? '' : 'none';
   document.getElementById('thead-pending').style.display  = filter === 'pending'  ? '' : 'none';
   document.getElementById('thead-returned').style.display = filter === 'returned' ? '' : 'none';
 }
@@ -303,6 +337,13 @@ async function handleAcceptReturn(recordId) {
   const res = await fetch(`/api/borrowaction/${recordId}/accept-return`, { method: 'POST' });
   if (res.ok) { loadRecords(); loadCounts(); loadItems(); }
   else alert('Failed to accept return.');
+}
+
+async function handleRelease(recordId) {
+  if (!confirm('Confirm release — mark this item as borrowed?')) return;
+  const res = await fetch(`/api/borrowaction/${recordId}/release`, { method: 'POST' });
+  if (res.ok) { loadRecords(); loadCounts(); }
+  else alert('Failed to release item.');
 }
 
 

@@ -45,6 +45,8 @@
         </div>
         <div class="tab-right" id="record-filters">
           <button class="filter-btn" data-filter="request">Request <span class="filter-count" id="fc-request">0</span></button>
+          <button class="filter-btn" data-filter="tobeclaimed">To Be Claimed <span class="filter-count" id="fc-tobeclaimed">0</span></button>
+          <button class="filter-btn" data-filter="borrowed">Borrowed <span class="filter-count" id="fc-borrowed">0</span></button>
           <button class="filter-btn active" data-filter="pending">Pending Return <span class="filter-count" id="fc-pending">0</span></button>
           <button class="filter-btn" data-filter="returned">Returned <span class="filter-count" id="fc-returned">0</span></button>
         </div>
@@ -94,6 +96,30 @@
                 <th>Released By</th>
                 <th>Date Issued</th>
                 <th>Date of Return</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <!-- To Be Claimed tab columns -->
+            <thead id="thead-tobeclaimed" style="display:none;">
+              <tr>
+                <th>Name</th>
+                <th>ID Number</th>
+                <th>Year &amp; Section</th>
+                <th>Item</th>
+                <th>Quantity</th>
+                <th>Released By</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+
+            <thead id="thead-borrowed" style="display:none;">
+              <tr>
+                <th>Name</th>
+                <th>ID Number</th>
+                <th>Year &amp; Section</th>
+                <th>Item</th>
+                <th>Quantity</th>
+                <th>Released By</th>
                 <th>Status</th>
               </tr>
             </thead>

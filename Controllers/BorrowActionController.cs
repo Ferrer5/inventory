@@ -77,7 +77,7 @@ public class BorrowActionController : ControllerBase
         foreach (var itemId in dto.ItemIds)
         {
             await _context.Database.ExecuteSqlRawAsync(
-                $"UPDATE `{tableName}` SET status_id = 4 WHERE id = @itemId",
+                $"UPDATE `{tableName}` SET status_id = 6 WHERE id = @itemId",
                 new MySqlParameter("@itemId", itemId)
             );
         }
@@ -109,7 +109,7 @@ public class BorrowActionController : ControllerBase
 
         // Update borrow status → borrowed
         var borrowedStatus = await _context.Bstatuses
-            .FirstOrDefaultAsync(s => s.Sts.ToLower() == "borrowed");
+            .FirstOrDefaultAsync(s => s.Sts.ToLower() == "tobeclaimed");
         if (borrowedStatus == null) return StatusCode(500, "Status 'borrowed' not found.");
 
         borrow.Borrowstatus = borrowedStatus.Id;
@@ -146,6 +146,38 @@ public class BorrowActionController : ControllerBase
 
         record.Borrow!.Borrowstatus = returnedStatus.Id;
         record.Datereturned = DateTime.Today;
+
+        await _context.SaveChangesAsync();
+        return Ok();
+    }
+
+    // POST: /api/borrowaction/{recordId}/release
+    [HttpPost("{recordId}/release")]
+    public async Task<IActionResult> Release(int recordId)
+    {
+        var record = await _context.Records
+            .Include(r => r.Borrow)
+            .Include(r => r.RecordItems)
+            .FirstOrDefaultAsync(r => r.Id == recordId);    
+        if (record == null) return NotFound();
+
+        // Mark each tag as borrowed (status_id = 4)
+        foreach (var ri in record.RecordItems)
+        {
+            #pragma warning disable EF1002
+            var tableName = SanitizeTableName(ri.TableName);
+            await _context.Database.ExecuteSqlRawAsync(
+                $"UPDATE `{tableName}` SET status_id = 4 WHERE id = @itemId",
+                new MySqlParameter("@itemId", ri.ItemId)
+            );
+            #pragma warning restore EF1002
+        }
+
+        var borrowedStatus = await _context.Bstatuses
+            .FirstOrDefaultAsync(s => s.Sts.ToLower() == "borrowed");
+        if (borrowedStatus == null) return StatusCode(500, "Status 'borrowed' not found.");
+
+        record.Borrow!.Borrowstatus = borrowedStatus.Id;
 
         await _context.SaveChangesAsync();
         return Ok();
