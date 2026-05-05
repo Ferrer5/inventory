@@ -40,7 +40,7 @@ namespace inventoryweb.Models
             set;
         }
 
-        public string DisplayName 
+        public string? DisplayName 
         {
             get;
             set;

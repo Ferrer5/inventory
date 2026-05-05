@@ -99,7 +99,7 @@ namespace inventoryweb.Controllers
 
                 var query = new MySqlCommand(@"
                     SELECT b.id, COALESCE(bl.display_name, bl.name) AS name, b.quantity, 
-                           b.datecreated, b.duedate, b.tag, bs.sts AS status, bl.pic 
+                           b.datecreated, b.duedate, r.id as record_id, bs.sts AS status, bl.pic 
                     FROM borrow b 
                     LEFT JOIN borrowlist bl ON b.item_id = bl.id 
                     LEFT JOIN bstatus bs ON b.borrowstatus = bs.id 
@@ -125,7 +125,7 @@ namespace inventoryweb.Controllers
                         date     = reader["datecreated"],
                         status   = reader["status"],
                         deadline = reader["duedate"],
-                        tag      = reader["tag"]?.ToString(),
+                        record_id = reader["record_id"] == DBNull.Value ? null : (object)reader["record_id"],
                         pic      = picBase64
                     });
                 }
@@ -147,7 +147,7 @@ namespace inventoryweb.Controllers
 
                 var query = new MySqlCommand(@"
                     SELECT b.id, COALESCE(bl.display_name, bl.name) AS name, b.quantity, 
-                           b.datecreated, b.duedate, b.tag, bs.sts AS status, bl.pic 
+                           b.datecreated, b.duedate, r.id as record_id, bs.sts AS status, bl.pic 
                     FROM borrow b 
                     LEFT JOIN borrowlist bl ON b.item_id = bl.id 
                     LEFT JOIN bstatus bs ON b.borrowstatus = bs.id 
@@ -173,7 +173,7 @@ namespace inventoryweb.Controllers
                         date     = reader["datecreated"],
                         status   = reader["status"],
                         deadline = reader["duedate"],
-                        tag      = reader["tag"]?.ToString(),
+                        record_id = reader["record_id"] == DBNull.Value ? null : (object)reader["record_id"],
                         pic      = picBase64
                     });
                 }
@@ -195,7 +195,7 @@ namespace inventoryweb.Controllers
 
                 var query = new MySqlCommand(@"
                     SELECT b.id, COALESCE(bl.display_name, bl.name) AS name, b.quantity, 
-                           b.datecreated, b.duedate, b.tag, bs.sts AS status, bl.pic 
+                           b.datecreated, b.duedate, r.id as record_id, bs.sts AS status, bl.pic 
                     FROM borrow b 
                     LEFT JOIN borrowlist bl ON b.item_id = bl.id 
                     LEFT JOIN bstatus bs ON b.borrowstatus = bs.id 
@@ -221,7 +221,7 @@ namespace inventoryweb.Controllers
                         date     = reader["datecreated"],
                         status   = reader["status"],
                         deadline = reader["duedate"],
-                        tag      = reader["tag"]?.ToString(),
+                        record_id = reader["record_id"] == DBNull.Value ? null : (object)reader["record_id"],
                         pic      = picBase64
                     });
                 }
