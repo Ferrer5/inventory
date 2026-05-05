@@ -83,6 +83,10 @@ public class BorrowActionController : ControllerBase
         }
         #pragma warning restore EF1002
 
+        // Set borrow.record_id = borrow.id as the grouping key
+        borrow.RecordId = borrowId;
+        await _context.SaveChangesAsync(); // save record_id to borrow first so FK is satisfied
+
         // Create record row
         var record = new Record
         {
@@ -91,28 +95,22 @@ public class BorrowActionController : ControllerBase
             Releasedby = dto.ReleasedBy
         };
         _context.Records.Add(record);
-        await _context.SaveChangesAsync(); // save to get record.Id
 
-        // Create record_items rows
+        // Create record_items rows using borrow.id as the grouping key
         foreach (var itemId in dto.ItemIds)
         {
             _context.RecordItems.Add(new RecordItem
             {
-                RecordId  = (int)record.Id,
+                RecordId  = borrowId,
                 TableName = tableName,
                 ItemId    = itemId
             });
         }
 
-        // Update actual quantity to how many tags were accepted
-        borrow.Quantity = dto.ItemIds.Count;
-
-        // Update borrow status → borrowed
-        var borrowedStatus = await _context.Bstatuses
-            .FirstOrDefaultAsync(s => s.Sts.ToLower() == "borrowed");
-        if (borrowedStatus == null) return StatusCode(500, "Status 'borrowed' not found.");
-
-        borrow.Borrowstatus = borrowedStatus.Id;
+        // Update quantity, due date, and borrow status
+        borrow.Quantity   = dto.ItemIds.Count;
+        borrow.Duedate    = dto.DueDate;
+        borrow.Borrowstatus = 6;
 
         await _context.SaveChangesAsync();
         return Ok();
@@ -124,12 +122,16 @@ public class BorrowActionController : ControllerBase
     {
         var record = await _context.Records
             .Include(r => r.Borrow)
-            .Include(r => r.RecordItems)
             .FirstOrDefaultAsync(r => r.Id == recordId);
         if (record == null) return NotFound();
 
+        var borrowId = record.Borrow!.Id;
+        var recordItems = await _context.RecordItems
+            .Where(ri => ri.RecordId == borrowId)
+            .ToListAsync();
+
         // Revert each tag back to available (status_id = 2)
-        foreach (var ri in record.RecordItems)
+        foreach (var ri in recordItems)
         {
             #pragma warning disable EF1002
             var tableName = SanitizeTableName(ri.TableName);
@@ -150,6 +152,96 @@ public class BorrowActionController : ControllerBase
         await _context.SaveChangesAsync();
         return Ok();
     }
+
+    // POST: /api/borrowaction/{recordId}/release
+    [HttpPost("{recordId}/release")]
+    public async Task<IActionResult> Release(int recordId)
+    {
+        var record = await _context.Records
+            .Include(r => r.Borrow)
+            .FirstOrDefaultAsync(r => r.Id == recordId);
+        if (record == null) return NotFound();
+
+        var borrowId = record.Borrow!.Id;
+        var recordItems = await _context.RecordItems
+            .Where(ri => ri.RecordId == borrowId)
+            .ToListAsync();
+
+        // Mark each tag as borrowed (status_id = 4)
+        foreach (var ri in recordItems)
+        {
+            #pragma warning disable EF1002
+            var tableName = SanitizeTableName(ri.TableName);
+            await _context.Database.ExecuteSqlRawAsync(
+                $"UPDATE `{tableName}` SET status_id = 4 WHERE id = @itemId",
+                new MySqlParameter("@itemId", ri.ItemId)
+            );
+            #pragma warning restore EF1002
+        }
+
+        var borrowedStatus = await _context.Bstatuses
+            .FirstOrDefaultAsync(s => s.Sts.ToLower() == "borrowed");
+        if (borrowedStatus == null) return StatusCode(500, "Status 'borrowed' not found.");
+
+        record.Borrow!.Borrowstatus = borrowedStatus.Id;
+
+        await _context.SaveChangesAsync();
+        return Ok();
+    }
+
+    // POST: /api/borrowaction/{recordId}/cancel-claim
+    [HttpPost("{recordId}/cancel-claim")]
+    public async Task<IActionResult> CancelClaim(int recordId)
+    {
+        var record = await _context.Records
+            .Include(r => r.Borrow)
+            .FirstOrDefaultAsync(r => r.Id == recordId);
+        if (record == null) return NotFound();
+
+        var borrowId = record.Borrow!.Id;
+        var recordItems = await _context.RecordItems
+            .Where(ri => ri.RecordId == borrowId)
+            .ToListAsync();
+
+        // Revert each tag back to available (status_id = 2)
+        foreach (var ri in recordItems)
+        {
+            #pragma warning disable EF1002
+            var tableName = SanitizeTableName(ri.TableName);
+            await _context.Database.ExecuteSqlRawAsync(
+                $"UPDATE `{tableName}` SET status_id = 2 WHERE id = @itemId",
+                new MySqlParameter("@itemId", ri.ItemId)
+            );
+            #pragma warning restore EF1002
+        }
+
+        var reservedStatus = await _context.Bstatuses
+            .FirstOrDefaultAsync(s => s.Sts.ToLower() == "reserved");
+        if (reservedStatus == null) return StatusCode(500, "Status 'reserved' not found.");
+
+        record.Borrow!.Borrowstatus = reservedStatus.Id;
+        record.Borrow!.RecordId = null;
+
+        _context.RecordItems.RemoveRange(recordItems);
+        _context.Records.Remove(record);
+
+        await _context.SaveChangesAsync();
+        return Ok();
+    }
+
+    // POST: /api/borrowaction/{borrowId}/decline-request
+    [HttpPost("{borrowId}/decline-request")]
+    public async Task<IActionResult> DeclineRequest(int borrowId)
+    {
+        var borrow = await _context.Borrows
+            .FirstOrDefaultAsync(b => b.Id == borrowId);
+        if (borrow == null) return NotFound();
+
+        _context.Borrows.Remove(borrow);
+
+        await _context.SaveChangesAsync();
+        return Ok();
+    }
 }
 
 public class DynamicItemDto
@@ -162,4 +254,5 @@ public class AcceptRequestDto
 {
     public List<int> ItemIds { get; set; } = new();
     public string? ReleasedBy { get; set; }
+    public DateTime? DueDate { get; set; }
 }

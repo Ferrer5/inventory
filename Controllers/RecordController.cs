@@ -20,7 +20,7 @@ public class RecordController : ControllerBase
     {
         var filterLower = filter.ToLower();
 
-        // ── REQUEST tab: query borrow directly (no record row exists yet) ──────
+        // ── REQUEST tab ───────────────────────────────────────────────────────
         if (filterLower == "request")
         {
             var raw = await (from b in _context.Borrows
@@ -57,6 +57,8 @@ public class RecordController : ControllerBase
                 released_by    = (string?)null,
                 date_issued    = (string?)null,
                 date_of_return = (string?)null,
+                due_date       = (string?)null,
+                date_created   = r.date_created.ToString("yyyy-MM-dd"),
                 year_group     = (int?)r.date_created.Year,
                 status         = "reserved"
             });
@@ -64,7 +66,105 @@ public class RecordController : ControllerBase
             return Ok(records);
         }
 
-        // ── PENDING tab: borrowed + returnpending ─────────────────────────────
+        // ── TO BE CLAIMED tab ─────────────────────────────────────────────────
+        if (filterLower == "tobeclaimed")
+        {
+            var raw = await (from b in _context.Borrows
+                             join sts in _context.Bstatuses on b.Borrowstatus equals sts.Id
+                             join r in _context.Records on b.Id equals r.Borrowid
+                             join s in _context.Studentinfos on b.Studentid equals s.Studentid into studentJoin
+                             from s in studentJoin.DefaultIfEmpty()
+                             join item in _context.Borrowlists on b.ItemId equals item.Id into itemJoin
+                             from item in itemJoin.DefaultIfEmpty()
+                             join yas in _context.Yands on (s != null ? s.Yearandsection ?? 0 : 0) equals yas.Id into yasJoin
+                             from yas in yasJoin.DefaultIfEmpty()
+                             where sts.Sts.ToLower() == "tobeclaimed"
+                             orderby r.Dateissued descending
+                             select new
+                             {
+                                 id           = r.Id,
+                                 name         = s != null ? s.Studentfname + " " + s.Studentlname : "N/A",
+                                 id_number    = s != null ? (int?)s.Studentid : null,
+                                 year_section = yas != null ? yas.Yearandsection : null,
+                                 issued_item  = item != null ? item.DisplayName ?? item.Name : null,
+                                 quantity     = b.Quantity,
+                                 released_by  = r.Releasedby,
+                                 date_issued  = r.Dateissued,
+                                 due_date     = b.Duedate
+                             })
+                            .AsNoTracking()
+                            .ToListAsync();
+
+            var records = raw.Select(r => new
+            {
+                r.id,
+                r.name,
+                r.id_number,
+                r.year_section,
+                r.issued_item,
+                r.quantity,
+                r.released_by,
+                date_issued    = r.date_issued?.ToString("yyyy-MM-dd"),
+                date_of_return = (string?)null,
+                due_date       = r.due_date?.ToString("yyyy-MM-dd"),
+                date_created   = (string?)null,
+                year_group     = (int?)r.date_issued?.Year,
+                status         = "tobeclaimed"
+            });
+
+            return Ok(records);
+        }
+
+        // ── BORROWED tab ──────────────────────────────────────────────────────
+        if (filterLower == "borrowed")
+        {
+            var raw = await (from b in _context.Borrows
+                             join sts in _context.Bstatuses on b.Borrowstatus equals sts.Id
+                             join r in _context.Records on b.Id equals r.Borrowid
+                             join s in _context.Studentinfos on b.Studentid equals s.Studentid into studentJoin
+                             from s in studentJoin.DefaultIfEmpty()
+                             join item in _context.Borrowlists on b.ItemId equals item.Id into itemJoin
+                             from item in itemJoin.DefaultIfEmpty()
+                             join yas in _context.Yands on (s != null ? s.Yearandsection ?? 0 : 0) equals yas.Id into yasJoin
+                             from yas in yasJoin.DefaultIfEmpty()
+                             where sts.Sts.ToLower() == "borrowed"
+                             orderby r.Dateissued descending
+                             select new
+                             {
+                                 id           = r.Id,
+                                 name         = s != null ? s.Studentfname + " " + s.Studentlname : "N/A",
+                                 id_number    = s != null ? (int?)s.Studentid : null,
+                                 year_section = yas != null ? yas.Yearandsection : null,
+                                 issued_item  = item != null ? item.DisplayName ?? item.Name : null,
+                                 quantity     = b.Quantity,
+                                 released_by  = r.Releasedby,
+                                 date_issued  = r.Dateissued,
+                                 due_date     = b.Duedate
+                             })
+                            .AsNoTracking()
+                            .ToListAsync();
+
+            var records = raw.Select(r => new
+            {
+                r.id,
+                r.name,
+                r.id_number,
+                r.year_section,
+                r.issued_item,
+                r.quantity,
+                r.released_by,
+                date_issued    = r.date_issued?.ToString("yyyy-MM-dd"),
+                date_of_return = (string?)null,
+                due_date       = r.due_date?.ToString("yyyy-MM-dd"),
+                date_created   = (string?)null,
+                year_group     = (int?)r.date_issued?.Year,
+                status         = "borrowed"
+            });
+
+            return Ok(records);
+        }
+
+        // ── PENDING tab: returnpending ────────────────────────────────────────
         // ── RETURNED tab: returned ────────────────────────────────────────────
         var rawRecords = await (from r in _context.Records
                          join b in _context.Borrows on r.Borrowid equals b.Id
@@ -90,6 +190,7 @@ public class RecordController : ControllerBase
                              released_by  = r.Releasedby,
                              date_issued  = r.Dateissued,
                              date_return  = r.Datereturned,
+                             due_date     = b.Duedate,
                              status       = sts.Sts
                          })
                         .AsNoTracking()
@@ -106,6 +207,8 @@ public class RecordController : ControllerBase
             r.released_by,
             date_issued    = r.date_issued?.ToString("yyyy-MM-dd"),
             date_of_return = r.date_return?.ToString("yyyy-MM-dd"),
+            due_date       = r.due_date?.ToString("yyyy-MM-dd"),
+            date_created   = (string?)null,
             year_group     = (int?)r.date_issued?.Year,
             r.status
         });
@@ -130,10 +233,11 @@ public class RecordController : ControllerBase
 
         return Ok(new
         {
-            pending  = recordCounts.Count(s => s == "borrowed" || s == "returnpending"),
-            returned = recordCounts.Count(s => s == "returned"),
-            request  = requestCount
+            request     = requestCount,
+            tobeclaimed = recordCounts.Count(s => s == "tobeclaimed"),
+            borrowed    = recordCounts.Count(s => s == "borrowed"),
+            pending     = recordCounts.Count(s => s == "returnpending"),
+            returned    = recordCounts.Count(s => s == "returned")
         });
     }
 }
-//check test

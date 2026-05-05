@@ -3,7 +3,7 @@ const filterBtns = document.querySelectorAll('.filter-btn');
 const tbody = document.getElementById('borrow-tbody');
 const itemsGrid = document.getElementById('items-grid');
 
-let activeFilter = 'pending';
+let activeFilter = 'request';
 
 const recordFilters = document.getElementById('record-filters');
 
@@ -39,23 +39,23 @@ async function loadItems() {
 
   document.getElementById('count-items').textContent = data.length;
 
-  data.forEach((item, meta) => {
-      const card = document.createElement('div');
-      card.classList.add('item-card');
-      card.style.cursor = 'pointer';
-      card.innerHTML = `
-          <div class="item-card-img">
-              <img src="${item.image_url ?? ''}" alt="${item.name}">
-          </div>
-          <p class="item-card-name">${item.name}</p>
-          <p class="item-card-stock">Stock : ${item.stock}</p>
-      `;
-      card.addEventListener('click', () => {
-          openItemEditPopup(item.id, item.raw_name, item.name, item.is_deletable);
-      });
-      itemsGrid.appendChild(card);
+  data.forEach((item) => {
+    const card = document.createElement('div');
+    card.classList.add('item-card');
+    card.style.cursor = 'pointer';
+    card.innerHTML = `
+      <div class="item-card-img">
+        <img src="${item.image_url ?? ''}" alt="${item.name}">
+      </div>
+      <p class="item-card-name">${item.name}</p>
+      <p class="item-card-stock">Stock : ${item.stock}</p>
+    `;
+    card.addEventListener('click', () => {
+      openItemEditPopup(item.id, item.raw_name, item.name, item.is_deletable);
+    });
+    itemsGrid.appendChild(card);
   });
-};
+}
 
 function makeYearSeparator(year, colCount) {
   const tr = document.createElement('tr');
@@ -87,10 +87,12 @@ async function loadCounts() {
   try {
     const response = await fetch('/api/record/counts');
     const data = await response.json();
-    document.getElementById('count-records').textContent = data.pending + data.returned + data.request;
-    document.getElementById('fc-pending').textContent  = data.pending;
-    document.getElementById('fc-returned').textContent = data.returned;
-    document.getElementById('fc-request').textContent  = data.request;
+    document.getElementById('count-records').textContent = data.request + data.tobeclaimed + data.borrowed + data.pending + data.returned;
+    document.getElementById('fc-request').textContent     = data.request;
+    document.getElementById('fc-tobeclaimed').textContent = data.tobeclaimed;
+    document.getElementById('fc-borrowed').textContent    = data.borrowed;
+    document.getElementById('fc-pending').textContent     = data.pending;
+    document.getElementById('fc-returned').textContent    = data.returned;
   } catch (e) {
     console.error('Failed to load counts:', e);
   }
@@ -105,9 +107,11 @@ async function loadRecords() {
     if (!Array.isArray(data)) { console.error('Unexpected response:', data); return; }
 
     let lastYear = null;
-    const colCount = activeFilter === 'returned' ? 9
-                   : activeFilter === 'pending'  ? 8
-                   : 6; // request
+    const colCount = activeFilter === 'returned'    ? 10
+                   : activeFilter === 'pending'     ? 9
+                   : activeFilter === 'borrowed'    ? 9
+                   : activeFilter === 'tobeclaimed' ? 7
+                   : 7; // request
 
     data.forEach(r => {
       const year = r.year_group;
@@ -126,25 +130,26 @@ async function loadRecords() {
           <td>${r.year_section ?? 'N/A'}</td>
           <td>${r.issued_item ?? 'N/A'}</td>
           <td>${r.quantity ?? 'N/A'}</td>
-          <td><button class="action-btn accept-btn" data-id="${r.id}">Accept Request</button></td>
+          <td>${r.date_created ?? 'N/A'}</td>
+          <td>
+            <button class="action-btn accept-btn" data-id="${r.id}">Accept Request</button>
+            <button class="action-btn decline-btn" data-id="${r.id}">Decline</button>
+          </td>
         `;
-        } else if (activeFilter === 'pending') {
-          const isReturnPending = (r.status ?? '').toLowerCase() === 'returnpending';
-          tr.innerHTML = `
-            <td>${r.name ?? 'N/A'}</td>
-            <td>${r.id_number ?? 'N/A'}</td>
-            <td>${r.year_section ?? 'N/A'}</td>
-            <td>${r.issued_item ?? 'N/A'}</td>
-            <td>${r.quantity ?? 'N/A'}</td>
-            <td>${r.released_by ?? 'N/A'}</td>
-            <td>${r.date_issued ?? 'N/A'}</td>
-            <td>${isReturnPending
-              ? `<button class="action-btn return-btn" data-id="${r.id}">Accept Return</button>`
-              : statusBadge(r.status)
-            }</td>
-          `;
-        }
-        else {
+      } else if (activeFilter === 'tobeclaimed') {
+        tr.innerHTML = `
+          <td>${r.name ?? 'N/A'}</td>
+          <td>${r.id_number ?? 'N/A'}</td>
+          <td>${r.year_section ?? 'N/A'}</td>
+          <td>${r.issued_item ?? 'N/A'}</td>
+          <td>${r.quantity ?? 'N/A'}</td>
+          <td>${r.released_by ?? 'N/A'}</td>
+          <td>
+            <button class="action-btn release-btn" data-id="${r.id}">Release</button>
+            <button class="action-btn cancel-btn" data-id="${r.id}">Cancel</button>
+          </td>
+        `;
+      } else if (activeFilter === 'borrowed') {
         tr.innerHTML = `
           <td>${r.name ?? 'N/A'}</td>
           <td>${r.id_number ?? 'N/A'}</td>
@@ -153,16 +158,63 @@ async function loadRecords() {
           <td>${r.quantity ?? 'N/A'}</td>
           <td>${r.released_by ?? 'N/A'}</td>
           <td>${r.date_issued ?? 'N/A'}</td>
+          <td>${r.due_date ?? 'N/A'}</td>
+          <td>${statusBadge(r.status)}</td>
+        `;
+      } else if (activeFilter === 'pending') {
+        const isReturnPending = (r.status ?? '').toLowerCase() === 'returnpending';
+        tr.innerHTML = `
+          <td>${r.name ?? 'N/A'}</td>
+          <td>${r.id_number ?? 'N/A'}</td>
+          <td>${r.year_section ?? 'N/A'}</td>
+          <td>${r.issued_item ?? 'N/A'}</td>
+          <td>${r.quantity ?? 'N/A'}</td>
+          <td>${r.released_by ?? 'N/A'}</td>
+          <td>${r.date_issued ?? 'N/A'}</td>
+          <td>${r.due_date ?? 'N/A'}</td>
+          <td>${isReturnPending
+            ? `<button class="action-btn return-btn" data-id="${r.id}">Accept Return</button>`
+            : statusBadge(r.status)
+          }</td>
+        `;
+      } else {
+        // returned
+        tr.innerHTML = `
+          <td>${r.name ?? 'N/A'}</td>
+          <td>${r.id_number ?? 'N/A'}</td>
+          <td>${r.year_section ?? 'N/A'}</td>
+          <td>${r.issued_item ?? 'N/A'}</td>
+          <td>${r.quantity ?? 'N/A'}</td>
+          <td>${r.released_by ?? 'N/A'}</td>
+          <td>${r.date_issued ?? 'N/A'}</td>
+          <td>${r.due_date ?? 'N/A'}</td>
           <td>${r.date_of_return ?? 'N/A'}</td>
           <td>${statusBadge(r.status)}</td>
         `;
       }
 
-      // Action button listeners
       const acceptReq = tr.querySelector('.accept-btn');
       if (acceptReq) acceptReq.addEventListener('click', (e) => {
         e.stopPropagation();
         handleAcceptRequest(r.id);
+      });
+
+      const declineBtn = tr.querySelector('.decline-btn');
+      if (declineBtn) declineBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        handleDeclineRequest(r.id);
+      });
+
+      const releaseBtn = tr.querySelector('.release-btn');
+      if (releaseBtn) releaseBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        handleRelease(r.id);
+      });
+
+      const cancelBtn = tr.querySelector('.cancel-btn');
+      if (cancelBtn) cancelBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        handleCancelClaim(r.id);
       });
 
       const acceptRet = tr.querySelector('.return-btn');
@@ -178,7 +230,6 @@ async function loadRecords() {
   }
 }
 
-
 // Default to Items tab
 document.querySelector('[data-tab="items"]').click();
 
@@ -193,119 +244,87 @@ loadCounts();
 
 // ─── item card edit popup ────────────────────────────────────────────────────
 async function openItemEditPopup(itemId, itemName, displayName, isDeletable) {
-    const existing = document.getElementById('item-edit-overlay');
-    if (existing) existing.remove();
+  const existing = document.getElementById('item-edit-overlay');
+  if (existing) existing.remove();
 
-    const modal = document.createElement('div');
-    modal.id = 'item-edit-overlay';
-    modal.style.cssText = `
-        position:fixed; top:0; left:0; width:100%; height:100%;
-        background:rgba(0,0,0,0.3); display:flex;
-        justify-content:center; align-items:center; z-index:99;
-    `;
+  const modal = document.createElement('div');
+  modal.id = 'item-edit-overlay';
+  modal.style.cssText = `
+    position:fixed; top:0; left:0; width:100%; height:100%;
+    background:rgba(0,0,0,0.3); display:flex;
+    justify-content:center; align-items:center; z-index:99;
+  `;
 
-    modal.innerHTML = `
-        <div style="background:white; border-radius:12px; width:400px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.15);">
-            <div style="background:#282828; padding:14px 16px; display:flex; justify-content:space-between; align-items:center;">
-                <span style="color:white; font-size:14px; font-weight:500;">Edit Item</span>
-                <button id="item-edit-close" style="background:none; border:none; color:white; font-size:18px; cursor:pointer;">✕</button>
-            </div>
-            <div style="padding:20px; display:flex; flex-direction:column; gap:14px;">
-                <div>
-                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">Display Name</p>
-                    <input id="item-edit-name" style="width:100%; padding:9px 12px; border:1px solid #ddd; border-radius:8px; font-size:14px; box-sizing:border-box;"
-                        value="${displayName ?? ''}">
-                </div>
-                <div>
-                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">Photo</p>
-                    <input id="item-edit-pic" type="file" accept="image/*"
-                        style="width:100%; font-size:13px;">
-                </div>
-            </div>
-            <div style="padding:0 20px 20px; display:flex; gap:10px; justify-content:${isDeletable ? 'space-between' : 'flex-end'};">
-                ${isDeletable ? `<button id="item-delete-btn" style="padding:9px 20px; border-radius:8px; border:none; background:#991B1B; color:white; font-size:13px; cursor:pointer;">Delete Type</button>` : ''}
-                <div style="display:flex; gap:10px;">
-                    <button id="item-edit-cancel" style="padding:9px 20px; border-radius:8px; border:1px solid #ddd; background:white; font-size:13px; cursor:pointer;">Cancel</button>
-                    <button id="item-edit-save" style="padding:9px 20px; border-radius:8px; border:none; background:#282828; color:white; font-size:13px; cursor:pointer;">Save</button>
-                </div>
-            </div>
+  modal.innerHTML = `
+    <div style="background:white; border-radius:12px; width:400px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.15);">
+      <div style="background:#282828; padding:14px 16px; display:flex; justify-content:space-between; align-items:center;">
+        <span style="color:white; font-size:14px; font-weight:500;">Edit Item</span>
+        <button id="item-edit-close" style="background:none; border:none; color:white; font-size:18px; cursor:pointer;">✕</button>
+      </div>
+      <div style="padding:20px; display:flex; flex-direction:column; gap:14px;">
+        <div>
+          <p style="font-size:12px; color:#686868; margin-bottom:6px;">Display Name</p>
+          <input id="item-edit-name" style="width:100%; padding:9px 12px; border:1px solid #ddd; border-radius:8px; font-size:14px; box-sizing:border-box;"
+            value="${displayName ?? ''}">
         </div>
-    `;
+        <div>
+          <p style="font-size:12px; color:#686868; margin-bottom:6px;">Photo</p>
+          <input id="item-edit-pic" type="file" accept="image/*" style="width:100%; font-size:13px;">
+        </div>
+      </div>
+      <div style="padding:0 20px 20px; display:flex; gap:10px; justify-content:${isDeletable ? 'space-between' : 'flex-end'};">
+        ${isDeletable ? `<button id="item-delete-btn" style="padding:9px 20px; border-radius:8px; border:none; background:#991B1B; color:white; font-size:13px; cursor:pointer;">Delete Type</button>` : ''}
+        <div style="display:flex; gap:10px;">
+          <button id="item-edit-cancel" style="padding:9px 20px; border-radius:8px; border:1px solid #ddd; background:white; font-size:13px; cursor:pointer;">Cancel</button>
+          <button id="item-edit-save" style="padding:9px 20px; border-radius:8px; border:none; background:#282828; color:white; font-size:13px; cursor:pointer;">Save</button>
+        </div>
+      </div>
+    </div>
+  `;
 
-    document.body.appendChild(modal);
+  document.body.appendChild(modal);
 
-    document.getElementById('item-edit-close').addEventListener('click', () => modal.remove());
-    document.getElementById('item-edit-cancel').addEventListener('click', () => modal.remove());
-    modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
+  document.getElementById('item-edit-close').addEventListener('click', () => modal.remove());
+  document.getElementById('item-edit-cancel').addEventListener('click', () => modal.remove());
+  modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
 
-    // ── save ─────────────────────────────────────────────────────────────
-    document.getElementById('item-edit-save').addEventListener('click', async () => {
-        const formData = new FormData();
-        formData.append('displayName', document.getElementById('item-edit-name').value);
-        const picFile = document.getElementById('item-edit-pic').files[0];
-        if (picFile) formData.append('pic', picFile);
+  document.getElementById('item-edit-save').addEventListener('click', async () => {
+    const formData = new FormData();
+    formData.append('displayName', document.getElementById('item-edit-name').value);
+    const picFile = document.getElementById('item-edit-pic').files[0];
+    if (picFile) formData.append('pic', picFile);
 
-        const res = await fetch(`/api/editdelete/${itemId}/edit`, {
-            method: 'PUT',
-            body: formData
+    const res = await fetch(`/api/editdelete/${itemId}/edit`, { method: 'PUT', body: formData });
+    if (res.ok) { modal.remove(); loadItems(); }
+    else alert('Failed to update item.');
+  });
+
+  if (isDeletable) {
+    document.getElementById('item-delete-btn').addEventListener('click', () => {
+      if (!confirm(`Step 1 of 3: Are you sure you want to delete the type "${displayName}"?`)) return;
+      if (!confirm(`Step 2 of 3: This will permanently delete the table and ALL its data. Continue?`)) return;
+
+      const typed = prompt(`Step 3 of 3: Type "${itemName}" to confirm deletion:`);
+      if (typed !== itemName) { alert('Name did not match. Deletion cancelled.'); return; }
+
+      fetch(`/api/editdelete/${itemId}/delete`, { method: 'DELETE' })
+        .then(res => {
+          if (res.ok) { modal.remove(); loadItems(); }
+          else alert('Failed to delete type.');
         });
-
-        if (res.ok) {
-            modal.remove();
-            loadItems();
-        } else {
-            alert('Failed to update item.');
-        }
     });
-
-    // ── delete (3-step confirmation) ─────────────────────────────────────
-    if (isDeletable) {
-        document.getElementById('item-delete-btn').addEventListener('click', () => {
-            if (!confirm(`Step 1 of 3: Are you sure you want to delete the type "${displayName}"?`)) return;
-            if (!confirm(`Step 2 of 3: This will permanently delete the table and ALL its data. Continue?`)) return;
-
-            const typed = prompt(`Step 3 of 3: Type "${itemName}" to confirm deletion:`);
-            if (typed !== itemName) {
-                alert('Name did not match. Deletion cancelled.');
-                return;
-            }
-
-            fetch(`/api/editdelete/${itemId}/delete`, { method: 'DELETE' })
-                .then(res => {
-                    if (res.ok) {
-                        modal.remove();
-                        loadItems();
-                    } else {
-                        alert('Failed to delete type.');
-                    }
-                });
-        });
-    }
+  }
 }
-
 
 function switchTableHead(filter) {
-  document.getElementById('thead-request').style.display  = filter === 'request'  ? '' : 'none';
-  document.getElementById('thead-pending').style.display  = filter === 'pending'  ? '' : 'none';
-  document.getElementById('thead-returned').style.display = filter === 'returned' ? '' : 'none';
+  document.getElementById('thead-request').style.display     = filter === 'request'     ? '' : 'none';
+  document.getElementById('thead-tobeclaimed').style.display = filter === 'tobeclaimed' ? '' : 'none';
+  document.getElementById('thead-borrowed').style.display    = filter === 'borrowed'    ? '' : 'none';
+  document.getElementById('thead-pending').style.display     = filter === 'pending'     ? '' : 'none';
+  document.getElementById('thead-returned').style.display    = filter === 'returned'    ? '' : 'none';
 }
 
-
-async function handleAcceptRequest(recordId) {
-  if (!confirm('Accept this borrow request?')) return;
-  const res = await fetch(`/api/borrowaction/${recordId}/accept-request`, { method: 'POST' });
-  if (res.ok) { loadRecords(); loadCounts();  }
-  else alert('Failed to accept request.');
-}
-
-async function handleAcceptReturn(recordId) {
-  if (!confirm('Confirm return of this item?')) return;
-  const res = await fetch(`/api/borrowaction/${recordId}/accept-return`, { method: 'POST' });
-  if (res.ok) { loadRecords(); loadCounts(); loadItems(); }
-  else alert('Failed to accept return.');
-}
-
-
+// ─── Accept Request popup ────────────────────────────────────────────────────
 async function handleAcceptRequest(borrowId) {
   const res = await fetch(`/api/borrowaction/${borrowId}/available-items`);
   if (!res.ok) { alert('Failed to load available items.'); return; }
@@ -329,10 +348,9 @@ async function handleAcceptRequest(borrowId) {
         <button id="ar-close" style="background:none; border:none; color:white; font-size:18px; cursor:pointer;">✕</button>
       </div>
       <div style="padding:20px; display:flex; flex-direction:column; gap:14px;">
-
         <div>
           <p style="font-size:12px; color:#686868; margin-bottom:4px;">
-            Select Items (Tags) 
+            Select Items (Tags)
             <span style="color:#999;">— requested: ${data.quantity}, available: ${data.items.length}</span>
           </p>
           <div id="ar-selected-tags" style="display:flex; flex-wrap:wrap; gap:6px; min-height:32px; margin-bottom:8px;"></div>
@@ -340,13 +358,16 @@ async function handleAcceptRequest(borrowId) {
             style="width:100%; padding:9px 12px; border:1px solid #ddd; border-radius:8px; font-size:14px; box-sizing:border-box;">
           <div id="ar-dropdown" style="border:1px solid #ddd; border-top:none; border-radius:0 0 8px 8px; max-height:160px; overflow-y:auto; display:none;"></div>
         </div>
-
         <div>
           <p style="font-size:12px; color:#686868; margin-bottom:6px;">Released By</p>
           <input id="ar-released-by" placeholder="Enter full name..."
             style="width:100%; padding:9px 12px; border:1px solid #ddd; border-radius:8px; font-size:14px; box-sizing:border-box;">
         </div>
-
+        <div>
+          <p style="font-size:12px; color:#686868; margin-bottom:6px;">Due Date</p>
+          <input id="ar-due-date" type="date"
+            style="width:100%; padding:9px 12px; border:1px solid #ddd; border-radius:8px; font-size:14px; box-sizing:border-box;">
+        </div>
       </div>
       <div style="padding:0 20px 20px; display:flex; gap:10px; justify-content:flex-end;">
         <button id="ar-cancel" style="padding:9px 20px; border-radius:8px; border:1px solid #ddd; background:white; font-size:13px; cursor:pointer;">Cancel</button>
@@ -357,12 +378,12 @@ async function handleAcceptRequest(borrowId) {
 
   document.body.appendChild(modal);
 
-  const searchInput   = document.getElementById('ar-search');
-  const dropdown      = document.getElementById('ar-dropdown');
-  const selectedTags  = document.getElementById('ar-selected-tags');
-  const maxSelect     = data.quantity;
-  const allItems      = data.items;
-  let selectedIds     = []; // { id, tag }
+  const searchInput  = document.getElementById('ar-search');
+  const dropdown     = document.getElementById('ar-dropdown');
+  const selectedTags = document.getElementById('ar-selected-tags');
+  const maxSelect    = data.quantity;
+  const allItems     = data.items;
+  let selectedIds    = [];
 
   function renderTags() {
     selectedTags.innerHTML = '';
@@ -426,24 +447,50 @@ async function handleAcceptRequest(borrowId) {
     if (selectedIds.length === 0) { alert('Please select at least one item.'); return; }
     const releasedBy = document.getElementById('ar-released-by').value.trim();
     if (!releasedBy) { alert('Please enter the name of who is releasing.'); return; }
+    const dueDate = document.getElementById('ar-due-date').value;
+    if (!dueDate) { alert('Please set a due date.'); return; }
 
     const res = await fetch(`/api/borrowaction/${borrowId}/accept-request`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         itemIds: selectedIds.map(i => i.id),
-        releasedBy
+        releasedBy,
+        dueDate
       })
     });
 
-    if (res.ok) {
-      modal.remove();
-      loadRecords();
-      loadCounts();
-    } else {
-      alert('Failed to accept request.');
-    }
+    if (res.ok) { modal.remove(); loadRecords(); loadCounts(); }
+    else alert('Failed to accept request.');
   });
+}
+
+async function handleDeclineRequest(borrowId) {
+  if (!confirm('Decline this request? This cannot be undone.')) return;
+  const res = await fetch(`/api/borrowaction/${borrowId}/decline-request`, { method: 'POST' });
+  if (res.ok) { loadRecords(); loadCounts(); }
+  else alert('Failed to decline request.');
+}
+
+async function handleRelease(recordId) {
+  if (!confirm('Confirm release — mark this item as borrowed?')) return;
+  const res = await fetch(`/api/borrowaction/${recordId}/release`, { method: 'POST' });
+  if (res.ok) { loadRecords(); loadCounts(); }
+  else alert('Failed to release item.');
+}
+
+async function handleCancelClaim(recordId) {
+  if (!confirm('Cancel this claim? Tags will be returned to available and the request will go back to pending.')) return;
+  const res = await fetch(`/api/borrowaction/${recordId}/cancel-claim`, { method: 'POST' });
+  if (res.ok) { loadRecords(); loadCounts(); loadItems(); }
+  else alert('Failed to cancel claim.');
+}
+
+async function handleAcceptReturn(recordId) {
+  if (!confirm('Confirm return of this item?')) return;
+  const res = await fetch(`/api/borrowaction/${recordId}/accept-return`, { method: 'POST' });
+  if (res.ok) { loadRecords(); loadCounts(); loadItems(); }
+  else alert('Failed to accept return.');
 }
 
 /*
