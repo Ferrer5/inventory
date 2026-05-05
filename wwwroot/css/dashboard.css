@@ -79,29 +79,54 @@ p {
      1px  1px 0 black;
 }
 
-#side-bar {
+
+
+  
+.sidebar {
+  width: 60px;
+  flex-shrink: 0;
+  box-shadow: 2px 0 5px rgba(0, 0, 0, 0.2);
+  padding-top: 32px;
   display: flex;
+  min-height:100vh;
   flex-direction: column;
-  gap: var(--gap3);
-  box-shadow: 2px 0 10px rgba(0, 0, 0, 0.05);
-  min-height: 100vh;
-  padding:32px 12px 0 12px;
-  margin-top: 16px;
-  
-  
+  align-items: center;
+  gap: 16px;
 }
 
 #background-sidebar {
   position: fixed;
-  margin-top: 43px;
+  margin-top: 50px;
   z-index: 200;
   background:#ffffff;
 }
 
-#side-bar img {
+.nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.nav-btn:hover {
+  background: #f0f0f0;
+}
+
+.nav-btn.active-nav {
+  border: 2px solid #C5C3C3;
+  background: #fafafa;
+}
+
+.nav-btn img {
   height: 24px;
   width: 24px;
+  flex-shrink: 0;
+  display: block;
 }
+
 
 #container {
   display: flex;
@@ -140,7 +165,7 @@ p {
   gap: 16px;
   padding: 8px;
   margin-top: 58px;
-  margin-left: 57px;
+  margin-left: 67px;
   width: 100%;          /* add this */
   box-sizing: border-box; /* add this so padding doesn't cause overflow */
 }

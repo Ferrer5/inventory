@@ -1,12 +1,15 @@
 <!DOCTYPE html>
 <html lang="en">
+  
 <head>
   <meta charset="UTF-8">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Unit</title>
+  <link rel="icon" type="png" src="~/img/logo1.png">
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="~/css/unit.css">
-</head>
+    <title>Document</title>
+  </head>
 <body>
 
   <!-- ── HEADER (from dashboard) ─────────────────────────────────────────── -->
@@ -26,16 +29,20 @@
 
     <!-- ── SIDEBAR (from dashboard) ──────────────────────────────────────── -->
     <div id="background-sidebar">
-      <div id="side-bar">
-        <img src="https://cdn-icons-png.flaticon.com/512/1828/1828765.png" alt="dashboard"
-             onclick="window.location.href='/Home/dashboard'">
-        <img src="https://cdn-icons-png.flaticon.com/512/9741/9741124.png" alt="full-list"
-             onclick="window.location.href='/Home/fulllist'">
-        <img src="https://cdn-icons-png.flaticon.com/512/3576/3576777.png" alt="unit"
-             onclick="window.location.href='/Home/unit'">
-        <img src="https://cdn-icons-png.flaticon.com/512/16989/16989698.png" alt="borrow"
-             onclick="window.location.href='/Home/borrow'">
+      <nav class="sidebar">
+      <div class="nav-btn">
+        <img src="https://cdn-icons-png.flaticon.com/512/1828/1828765.png" alt="Dashboard" onclick="window.location.href='/Home/dashboard'">
       </div>
+      <div class="nav-btn">
+        <img src="https://cdn-icons-png.flaticon.com/512/9741/9741124.png" alt="Full List" onclick="window.location.href='/Home/fulllist'">
+      </div>
+      <div class="nav-btn active-nav">
+        <img src="https://cdn-icons-png.flaticon.com/512/3576/3576777.png" alt="Unit" onclick="window.location.href='/Home/unit'">
+      </div>
+      <div class="nav-btn">
+        <img src="https://cdn-icons-png.flaticon.com/512/16989/16989698.png" alt="Borrow" onclick="window.location.href='/Home/borrow'">
+      </div>
+    </nav>
     </div>
     <!-- ── END SIDEBAR ────────────────────────────────────────────────────── -->
 
