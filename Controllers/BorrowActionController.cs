@@ -39,14 +39,10 @@ public class BorrowActionController : ControllerBase
 
         var tableName = SanitizeTableName(borrowList.Name!);
 
-         var isPcSet = borrowList.Name?.ToLower() == "pc_set";
-
         #pragma warning disable EF1002
         var items = await _context.Database
             .SqlQueryRaw<DynamicItemDto>(
-                isPcSet
-                    ? $"SELECT id, tags as tag FROM `units` WHERE status_id = 2"
-                    : $"SELECT id, tag FROM `{tableName}` WHERE status_id = 2"
+                $"SELECT id, tag FROM `{tableName}` WHERE status_id = 2"
             )
             .ToListAsync();
         #pragma warning restore EF1002
@@ -111,8 +107,9 @@ public class BorrowActionController : ControllerBase
             });
         }
 
-        // Update quantity and borrow status
-        borrow.Quantity = dto.ItemIds.Count;
+        // Update quantity, due date, and borrow status
+        borrow.Quantity   = dto.ItemIds.Count;
+        borrow.Duedate    = dto.DueDate;
         borrow.Borrowstatus = 6;
 
         await _context.SaveChangesAsync();
@@ -125,16 +122,16 @@ public class BorrowActionController : ControllerBase
     {
         var record = await _context.Records
             .Include(r => r.Borrow)
-            .Include(r => r.RecordItems)
             .FirstOrDefaultAsync(r => r.Id == recordId);
         if (record == null) return NotFound();
+
         var borrowId = record.Borrow!.Id;
         var recordItems = await _context.RecordItems
-        .Where(ri => ri.RecordId == borrowId)
-        .ToListAsync();
+            .Where(ri => ri.RecordId == borrowId)
+            .ToListAsync();
 
         // Revert each tag back to available (status_id = 2)
-        foreach (var ri in record.RecordItems)
+        foreach (var ri in recordItems)
         {
             #pragma warning disable EF1002
             var tableName = SanitizeTableName(ri.TableName);
@@ -162,16 +159,16 @@ public class BorrowActionController : ControllerBase
     {
         var record = await _context.Records
             .Include(r => r.Borrow)
-            .Include(r => r.RecordItems)
-            .FirstOrDefaultAsync(r => r.Id == recordId);    
+            .FirstOrDefaultAsync(r => r.Id == recordId);
         if (record == null) return NotFound();
+
         var borrowId = record.Borrow!.Id;
         var recordItems = await _context.RecordItems
-        .Where(ri => ri.RecordId == borrowId)
-        .ToListAsync();
+            .Where(ri => ri.RecordId == borrowId)
+            .ToListAsync();
 
         // Mark each tag as borrowed (status_id = 4)
-        foreach (var ri in record.RecordItems)
+        foreach (var ri in recordItems)
         {
             #pragma warning disable EF1002
             var tableName = SanitizeTableName(ri.TableName);
@@ -192,6 +189,7 @@ public class BorrowActionController : ControllerBase
         return Ok();
     }
 
+    // POST: /api/borrowaction/{recordId}/cancel-claim
     [HttpPost("{recordId}/cancel-claim")]
     public async Task<IActionResult> CancelClaim(int recordId)
     {
@@ -200,7 +198,6 @@ public class BorrowActionController : ControllerBase
             .FirstOrDefaultAsync(r => r.Id == recordId);
         if (record == null) return NotFound();
 
-        // Load record_items by borrow.id (which is stored as record_id)
         var borrowId = record.Borrow!.Id;
         var recordItems = await _context.RecordItems
             .Where(ri => ri.RecordId == borrowId)
@@ -240,9 +237,6 @@ public class BorrowActionController : ControllerBase
             .FirstOrDefaultAsync(b => b.Id == borrowId);
         if (borrow == null) return NotFound();
 
-        var declinedStatus = await _context.Bstatuses
-            .FirstOrDefaultAsync(s => s.Sts.ToLower() == "reserved");
-        // Just delete the borrow row entirely
         _context.Borrows.Remove(borrow);
 
         await _context.SaveChangesAsync();
@@ -260,4 +254,5 @@ public class AcceptRequestDto
 {
     public List<int> ItemIds { get; set; } = new();
     public string? ReleasedBy { get; set; }
+    public DateTime? DueDate { get; set; }
 }

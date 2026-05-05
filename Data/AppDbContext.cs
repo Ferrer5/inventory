@@ -975,7 +975,7 @@ public partial class AppDbContext : DbContext
                 .HasColumnName("status_id");
             entity.Property(e => e.Tags)
                 .HasMaxLength(255)
-                .HasColumnName("tags");
+                .HasColumnName("tag");
 
             entity.HasOne(d => d.FromNavigation).WithMany(p => p.Units)
                 .HasForeignKey(d => d.From)

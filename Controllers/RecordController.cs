@@ -78,7 +78,7 @@ public class RecordController : ControllerBase
                              from item in itemJoin.DefaultIfEmpty()
                              join yas in _context.Yands on (s != null ? s.Yearandsection ?? 0 : 0) equals yas.Id into yasJoin
                              from yas in yasJoin.DefaultIfEmpty()
-                             where sts.Sts.ToLower() == "to be claimed"
+                             where sts.Sts.ToLower() == "tobeclaimed"
                              orderby r.Dateissued descending
                              select new
                              {
@@ -234,7 +234,7 @@ public class RecordController : ControllerBase
         return Ok(new
         {
             request     = requestCount,
-            tobeclaimed = recordCounts.Count(s => s == "to be claimed"),
+            tobeclaimed = recordCounts.Count(s => s == "tobeclaimed"),
             borrowed    = recordCounts.Count(s => s == "borrowed"),
             pending     = recordCounts.Count(s => s == "returnpending"),
             returned    = recordCounts.Count(s => s == "returned")

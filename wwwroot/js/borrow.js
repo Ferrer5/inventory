@@ -88,11 +88,11 @@ async function loadCounts() {
     const response = await fetch('/api/record/counts');
     const data = await response.json();
     document.getElementById('count-records').textContent = data.request + data.tobeclaimed + data.borrowed + data.pending + data.returned;
-    document.getElementById('fc-request').textContent    = data.request;
+    document.getElementById('fc-request').textContent     = data.request;
     document.getElementById('fc-tobeclaimed').textContent = data.tobeclaimed;
-    document.getElementById('fc-borrowed').textContent   = data.borrowed;
-    document.getElementById('fc-pending').textContent    = data.pending;
-    document.getElementById('fc-returned').textContent   = data.returned;
+    document.getElementById('fc-borrowed').textContent    = data.borrowed;
+    document.getElementById('fc-pending').textContent     = data.pending;
+    document.getElementById('fc-returned').textContent    = data.returned;
   } catch (e) {
     console.error('Failed to load counts:', e);
   }
@@ -193,7 +193,6 @@ async function loadRecords() {
         `;
       }
 
-      // Action button listeners
       const acceptReq = tr.querySelector('.accept-btn');
       if (acceptReq) acceptReq.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -364,6 +363,11 @@ async function handleAcceptRequest(borrowId) {
           <input id="ar-released-by" placeholder="Enter full name..."
             style="width:100%; padding:9px 12px; border:1px solid #ddd; border-radius:8px; font-size:14px; box-sizing:border-box;">
         </div>
+        <div>
+          <p style="font-size:12px; color:#686868; margin-bottom:6px;">Due Date</p>
+          <input id="ar-due-date" type="date"
+            style="width:100%; padding:9px 12px; border:1px solid #ddd; border-radius:8px; font-size:14px; box-sizing:border-box;">
+        </div>
       </div>
       <div style="padding:0 20px 20px; display:flex; gap:10px; justify-content:flex-end;">
         <button id="ar-cancel" style="padding:9px 20px; border-radius:8px; border:1px solid #ddd; background:white; font-size:13px; cursor:pointer;">Cancel</button>
@@ -443,11 +447,17 @@ async function handleAcceptRequest(borrowId) {
     if (selectedIds.length === 0) { alert('Please select at least one item.'); return; }
     const releasedBy = document.getElementById('ar-released-by').value.trim();
     if (!releasedBy) { alert('Please enter the name of who is releasing.'); return; }
+    const dueDate = document.getElementById('ar-due-date').value;
+    if (!dueDate) { alert('Please set a due date.'); return; }
 
     const res = await fetch(`/api/borrowaction/${borrowId}/accept-request`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ itemIds: selectedIds.map(i => i.id), releasedBy })
+      body: JSON.stringify({
+        itemIds: selectedIds.map(i => i.id),
+        releasedBy,
+        dueDate
+      })
     });
 
     if (res.ok) { modal.remove(); loadRecords(); loadCounts(); }
