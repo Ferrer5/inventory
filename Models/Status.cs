@@ -11,11 +11,8 @@ public partial class Status
 
     public virtual ICollection<Avr> Avrs { get; set; } = new List<Avr>();
 
-    public virtual ICollection<DefectiveList> DefectiveLists { get; set; } = new List<DefectiveList>();
 
     public virtual ICollection<Hdmi> Hdmis { get; set; } = new List<Hdmi>();
-
-    public virtual ICollection<Information> Information { get; set; } = new List<Information>();
 
     public virtual ICollection<Keyboard> Keyboards { get; set; } = new List<Keyboard>();
 

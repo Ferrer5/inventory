@@ -282,8 +282,28 @@ public class ActionController : ControllerBase
 
         return Ok(new { message = "Item updated successfully." });
     }
-}
 
+    [HttpPost("defect-info")]
+    public async Task<IActionResult> AddDefectInfo([FromBody] DefectInfoDto dto)
+    {
+        using var connection = new MySqlConnection(_connStr);
+        await connection.OpenAsync();
+
+        var cmd = new MySqlCommand(@"
+            INSERT INTO defective_info (date, text, type, itemid)
+            VALUES (@date, @text, @type, @itemid)", connection);
+
+        cmd.Parameters.AddWithValue("@date", dto.Date);
+        cmd.Parameters.AddWithValue("@text", dto.Text);
+        cmd.Parameters.AddWithValue("@type", dto.Type);
+        cmd.Parameters.AddWithValue("@itemid", dto.ItemId);
+
+        await cmd.ExecuteNonQueryAsync();
+        return Ok();
+    }
+
+
+}
 public class EditItemDto
 {
     public string? Tag { get; set; }
@@ -292,4 +312,12 @@ public class EditItemDto
     public int? BuildingId { get; set; }
     public int? RoomId { get; set; }
     public int? FromId { get; set; }
+}
+
+public class DefectInfoDto
+{
+    public DateTime Date   { get; set; }
+    public string   Text   { get; set; } = "";
+    public string   Type   { get; set; } = "";  // table name e.g. "avr", "hdmi"
+    public int      ItemId { get; set; }
 }

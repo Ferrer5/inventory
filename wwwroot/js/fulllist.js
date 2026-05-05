@@ -441,30 +441,155 @@ const select_item_box = document.getElementById("add-asset-select");
         document.getElementById("edit-cancel-btn").addEventListener("click", () => modal.remove());
         modal.addEventListener("click", (e) => { if (e.target === modal) modal.remove(); });
 
-        document.getElementById("edit-save-btn").addEventListener("click", async () => {
-            const payload = {
-                tag: document.getElementById("edit-tag").value,
-                serial: document.getElementById("edit-serial").value,
-                buildingId: parseInt(modal.querySelector("#edit-building-dropdown .edit-dropdown-id").value) || null,
-                roomId: parseInt(modal.querySelector("#edit-room-dropdown .edit-dropdown-id").value) || null,
-                fromId: parseInt(modal.querySelector("#edit-from-dropdown .edit-dropdown-id").value) || null,
-                status: document.getElementById("edit-status").value
-            };
+       document.getElementById("edit-save-btn").addEventListener("click", async () => {
+            const selectedStatus = document.getElementById("edit-status").value;
 
-            const res = await fetch(`/api/action/edit/${entry.type_key}/${entry.id}`, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload)
-            });
-
-            if (res.ok) {
-                modal.remove();
-                await loadData();
-            } else {
-                alert("Failed to update item.");
+            if (selectedStatus === "defect") {
+                // hide edit modal, show defect remarks popup
+                openDefectRemarks(entry, modal);
+                return;
             }
+            await saveEdit(entry, modal);
         });
     }
+
+    function openDefectRemarks(entry, editModal) {
+    const existing = document.getElementById("defect-remarks-overlay");
+    if (existing) existing.remove();
+
+    const now = new Date();
+    const localDate = now.toLocaleDateString("en-CA"); // YYYY-MM-DD
+
+    const popup = document.createElement("div");
+    popup.id = "defect-remarks-overlay";
+    popup.style.cssText = `
+        position:fixed; top:0; left:0; width:100%; height:100%;
+        background:rgba(0,0,0,0.4); display:flex;
+        justify-content:center; align-items:center; z-index:100;
+    `;
+
+    popup.innerHTML = `
+        <div style="background:white; border-radius:12px; width:380px;
+                    box-shadow:0 8px 24px rgba(0,0,0,0.18); overflow:hidden;">
+            <div style="background:#991B1B; padding:14px 16px; display:flex;
+                        justify-content:space-between; align-items:center;">
+                <span style="color:white; font-size:14px; font-weight:500;">
+                    Mark as Defect
+                </span>
+                <button id="defect-close-btn"
+                        style="background:none; border:none; color:white;
+                               font-size:18px; cursor:pointer;">✕</button>
+            </div>
+            <div style="padding:20px; display:flex; flex-direction:column; gap:14px;">
+                <div>
+                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">Item</p>
+                    <p style="font-size:13px; font-weight:500; color:#282828;">
+                        ${escapeHtml(entry.tag)} — ${escapeHtml(entry.category)}
+                    </p>
+                </div>
+                <div>
+                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">Date</p>
+                    <p style="font-size:13px; color:#282828;">${localDate}</p>
+                </div>
+                <div>
+                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">
+                        Remarks <span style="color:#991B1B;">*</span>
+                    </p>
+                    <textarea id="defect-remarks-text"
+                        style="width:100%; height:90px; border:1px solid #ddd;
+                               border-radius:8px; padding:10px; font-size:13px;
+                               resize:none; font-family:inherit; box-sizing:border-box;"
+                        placeholder="Describe the defect..."></textarea>
+                    <p id="defect-remarks-error"
+                       style="color:#991B1B; font-size:11px; margin-top:4px; display:none;">
+                        Remarks is required.
+                    </p>
+                </div>
+            </div>
+            <div style="padding:0 20px 20px; display:flex; gap:10px; justify-content:flex-end;">
+                <button id="defect-back-btn"
+                        style="padding:9px 20px; border-radius:8px; border:1px solid #ddd;
+                               background:white; font-size:13px; cursor:pointer;">
+                    Back
+                </button>
+                <button id="defect-confirm-btn"
+                        style="padding:9px 20px; border-radius:8px; border:none;
+                               background:#991B1B; color:white; font-size:13px; cursor:pointer;">
+                    Confirm Defect
+                </button>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(popup);
+
+    document.getElementById("defect-close-btn").addEventListener("click", () => {
+        popup.remove();
+        // don't remove editModal — user might want to change status
+    });
+
+    document.getElementById("defect-back-btn").addEventListener("click", () => {
+        popup.remove();
+        // edit modal stays open
+    });
+
+    document.getElementById("defect-confirm-btn").addEventListener("click", async () => {
+        const remarks = document.getElementById("defect-remarks-text").value.trim();
+        if (!remarks) {
+            document.getElementById("defect-remarks-error").style.display = "block";
+            return;
+        }
+
+        // 1. Save the edit (status → defect)
+        const editSaved = await saveEdit(entry, editModal);
+        if (!editSaved) { popup.remove(); return; }
+
+        // 2. Insert defective_info row
+        const defectRes = await fetch("/api/action/defect-info", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                date:   now.toISOString(),
+                text:   remarks,
+                type:   entry.type_key,   // table name e.g. "avr"
+                itemId: entry.id
+            })
+        });
+
+        if (!defectRes.ok) {
+            alert("Item status updated but failed to save defect remarks.");
+        }
+
+        popup.remove();
+        await loadData();
+    });
+}
+
+// extracted save logic so both paths can call it
+async function saveEdit(entry, modal) {
+    const payload = {
+        tag:        document.getElementById("edit-tag").value,
+        serial:     document.getElementById("edit-serial").value,
+        buildingId: parseInt(modal.querySelector("#edit-building-dropdown .edit-dropdown-id").value) || null,
+        roomId:     parseInt(modal.querySelector("#edit-room-dropdown .edit-dropdown-id").value) || null,
+        fromId:     parseInt(modal.querySelector("#edit-from-dropdown .edit-dropdown-id").value) || null,
+        status:     document.getElementById("edit-status").value
+    };
+
+    const res = await fetch(`/api/action/edit/${entry.type_key}/${entry.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) {
+        alert("Failed to update item.");
+        return false;
+    }
+
+    modal.remove();
+    return true;
+}
 
     // ─── add item / unit ─────────────────────────────────────────────────────────
     async function makeform(type) {
