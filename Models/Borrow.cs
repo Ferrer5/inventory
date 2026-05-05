@@ -19,7 +19,7 @@ public partial class Borrow
 
     public DateTime? Duedate { get; set; }
 
-    public string? Tag { get; set; }
+    public int? RecordId { get; set; }
 
     public virtual Bstatus? BorrowstatusNavigation { get; set; }
 

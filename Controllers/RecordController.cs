@@ -20,7 +20,7 @@ public class RecordController : ControllerBase
     {
         var filterLower = filter.ToLower();
 
-        // ── REQUEST tab: query borrow directly (no record row exists yet) ──────
+        // ── REQUEST tab ───────────────────────────────────────────────────────
         if (filterLower == "request")
         {
             var raw = await (from b in _context.Borrows
@@ -57,13 +57,16 @@ public class RecordController : ControllerBase
                 released_by    = (string?)null,
                 date_issued    = (string?)null,
                 date_of_return = (string?)null,
+                due_date       = (string?)null,
+                date_created   = r.date_created.ToString("yyyy-MM-dd"),
                 year_group     = (int?)r.date_created.Year,
                 status         = "reserved"
             });
 
             return Ok(records);
         }
-        // ── TO BE CLAIMED tab ─────────────────────────────────────────────────────
+
+        // ── TO BE CLAIMED tab ─────────────────────────────────────────────────
         if (filterLower == "tobeclaimed")
         {
             var raw = await (from b in _context.Borrows
@@ -75,7 +78,7 @@ public class RecordController : ControllerBase
                              from item in itemJoin.DefaultIfEmpty()
                              join yas in _context.Yands on (s != null ? s.Yearandsection ?? 0 : 0) equals yas.Id into yasJoin
                              from yas in yasJoin.DefaultIfEmpty()
-                             where sts.Sts.ToLower() == "tobeclaimed"
+                             where sts.Sts.ToLower() == "to be claimed"
                              orderby r.Dateissued descending
                              select new
                              {
@@ -86,7 +89,8 @@ public class RecordController : ControllerBase
                                  issued_item  = item != null ? item.DisplayName ?? item.Name : null,
                                  quantity     = b.Quantity,
                                  released_by  = r.Releasedby,
-                                 date_issued  = r.Dateissued
+                                 date_issued  = r.Dateissued,
+                                 due_date     = b.Duedate
                              })
                             .AsNoTracking()
                             .ToListAsync();
@@ -102,6 +106,8 @@ public class RecordController : ControllerBase
                 r.released_by,
                 date_issued    = r.date_issued?.ToString("yyyy-MM-dd"),
                 date_of_return = (string?)null,
+                due_date       = r.due_date?.ToString("yyyy-MM-dd"),
+                date_created   = (string?)null,
                 year_group     = (int?)r.date_issued?.Year,
                 status         = "tobeclaimed"
             });
@@ -109,7 +115,7 @@ public class RecordController : ControllerBase
             return Ok(records);
         }
 
-        // ── BORROWED tab ──────────────────────────────────────────────────────────
+        // ── BORROWED tab ──────────────────────────────────────────────────────
         if (filterLower == "borrowed")
         {
             var raw = await (from b in _context.Borrows
@@ -132,7 +138,8 @@ public class RecordController : ControllerBase
                                  issued_item  = item != null ? item.DisplayName ?? item.Name : null,
                                  quantity     = b.Quantity,
                                  released_by  = r.Releasedby,
-                                 date_issued  = r.Dateissued
+                                 date_issued  = r.Dateissued,
+                                 due_date     = b.Duedate
                              })
                             .AsNoTracking()
                             .ToListAsync();
@@ -148,6 +155,8 @@ public class RecordController : ControllerBase
                 r.released_by,
                 date_issued    = r.date_issued?.ToString("yyyy-MM-dd"),
                 date_of_return = (string?)null,
+                due_date       = r.due_date?.ToString("yyyy-MM-dd"),
+                date_created   = (string?)null,
                 year_group     = (int?)r.date_issued?.Year,
                 status         = "borrowed"
             });
@@ -155,7 +164,7 @@ public class RecordController : ControllerBase
             return Ok(records);
         }
 
-        // ── PENDING tab: borrowed + returnpending ─────────────────────────────
+        // ── PENDING tab: returnpending ────────────────────────────────────────
         // ── RETURNED tab: returned ────────────────────────────────────────────
         var rawRecords = await (from r in _context.Records
                          join b in _context.Borrows on r.Borrowid equals b.Id
@@ -181,6 +190,7 @@ public class RecordController : ControllerBase
                              released_by  = r.Releasedby,
                              date_issued  = r.Dateissued,
                              date_return  = r.Datereturned,
+                             due_date     = b.Duedate,
                              status       = sts.Sts
                          })
                         .AsNoTracking()
@@ -197,6 +207,8 @@ public class RecordController : ControllerBase
             r.released_by,
             date_issued    = r.date_issued?.ToString("yyyy-MM-dd"),
             date_of_return = r.date_return?.ToString("yyyy-MM-dd"),
+            due_date       = r.due_date?.ToString("yyyy-MM-dd"),
+            date_created   = (string?)null,
             year_group     = (int?)r.date_issued?.Year,
             r.status
         });
@@ -221,12 +233,11 @@ public class RecordController : ControllerBase
 
         return Ok(new
         {
-            request      = requestCount,
-            tobeclaimed  = recordCounts.Count(s => s == "tobeclaimed"),
-            borrowed     = recordCounts.Count(s => s == "borrowed"),
-            pending      = recordCounts.Count(s => s == "returnpending"),
-            returned     = recordCounts.Count(s => s == "returned")
+            request     = requestCount,
+            tobeclaimed = recordCounts.Count(s => s == "to be claimed"),
+            borrowed    = recordCounts.Count(s => s == "borrowed"),
+            pending     = recordCounts.Count(s => s == "returnpending"),
+            returned    = recordCounts.Count(s => s == "returned")
         });
     }
 }
-//check test

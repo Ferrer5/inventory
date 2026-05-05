@@ -173,12 +173,12 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.Quantity)
                 .HasColumnType("int(11)")
                 .HasColumnName("quantity");
-            entity.Property(e => e.Studentid)
-                .HasColumnType("int(11)")
+            entity.Property(e => e.Studentid)   
+                .HasColumnType("int(11)")   
                 .HasColumnName("studentid");
-            entity.Property(e => e.Tag)
-                .HasMaxLength(255)
-                .HasColumnName("tag");
+            entity.Property(e => e.RecordId)
+                .HasColumnType("int(11)")
+                .HasColumnName("record_id");
 
             entity.HasOne(d => d.BorrowstatusNavigation).WithMany(p => p.Borrows)
                 .HasForeignKey(d => d.Borrowstatus)

@@ -130,7 +130,11 @@ async function loadRecords() {
           <td>${r.year_section ?? 'N/A'}</td>
           <td>${r.issued_item ?? 'N/A'}</td>
           <td>${r.quantity ?? 'N/A'}</td>
-          <td><button class="action-btn accept-btn" data-id="${r.id}">Accept Request</button></td>
+          <td>
+            <button class="action-btn accept-btn" data-id="${r.id}">Accept Request</button>
+            <button class="action-btn cancel-btn" data-id="${r.id}">Decline</button>
+          </td>
+
         `;
         } else if (activeFilter === 'pending') {
           const isReturnPending = (r.status ?? '').toLowerCase() === 'returnpending';
@@ -157,7 +161,10 @@ async function loadRecords() {
             <td>${r.issued_item ?? 'N/A'}</td>
             <td>${r.quantity ?? 'N/A'}</td>
             <td>${r.released_by ?? 'N/A'}</td>
-            <td><button class="action-btn release-btn" data-id="${r.id}">Release</button></td>
+            <td>
+              <button class="action-btn release-btn" data-id="${r.id}">Release</button>
+              <button class="action-btn cancel-btn" data-id="${r.id}">Cancel</button>
+            </td>
           `;
         }
         
@@ -190,6 +197,13 @@ async function loadRecords() {
       if (acceptReq) acceptReq.addEventListener('click', (e) => {
         e.stopPropagation();
         handleAcceptRequest(r.id);
+      });
+
+      
+      const cancelBtn = tr.querySelector('.cancel-btn');
+      if (cancelBtn) cancelBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        handleCancelClaim(r.id);
       });
 
       const acceptRet = tr.querySelector('.return-btn');
@@ -485,6 +499,26 @@ async function handleAcceptRequest(borrowId) {
       alert('Failed to accept request.');
     }
   });
+}
+
+async function handleCancelClaim(recordId) {
+  if (!confirm('Cancel this claim? Tags will be returned to available and the request will go back to pending.')) return;
+  const res = await fetch(`/api/borrowaction/${recordId}/cancel-claim`, { method: 'POST' });
+  if (res.ok) { loadRecords(); loadCounts(); loadItems(); }
+  else alert('Failed to cancel claim.');
+}
+
+const declineBtn = tr.querySelector('.cancel-btn');
+if (declineBtn) declineBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  handleDeclineRequest(r.id);
+});
+
+async function handleDeclineRequest(borrowId) {
+  if (!confirm('Decline this request? This cannot be undone.')) return;
+  const res = await fetch(`/api/borrowaction/${borrowId}/decline-request`, { method: 'POST' });
+  if (res.ok) { loadRecords(); loadCounts(); }
+  else alert('Failed to decline request.');
 }
 
 /*

@@ -39,10 +39,14 @@ public class BorrowActionController : ControllerBase
 
         var tableName = SanitizeTableName(borrowList.Name!);
 
+         var isPcSet = borrowList.Name?.ToLower() == "pc_set";
+
         #pragma warning disable EF1002
         var items = await _context.Database
             .SqlQueryRaw<DynamicItemDto>(
-                $"SELECT id, tag FROM `{tableName}` WHERE status_id = 2"
+                isPcSet
+                    ? $"SELECT id, tags as tag FROM `units` WHERE status_id = 2"
+                    : $"SELECT id, tag FROM `{tableName}` WHERE status_id = 2"
             )
             .ToListAsync();
         #pragma warning restore EF1002
@@ -77,11 +81,15 @@ public class BorrowActionController : ControllerBase
         foreach (var itemId in dto.ItemIds)
         {
             await _context.Database.ExecuteSqlRawAsync(
-                $"UPDATE `{tableName}` SET status_id = 6 WHERE id = @itemId",
+                $"UPDATE `{tableName}` SET status_id = 4 WHERE id = @itemId",
                 new MySqlParameter("@itemId", itemId)
             );
         }
         #pragma warning restore EF1002
+
+        // Set borrow.record_id = borrow.id as the grouping key
+        borrow.RecordId = borrowId;
+        await _context.SaveChangesAsync(); // save record_id to borrow first so FK is satisfied
 
         // Create record row
         var record = new Record
@@ -91,28 +99,21 @@ public class BorrowActionController : ControllerBase
             Releasedby = dto.ReleasedBy
         };
         _context.Records.Add(record);
-        await _context.SaveChangesAsync(); // save to get record.Id
 
-        // Create record_items rows
+        // Create record_items rows using borrow.id as the grouping key
         foreach (var itemId in dto.ItemIds)
         {
             _context.RecordItems.Add(new RecordItem
             {
-                RecordId  = (int)record.Id,
+                RecordId  = borrowId,
                 TableName = tableName,
                 ItemId    = itemId
             });
         }
 
-        // Update actual quantity to how many tags were accepted
+        // Update quantity and borrow status
         borrow.Quantity = dto.ItemIds.Count;
-
-        // Update borrow status → borrowed
-        var borrowedStatus = await _context.Bstatuses
-            .FirstOrDefaultAsync(s => s.Sts.ToLower() == "tobeclaimed");
-        if (borrowedStatus == null) return StatusCode(500, "Status 'borrowed' not found.");
-
-        borrow.Borrowstatus = borrowedStatus.Id;
+        borrow.Borrowstatus = 6;
 
         await _context.SaveChangesAsync();
         return Ok();
@@ -127,6 +128,10 @@ public class BorrowActionController : ControllerBase
             .Include(r => r.RecordItems)
             .FirstOrDefaultAsync(r => r.Id == recordId);
         if (record == null) return NotFound();
+        var borrowId = record.Borrow!.Id;
+        var recordItems = await _context.RecordItems
+        .Where(ri => ri.RecordId == borrowId)
+        .ToListAsync();
 
         // Revert each tag back to available (status_id = 2)
         foreach (var ri in record.RecordItems)
@@ -160,6 +165,10 @@ public class BorrowActionController : ControllerBase
             .Include(r => r.RecordItems)
             .FirstOrDefaultAsync(r => r.Id == recordId);    
         if (record == null) return NotFound();
+        var borrowId = record.Borrow!.Id;
+        var recordItems = await _context.RecordItems
+        .Where(ri => ri.RecordId == borrowId)
+        .ToListAsync();
 
         // Mark each tag as borrowed (status_id = 4)
         foreach (var ri in record.RecordItems)
@@ -178,6 +187,63 @@ public class BorrowActionController : ControllerBase
         if (borrowedStatus == null) return StatusCode(500, "Status 'borrowed' not found.");
 
         record.Borrow!.Borrowstatus = borrowedStatus.Id;
+
+        await _context.SaveChangesAsync();
+        return Ok();
+    }
+
+    [HttpPost("{recordId}/cancel-claim")]
+    public async Task<IActionResult> CancelClaim(int recordId)
+    {
+        var record = await _context.Records
+            .Include(r => r.Borrow)
+            .FirstOrDefaultAsync(r => r.Id == recordId);
+        if (record == null) return NotFound();
+
+        // Load record_items by borrow.id (which is stored as record_id)
+        var borrowId = record.Borrow!.Id;
+        var recordItems = await _context.RecordItems
+            .Where(ri => ri.RecordId == borrowId)
+            .ToListAsync();
+
+        // Revert each tag back to available (status_id = 2)
+        foreach (var ri in recordItems)
+        {
+            #pragma warning disable EF1002
+            var tableName = SanitizeTableName(ri.TableName);
+            await _context.Database.ExecuteSqlRawAsync(
+                $"UPDATE `{tableName}` SET status_id = 2 WHERE id = @itemId",
+                new MySqlParameter("@itemId", ri.ItemId)
+            );
+            #pragma warning restore EF1002
+        }
+
+        var reservedStatus = await _context.Bstatuses
+            .FirstOrDefaultAsync(s => s.Sts.ToLower() == "reserved");
+        if (reservedStatus == null) return StatusCode(500, "Status 'reserved' not found.");
+
+        record.Borrow!.Borrowstatus = reservedStatus.Id;
+        record.Borrow!.RecordId = null;
+
+        _context.RecordItems.RemoveRange(recordItems);
+        _context.Records.Remove(record);
+
+        await _context.SaveChangesAsync();
+        return Ok();
+    }
+
+    // POST: /api/borrowaction/{borrowId}/decline-request
+    [HttpPost("{borrowId}/decline-request")]
+    public async Task<IActionResult> DeclineRequest(int borrowId)
+    {
+        var borrow = await _context.Borrows
+            .FirstOrDefaultAsync(b => b.Id == borrowId);
+        if (borrow == null) return NotFound();
+
+        var declinedStatus = await _context.Bstatuses
+            .FirstOrDefaultAsync(s => s.Sts.ToLower() == "reserved");
+        // Just delete the borrow row entirely
+        _context.Borrows.Remove(borrow);
 
         await _context.SaveChangesAsync();
         return Ok();
