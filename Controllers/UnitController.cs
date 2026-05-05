@@ -34,7 +34,7 @@ public class UnitController : ControllerBase
 
         var result = units.Select(u => new {
             id = u.Id,
-            pc_set = "PC-" + u.Id.ToString("D3"),
+            tag = u.Tag,
             room = u.Loc?.Room?.Name,
             building = u.Loc?.Building?.Name,
             monitor_id = u.MonitorId,

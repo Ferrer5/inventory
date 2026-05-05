@@ -853,7 +853,7 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.StatusId)
                 .HasColumnType("int(11)")
                 .HasColumnName("status_id");
-            entity.Property(e => e.Tags)
+            entity.Property(e => e.Tag)
                 .HasMaxLength(255)
                 .HasColumnName("tag");
 

@@ -59,7 +59,6 @@ public class RegisterUnitController : ControllerBase
         int? locId = null;
         if (buildingId.HasValue && roomId.HasValue)
         {
-            // reuse existing loc if it already exists
             var existingLoc = await _context.Locs
                 .FirstOrDefaultAsync(l => l.Buildingid == buildingId && l.Roomid == roomId);
 
@@ -92,8 +91,6 @@ public class RegisterUnitController : ControllerBase
             await _context.SaveChangesAsync();
             periId = peri.Id;
         }
-
-
 
         // ── mark assigned items as active (status_id = 1) ───────────────────
         if (dto.MonitorId.HasValue)
@@ -137,6 +134,7 @@ public class RegisterUnitController : ControllerBase
         // ── create unit ─────────────────────────────────────────────────────
         var unit = new Unit
         {
+            Tag        = dto.Tag,          // ← ADDED
             Locid      = locId,
             MonitorId  = dto.MonitorId,
             KeyboardId = dto.KeyboardId,
@@ -153,6 +151,7 @@ public class RegisterUnitController : ControllerBase
 
 public class AddUnitDto
 {
+    public string? Tag        { get; set; }  // ← ADDED
     public int?    BuildingId  { get; set; }
     public string? NewBuilding { get; set; }
     public int?    RoomId      { get; set; }

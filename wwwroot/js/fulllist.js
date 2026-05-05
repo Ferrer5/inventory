@@ -156,7 +156,6 @@ const select_item_box = document.getElementById("add-asset-select");
         selectedi.textContent = "Inactive";
         status_inputi.value = "inactive";
 
-        // clear all dropdowns in both forms
         document.querySelectorAll('.unit-dropdown').forEach(d => {
             d.querySelector('.unit-search').value = '';
             d.querySelector('.unit-selected-id').value = '';
@@ -172,7 +171,6 @@ const select_item_box = document.getElementById("add-asset-select");
         document.getElementById("item").classList.add("active");
     }
 
-    // ─── close action menus when clicking outside ───────────────────────────────
     document.addEventListener("click", (e) => {
         if (!e.target.classList.contains("action-btn")) {
             document.querySelectorAll(".action-menu").forEach(m => m.style.display = "none");
@@ -203,9 +201,8 @@ const select_item_box = document.getElementById("add-asset-select");
                 entry.status && entry.status.toLowerCase() === activeStatus.toLowerCase()
             );
         }
-        
+
         const start = 0;
-        const paginatedData = filtered;
 
         filtered.forEach((entry, index) => {
             const row = document.createElement("tr");
@@ -249,21 +246,12 @@ const select_item_box = document.getElementById("add-asset-select");
             statusTd.appendChild(statusSpan);
             row.appendChild(statusTd);
 
-
-
-            // --- ACTION COLUMN ---
             const actionTd = document.createElement("td");
             actionTd.style.whiteSpace = "nowrap";
             actionTd.innerHTML = `
                 <button class="action-btn edit-btn" type="button">Edit</button>
                 <button class="action-btn delete-btn" type="button">Delete</button>
             `;
-
-
-
-
-
-
 
             actionTd.querySelector(".delete-btn").addEventListener("click", async () => {
                 if (!confirm(`Delete "${entry.tag ?? "this item"}"?`)) return;
@@ -441,11 +429,9 @@ const select_item_box = document.getElementById("add-asset-select");
         document.getElementById("edit-cancel-btn").addEventListener("click", () => modal.remove());
         modal.addEventListener("click", (e) => { if (e.target === modal) modal.remove(); });
 
-       document.getElementById("edit-save-btn").addEventListener("click", async () => {
+        document.getElementById("edit-save-btn").addEventListener("click", async () => {
             const selectedStatus = document.getElementById("edit-status").value;
-
             if (selectedStatus === "defect") {
-                // hide edit modal, show defect remarks popup
                 openDefectRemarks(entry, modal);
                 return;
             }
@@ -454,142 +440,128 @@ const select_item_box = document.getElementById("add-asset-select");
     }
 
     function openDefectRemarks(entry, editModal) {
-    const existing = document.getElementById("defect-remarks-overlay");
-    if (existing) existing.remove();
+        const existing = document.getElementById("defect-remarks-overlay");
+        if (existing) existing.remove();
 
-    const now = new Date();
-    const localDate = now.toLocaleDateString("en-CA"); // YYYY-MM-DD
+        const now = new Date();
+        const localDate = now.toLocaleDateString("en-CA");
 
-    const popup = document.createElement("div");
-    popup.id = "defect-remarks-overlay";
-    popup.style.cssText = `
-        position:fixed; top:0; left:0; width:100%; height:100%;
-        background:rgba(0,0,0,0.4); display:flex;
-        justify-content:center; align-items:center; z-index:100;
-    `;
+        const popup = document.createElement("div");
+        popup.id = "defect-remarks-overlay";
+        popup.style.cssText = `
+            position:fixed; top:0; left:0; width:100%; height:100%;
+            background:rgba(0,0,0,0.4); display:flex;
+            justify-content:center; align-items:center; z-index:100;
+        `;
 
-    popup.innerHTML = `
-        <div style="background:white; border-radius:12px; width:380px;
-                    box-shadow:0 8px 24px rgba(0,0,0,0.18); overflow:hidden;">
-            <div style="background:#991B1B; padding:14px 16px; display:flex;
-                        justify-content:space-between; align-items:center;">
-                <span style="color:white; font-size:14px; font-weight:500;">
-                    Mark as Defect
-                </span>
-                <button id="defect-close-btn"
-                        style="background:none; border:none; color:white;
-                               font-size:18px; cursor:pointer;">✕</button>
-            </div>
-            <div style="padding:20px; display:flex; flex-direction:column; gap:14px;">
-                <div>
-                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">Item</p>
-                    <p style="font-size:13px; font-weight:500; color:#282828;">
-                        ${escapeHtml(entry.tag)} — ${escapeHtml(entry.category)}
-                    </p>
+        popup.innerHTML = `
+            <div style="background:white; border-radius:12px; width:380px;
+                        box-shadow:0 8px 24px rgba(0,0,0,0.18); overflow:hidden;">
+                <div style="background:#991B1B; padding:14px 16px; display:flex;
+                            justify-content:space-between; align-items:center;">
+                    <span style="color:white; font-size:14px; font-weight:500;">Mark as Defect</span>
+                    <button id="defect-close-btn"
+                            style="background:none; border:none; color:white;
+                                   font-size:18px; cursor:pointer;">✕</button>
                 </div>
-                <div>
-                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">Date</p>
-                    <p style="font-size:13px; color:#282828;">${localDate}</p>
+                <div style="padding:20px; display:flex; flex-direction:column; gap:14px;">
+                    <div>
+                        <p style="font-size:12px; color:#686868; margin-bottom:6px;">Item</p>
+                        <p style="font-size:13px; font-weight:500; color:#282828;">
+                            ${escapeHtml(entry.tag)} — ${escapeHtml(entry.category)}
+                        </p>
+                    </div>
+                    <div>
+                        <p style="font-size:12px; color:#686868; margin-bottom:6px;">Date</p>
+                        <p style="font-size:13px; color:#282828;">${localDate}</p>
+                    </div>
+                    <div>
+                        <p style="font-size:12px; color:#686868; margin-bottom:6px;">
+                            Remarks <span style="color:#991B1B;">*</span>
+                        </p>
+                        <textarea id="defect-remarks-text"
+                            style="width:100%; height:90px; border:1px solid #ddd;
+                                   border-radius:8px; padding:10px; font-size:13px;
+                                   resize:none; font-family:inherit; box-sizing:border-box;"
+                            placeholder="Describe the defect..."></textarea>
+                        <p id="defect-remarks-error"
+                           style="color:#991B1B; font-size:11px; margin-top:4px; display:none;">
+                            Remarks is required.
+                        </p>
+                    </div>
                 </div>
-                <div>
-                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">
-                        Remarks <span style="color:#991B1B;">*</span>
-                    </p>
-                    <textarea id="defect-remarks-text"
-                        style="width:100%; height:90px; border:1px solid #ddd;
-                               border-radius:8px; padding:10px; font-size:13px;
-                               resize:none; font-family:inherit; box-sizing:border-box;"
-                        placeholder="Describe the defect..."></textarea>
-                    <p id="defect-remarks-error"
-                       style="color:#991B1B; font-size:11px; margin-top:4px; display:none;">
-                        Remarks is required.
-                    </p>
+                <div style="padding:0 20px 20px; display:flex; gap:10px; justify-content:flex-end;">
+                    <button id="defect-back-btn"
+                            style="padding:9px 20px; border-radius:8px; border:1px solid #ddd;
+                                   background:white; font-size:13px; cursor:pointer;">Back</button>
+                    <button id="defect-confirm-btn"
+                            style="padding:9px 20px; border-radius:8px; border:none;
+                                   background:#991B1B; color:white; font-size:13px; cursor:pointer;">
+                        Confirm Defect
+                    </button>
                 </div>
             </div>
-            <div style="padding:0 20px 20px; display:flex; gap:10px; justify-content:flex-end;">
-                <button id="defect-back-btn"
-                        style="padding:9px 20px; border-radius:8px; border:1px solid #ddd;
-                               background:white; font-size:13px; cursor:pointer;">
-                    Back
-                </button>
-                <button id="defect-confirm-btn"
-                        style="padding:9px 20px; border-radius:8px; border:none;
-                               background:#991B1B; color:white; font-size:13px; cursor:pointer;">
-                    Confirm Defect
-                </button>
-            </div>
-        </div>
-    `;
+        `;
 
-    document.body.appendChild(popup);
+        document.body.appendChild(popup);
 
-    document.getElementById("defect-close-btn").addEventListener("click", () => {
-        popup.remove();
-        // don't remove editModal — user might want to change status
-    });
+        document.getElementById("defect-close-btn").addEventListener("click", () => popup.remove());
+        document.getElementById("defect-back-btn").addEventListener("click", () => popup.remove());
 
-    document.getElementById("defect-back-btn").addEventListener("click", () => {
-        popup.remove();
-        // edit modal stays open
-    });
+        document.getElementById("defect-confirm-btn").addEventListener("click", async () => {
+            const remarks = document.getElementById("defect-remarks-text").value.trim();
+            if (!remarks) {
+                document.getElementById("defect-remarks-error").style.display = "block";
+                return;
+            }
 
-    document.getElementById("defect-confirm-btn").addEventListener("click", async () => {
-        const remarks = document.getElementById("defect-remarks-text").value.trim();
-        if (!remarks) {
-            document.getElementById("defect-remarks-error").style.display = "block";
-            return;
-        }
+            const editSaved = await saveEdit(entry, editModal);
+            if (!editSaved) { popup.remove(); return; }
 
-        // 1. Save the edit (status → defect)
-        const editSaved = await saveEdit(entry, editModal);
-        if (!editSaved) { popup.remove(); return; }
+            const defectRes = await fetch("/api/action/defect-info", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    date:   now.toISOString(),
+                    text:   remarks,
+                    type:   entry.type_key,
+                    itemId: entry.id
+                })
+            });
 
-        // 2. Insert defective_info row
-        const defectRes = await fetch("/api/action/defect-info", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                date:   now.toISOString(),
-                text:   remarks,
-                type:   entry.type_key,   // table name e.g. "avr"
-                itemId: entry.id
-            })
+            if (!defectRes.ok) {
+                alert("Item status updated but failed to save defect remarks.");
+            }
+
+            popup.remove();
+            await loadData();
         });
-
-        if (!defectRes.ok) {
-            alert("Item status updated but failed to save defect remarks.");
-        }
-
-        popup.remove();
-        await loadData();
-    });
-}
-
-// extracted save logic so both paths can call it
-async function saveEdit(entry, modal) {
-    const payload = {
-        tag:        document.getElementById("edit-tag").value,
-        serial:     document.getElementById("edit-serial").value,
-        buildingId: parseInt(modal.querySelector("#edit-building-dropdown .edit-dropdown-id").value) || null,
-        roomId:     parseInt(modal.querySelector("#edit-room-dropdown .edit-dropdown-id").value) || null,
-        fromId:     parseInt(modal.querySelector("#edit-from-dropdown .edit-dropdown-id").value) || null,
-        status:     document.getElementById("edit-status").value
-    };
-
-    const res = await fetch(`/api/action/edit/${entry.type_key}/${entry.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-    });
-
-    if (!res.ok) {
-        alert("Failed to update item.");
-        return false;
     }
 
-    modal.remove();
-    return true;
-}
+    async function saveEdit(entry, modal) {
+        const payload = {
+            tag:        document.getElementById("edit-tag").value,
+            serial:     document.getElementById("edit-serial").value,
+            buildingId: parseInt(modal.querySelector("#edit-building-dropdown .edit-dropdown-id").value) || null,
+            roomId:     parseInt(modal.querySelector("#edit-room-dropdown .edit-dropdown-id").value) || null,
+            fromId:     parseInt(modal.querySelector("#edit-from-dropdown .edit-dropdown-id").value) || null,
+            status:     document.getElementById("edit-status").value
+        };
+
+        const res = await fetch(`/api/action/edit/${entry.type_key}/${entry.id}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+            alert("Failed to update item.");
+            return false;
+        }
+
+        modal.remove();
+        return true;
+    }
 
     // ─── add item / unit ─────────────────────────────────────────────────────────
     async function makeform(type) {
@@ -599,7 +571,6 @@ async function saveEdit(entry, modal) {
             const roomField     = resolveUnitField('#add-asset-box .unit-dropdown[data-column="room"] .unit-selected-id');
             const fromField     = resolveUnitField('#add-asset-box .unit-dropdown[data-column="from"] .unit-selected-id');
 
-            // for type: if __new__, use newName; if existing, id holds the type string (table name)
             const typeValue = typeField.newName ?? typeField.id?.toString() ?? '';
 
             const payload = {
@@ -631,7 +602,6 @@ async function saveEdit(entry, modal) {
                     selectedi.textContent = "Inactive";
                     status_inputi.value = "inactive";
 
-                    // clear all item form dropdowns including type
                     document.querySelectorAll('#add-asset-box .unit-dropdown').forEach(d => {
                         d.querySelector('.unit-search').value = '';
                         d.querySelector('.unit-selected-id').value = '';
@@ -651,6 +621,7 @@ async function saveEdit(entry, modal) {
             const room     = resolveUnitField('#add-unit-box .unit-dropdown[data-column="room"] .unit-selected-id');
 
             const payload = {
+                tag:         document.getElementById("unit-no").value,  // ← ADDED
                 buildingId:  building.id,
                 newBuilding: building.newName,
                 roomId:      room.id,
@@ -774,7 +745,6 @@ async function saveEdit(entry, modal) {
 
     // ─── unit dropdowns ──────────────────────────────────────────────────────────
     async function initUnitDropdowns() {
-        // only fetch next id if the unit-no field exists (unit tab)
         const unitNoField = document.getElementById('unit-no');
         if (unitNoField) {
             try {
@@ -794,7 +764,6 @@ async function saveEdit(entry, modal) {
             const optionsDiv  = dropdown.querySelector('.unit-dropdown-options');
             const hiddenInput = dropdown.querySelector('.unit-selected-id');
 
-            // clone to strip stale listeners from previous tab visits
             const newSearchInput = searchInput.cloneNode(true);
             searchInput.parentNode.replaceChild(newSearchInput, searchInput);
 
@@ -825,7 +794,6 @@ async function saveEdit(entry, modal) {
                         const notice = document.createElement('div');
                         notice.classList.add('unit-option-empty');
                         notice.textContent = `"${trimmed}" not found — will be created as new ${column}.`;
-                        // for type: store the type name string, not __new__ prefix
                         if (column === 'type') {
                             hiddenInput.value           = `__new__${trimmed}`;
                             dropdown.dataset.selectedId = `__new__${trimmed}`;
@@ -853,7 +821,6 @@ async function saveEdit(entry, modal) {
                     div.textContent = item.tag;
                     div.addEventListener('click', () => {
                         newSearchInput.value = item.tag;
-                        // for type column: store the type name (tag) not the id
                         hiddenInput.value           = column === 'type' ? item.tag : item.id;
                         dropdown.dataset.selectedId = column === 'type' ? item.tag : item.id;
                         optionsDiv.style.display    = 'none';
@@ -864,12 +831,10 @@ async function saveEdit(entry, modal) {
                 optionsDiv.style.display = 'block';
             }
 
-            // show on focus
             newSearchInput.addEventListener('focus', () => {
                 fetchAndRender(newSearchInput.value);
             });
 
-            // debounced live search on input
             newSearchInput.addEventListener('input', () => {
                 hiddenInput.value           = '';
                 dropdown.dataset.selectedId = '';
@@ -880,7 +845,6 @@ async function saveEdit(entry, modal) {
                 }, 250);
             });
 
-            // close on outside click
             document.addEventListener('click', (e) => {
                 if (!dropdown.contains(e.target)) {
                     optionsDiv.style.display = 'none';
@@ -904,48 +868,47 @@ async function saveEdit(entry, modal) {
     }
 
     function showSaveLoading(show) {
-    let loader = document.getElementById("save-loading-overlay");
+        let loader = document.getElementById("save-loading-overlay");
 
-    if (show) {
-        if (!loader) {
-            loader = document.createElement("div");
-            loader.id = "save-loading-overlay";
-            loader.style.cssText = `
-                position: absolute;
-                inset: 0;
-                background: rgba(255,255,255,0.85);
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                justify-content: center;
-                gap: 12px;
-                border-radius: 8px;
-                z-index: 10;
-            `;
-            loader.innerHTML = `
-                <div style="
-                    width: 28px; height: 28px;
-                    border: 3px solid #E3E3E3;
-                    border-top-color: #282828;
-                    border-radius: 50%;
-                    animation: spin 0.7s linear infinite;
-                "></div>
-                <p style="font-size: 13px; color: #686868; margin: 0;">Saving...</p>
-            `;
+        if (show) {
+            if (!loader) {
+                loader = document.createElement("div");
+                loader.id = "save-loading-overlay";
+                loader.style.cssText = `
+                    position: absolute;
+                    inset: 0;
+                    background: rgba(255,255,255,0.85);
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 12px;
+                    border-radius: 8px;
+                    z-index: 10;
+                `;
+                loader.innerHTML = `
+                    <div style="
+                        width: 28px; height: 28px;
+                        border: 3px solid #E3E3E3;
+                        border-top-color: #282828;
+                        border-radius: 50%;
+                        animation: spin 0.7s linear infinite;
+                    "></div>
+                    <p style="font-size: 13px; color: #686868; margin: 0;">Saving...</p>
+                `;
 
-            // inject keyframe once
-            if (!document.getElementById("spin-keyframe")) {
-                const style = document.createElement("style");
-                style.id = "spin-keyframe";
-                style.textContent = `@keyframes spin { to { transform: rotate(360deg); } }`;
-                document.head.appendChild(style);
+                if (!document.getElementById("spin-keyframe")) {
+                    const style = document.createElement("style");
+                    style.id = "spin-keyframe";
+                    style.textContent = `@keyframes spin { to { transform: rotate(360deg); } }`;
+                    document.head.appendChild(style);
+                }
+
+                document.getElementById("save-data").style.position = "relative";
+                document.getElementById("save-data").appendChild(loader);
             }
-
-            document.getElementById("save-data").style.position = "relative";
-            document.getElementById("save-data").appendChild(loader);
+            loader.style.display = "flex";
+        } else {
+            if (loader) loader.style.display = "none";
         }
-        loader.style.display = "flex";
-    } else {
-        if (loader) loader.style.display = "none";
     }
-}
