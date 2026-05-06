@@ -1,352 +1,377 @@
-// ─────────────────────────────────────────────
-// DATE HEADER
-// ─────────────────────────────────────────────
+using Microsoft.AspNetCore.Mvc;
+using MySqlConnector;
+using inventoryweb.Models;
 
-const today = new Date();
-document.getElementById("current-date").textContent =
-  today.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+namespace inventoryweb.Controllers
+{
+    public class DashboardController : Controller
+    {
+        private readonly string _connectionString;
 
-// ─────────────────────────────────────────────
-// STATUS COLORS
-// ─────────────────────────────────────────────
+        public DashboardController(IConfiguration configuration)
+        {
+            _connectionString = configuration.GetConnectionString("DefaultConnection")
+                ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+        }
 
-const statusColors = {
-  defect:      { bg: "#FDF1EF", text: "#B03020" },
-  info:        { bg: "#E6F1FB", text: "#185FA5" },
-  new:         { bg: "#E3FED7", text: "#639922" },
-  borrow:      { bg: "#E6FFF8", text: "#0A7A5A" },
-  offline:     { bg: "#ECEDF5", text: "#313552" },
-  operational: { bg: "#E3FED7", text: "#639922" },
-  good:        { bg: "#E3FED7", text: "#639922" },
-  working:     { bg: "#E3FED7", text: "#639922" },
-  delete: { bg: "#FDECEA", text: "#D93025" },
-  update: { bg: "#E8F0FE", text: "#1A73E8" },
-  insert: { bg: "#E6F4EA", text: "#188038" },
-  edit:   { bg: "#E8F0FE", text: "#1A73E8" }
-};
+        public IActionResult Index() => View();
 
-function getStatusColor(status) {
-  return statusColors[status?.toLowerCase()] ?? { bg: "#F0F0F0", text: "#333" };
-}
+        // ─────────────────────────────
+        // ACTIVITY LOG
+        // ─────────────────────────────
+        [HttpGet]
+       [HttpGet]
+public IActionResult GetActivityLog()
+{
+    var list = new List<object>();
 
-// ─────────────────────────────────────────────
-// HELPER — generic fetch with error fallback
-// ─────────────────────────────────────────────
+    using var conn = new MySqlConnection(_connectionString);
+    using var cmd = new MySqlCommand(@"
+        SELECT 
+            id,
+            description,
+            action,
+            DATE_FORMAT(time, '%H:%i') AS time,
+            DATE_FORMAT(time, '%m-%d-%Y') AS date,
+            DAYNAME(time) AS day
+        FROM activity_log
+        ORDER BY time DESC
+        LIMIT 50
+    ", conn);
 
-async function apiFetch(url) {
-  try {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (err) {
-    console.error(`Failed to fetch ${url}:`, err);
-    return null;
-  }
-}
+    conn.Open();
+    using var reader = cmd.ExecuteReader();
 
-async function apiPost(url, body) {
-  try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (err) {
-    console.error(`Failed to POST ${url}:`, err);
-    return null;
-  }
-}
-
-// ─────────────────────────────────────────────
-// 1. STAT CARDS
-// ─────────────────────────────────────────────
-
-async function loadStats() {
-  const data = await apiFetch('/Dashboard/GetStats');
-  if (!data) return;
-
-  document.getElementById('total_peripheral_value').textContent = data.total;
-  document.getElementById('operational_value').textContent      = data.operational;
-  document.getElementById('non-operational_value').textContent  = data.nonOperational;
-  document.getElementById('defect_value').textContent           = data.defectsToday;
-
-  // ✅ REAL UPTIME CALCULATION
-  const uptime = data.total > 0
-    ? ((data.operational / data.total) * 100).toFixed(1)
-    : 0;
-
-  document.getElementById("percentage").textContent = uptime + "%";
-}
-
-// ─────────────────────────────────────────────
-// 2. ACTIVITY LOG
-// ─────────────────────────────────────────────
-
-async function loadActivityLog() {
-  const data = await apiFetch('/Dashboard/GetActivityLog');
-  if (!data || data.length === 0) return;
-
-  document.getElementById("activity-log-day").textContent  = data[0].day;
-  document.getElementById("activity-log-date").textContent = data[0].date;
-
-  const container = document.getElementById("activity-log-data");
-  container.innerHTML = "";
-
-  data.forEach(item => {
-    const color = getStatusColor(item.action);
-
-    const row = document.createElement("div");
-    row.className = "activity-log-data";
-
-    row.innerHTML = `
-      <div id="table-hr">
-        <div class="activity-log-data-js">
-          <span class="activity-log-data-js-time">${item.time}</span>
-          <span class="activity-log-data-js-dot"></span>
-          <span class="activity-log-data-js-tagunit">
-            ${item.description}
-          </span>
-        </div>
-
-        <span class="activity-log-data-js-status"
-              style="background:${color.bg}; color:${color.text};">
-          ${item.action}
-        </span>
-      </div>
-    `;
-
-    container.appendChild(row);
-  });
-}
-
-// ─────────────────────────────────────────────
-// 3. DEFECT REPORT
-// ─────────────────────────────────────────────
-
-async function loadDefects() {
-  const data = await apiFetch('/Dashboard/GetDefects');
-  if (!data) return;
-
-  const tbody = document.getElementById("defect-report-table");
-  tbody.innerHTML = "";
-
-  if (data.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#ccc;padding:20px;">No defects recorded</td></tr>`;
-    return;
-  }
-
-  data.forEach(item => {
-    const color = getStatusColor(item.status);
-    const row   = document.createElement("tr");
-    row.innerHTML = `
-      <td>${item.unit}</td>
-      <td>${item.issue}</td>
-      <td>${item.building}</td>
-      <td>${item.room}</td>
-      <td>${item.date}</td>
-      <td>${item.time}</td>
-      <td>
-        <span class="status-badge"
-              style="background:${color.bg}; color:${color.text};">
-          ${item.status}
-        </span>
-      </td>
-    `;
-    tbody.appendChild(row);
-  });
-}
-
-// ─────────────────────────────────────────────
-// 4. ITEM MAPPING
-// ─────────────────────────────────────────────
-
-function renderInventoryTable(data) {
-  const tbody = document.getElementById("table-body");
-  tbody.innerHTML = "";
-
-  if (!data || data.length === 0) {
-    tbody.innerHTML = `
-      <tr><td colspan="5" style="text-align:center;color:#ccc;padding:20px;">
-        No items
-      </td></tr>`;
-    return;
-  }
-
-  data.forEach(item => {
-    const row = document.createElement("tr");
-
-    row.innerHTML = `
-      <td>${item.no}</td>
-      <td>${item.type}</td>
-      <td>${item.tag}</td>
-      <td>${item.serial}</td>
-    `;
-
-    tbody.appendChild(row);
-  });
-}
-
-async function loadInventory(buildingId, buildingName) {
-  document.getElementById("building-name").textContent = buildingName;
-
-  const data = await apiFetch(`/Dashboard/GetFullInventory?buildingId=${buildingId}`);
-  if (!data) return;
-
-  renderInventoryTable(data);
-}
-
-async function loadBuildings() {
-  const buildings = await apiFetch('/Dashboard/GetBuildings');
-  if (!buildings || buildings.length === 0) return;
-
-  const dropdown = document.getElementById("building-dropdown");
-  const arrowBtn = document.querySelector("#item_mapping img:last-child");
-  dropdown.innerHTML = "";
-
-  buildings.forEach(building => {
-    const option   = document.createElement("p");
-    option.textContent = building.name;
-    option.addEventListener("click", () => {
-      loadInventory(building.id, building.name);
-      dropdown.classList.remove("open");
-      arrowBtn.classList.remove("flipped");
-    });
-    dropdown.appendChild(option);
-  });
-
-  arrowBtn.addEventListener("click", () => {
-    dropdown.classList.toggle("open");
-    arrowBtn.classList.toggle("flipped");
-  });
-
-  document.addEventListener("click", (e) => {
-    if (!document.getElementById("item-mapping-panel").contains(e.target)) {
-      dropdown.classList.remove("open");
-      arrowBtn.classList.remove("flipped");
+    while (reader.Read())
+    {
+        list.Add(new
+        {
+            time = reader["time"].ToString(),
+            date = reader["date"].ToString(),
+            day = reader["day"].ToString(),
+            description = reader["description"].ToString(),
+            action = reader["action"].ToString()
+        });
     }
-  });
 
-  loadInventory(buildings[0].id, buildings[0].name);
+    return Json(list);
 }
+        // ─────────────────────────────
+        // STATS
+        // ─────────────────────────────
+        public IActionResult GetStats()
+        {
+            using var conn = new MySqlConnection(_connectionString);
+            conn.Open();
 
-// ─────────────────────────────────────────────
-// 5. BORROW SYSTEM
-// ─────────────────────────────────────────────
+            int total = 0, operational = 0, nonOperational = 0, defectsToday = 0;
 
-// Renders the pending request table.
-// Each row shows: Name | Item | Qty | Tag | Date | Deadline | [Approve btn]
-function renderRequestTable(data) {
-  const tbody = document.getElementById("pending_request");
-  tbody.innerHTML = "";
+            string dynamicSql;
 
-  if (!data || data.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="3" style="text-align:center;color:#ccc;">No pending requests</td></tr>`;
-    return;
-  }
+            using (var cmd = new MySqlCommand(@"
+                SELECT GROUP_CONCAT(CONCAT('(SELECT COUNT(*) FROM `', type, '`)') SEPARATOR ' + ')
+                FROM type_peri WHERE type IS NOT NULL;
+            ", conn))
+            {
+                var result = cmd.ExecuteScalar()?.ToString();
+                dynamicSql = string.IsNullOrEmpty(result) ? "SELECT 0" : $"SELECT {result}";
+            }
 
-  data.forEach(item => {
-    const row = document.createElement("tr");
+            using (var cmd = new MySqlCommand(dynamicSql, conn))
+                total = Convert.ToInt32(cmd.ExecuteScalar());
 
-    row.innerHTML = `
-      <td>${item.displayName}</td>
-      <td>${item.item}</td>
-      <td>${item.date}</td>
-    `;
+            using (var cmd = new MySqlCommand(@"
+                SELECT GROUP_CONCAT(CONCAT('(SELECT COUNT(*) FROM `', type, '` WHERE status_id = 1)') SEPARATOR ' + ')
+                FROM type_peri WHERE type IS NOT NULL;
+            ", conn))
+            {
+                var result = cmd.ExecuteScalar()?.ToString();
+                dynamicSql = string.IsNullOrEmpty(result) ? "SELECT 0" : $"SELECT {result}";
+            }
 
-    tbody.appendChild(row);
-  });
-}
+            using (var cmd = new MySqlCommand(dynamicSql, conn))
+                operational = Convert.ToInt32(cmd.ExecuteScalar());
 
-// Renders the pending return table.
-// Each row shows: Name | Item | Qty | Tag | Return Date | Deadline | [Complete btn]
-function renderReturnTable(data) {
-  const tbody = document.getElementById("pending_return");
-  tbody.innerHTML = "";
+            using (var cmd = new MySqlCommand(@"
+                SELECT GROUP_CONCAT(CONCAT('(SELECT COUNT(*) FROM `', type, '` WHERE status_id = 2)') SEPARATOR ' + ')
+                FROM type_peri WHERE type IS NOT NULL;
+            ", conn))
+            {
+                var result = cmd.ExecuteScalar()?.ToString();
+                dynamicSql = string.IsNullOrEmpty(result) ? "SELECT 0" : $"SELECT {result}";
+            }
 
-  if (!data || data.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="3" style="text-align:center;color:#ccc;">No pending returns</td></tr>`;
-    return;
-  }
+            using (var cmd = new MySqlCommand(dynamicSql, conn))
+                nonOperational = Convert.ToInt32(cmd.ExecuteScalar());
 
-  data.forEach(item => {
-    const row = document.createElement("tr");
+            using (var cmd = new MySqlCommand(@"
+                SELECT GROUP_CONCAT(CONCAT('(SELECT COUNT(*) FROM `', type, '` WHERE status_id = 3)') SEPARATOR ' + ')
+                FROM type_peri WHERE type IS NOT NULL;
+            ", conn))
+            {
+                var result = cmd.ExecuteScalar()?.ToString();
+                dynamicSql = string.IsNullOrEmpty(result) ? "SELECT 0" : $"SELECT {result}";
+            }
 
-    row.innerHTML = `
-      <td>${item.displayName}</td>
-      <td>${item.item}</td>
-      <td>${item.date}</td>
-    `;
+            using (var cmd = new MySqlCommand(dynamicSql, conn))
+                defectsToday = Convert.ToInt32(cmd.ExecuteScalar());
 
-    tbody.appendChild(row);
-  });
-}
-async function loadPendingRequests() {
-  const data = await apiFetch('/Dashboard/GetPendingRequests');
-  renderRequestTable(data);
-}
+            double uptime = total > 0 ? (double)operational / total * 100 : 0;
 
-async function loadPendingReturns() {
-  const data = await apiFetch('/Dashboard/GetPendingReturns');
-  renderReturnTable(data);
-}
+            return Json(new
+            {
+                total,
+                operational,
+                nonOperational,
+                defectsToday,
+                uptime
+            });
+        }
 
-// ─────────────────────────────────────────────
-// BORROW PANEL TOGGLE
-// ─────────────────────────────────────────────
+        // ─────────────────────────────
+        // BUILDINGS
+        // ─────────────────────────────
+        [HttpGet]
+        public IActionResult GetBuildings()
+        {
+            var list = new List<object>();
 
-const toggleBtns   = document.querySelectorAll(".toggle-btn");
-const requestPanel = document.getElementById("request");
-const returnPanel  = document.getElementById("return");
-const slider       = document.querySelector("#button-container-swithcher .slider");
+            using var conn = new MySqlConnection(_connectionString);
+            using var cmd = new MySqlCommand("SELECT id, building_name FROM building", conn);
 
-returnPanel.style.display = "none";
+            conn.Open();
+            using var reader = cmd.ExecuteReader();
 
-toggleBtns.forEach((btn, index) => {
-  btn.addEventListener("click", () => {
-    toggleBtns.forEach(b => b.classList.remove("active"));
-    btn.classList.add("active");
-    slider.style.transform     = index === 0 ? "translateX(0%)" : "translateX(100%)";
-    requestPanel.style.display = index === 0 ? "block" : "none";
-    returnPanel.style.display  = index === 0 ? "none"  : "block";
-  });
-});
+            while (reader.Read())
+            {
+                list.Add(new
+                {
+                    id = Convert.ToInt32(reader["id"]),
+                    name = reader["building_name"].ToString()
+                });
+            }
 
-// ─────────────────────────────────────────────
-// ACTIVITY LOG / DEFECT REPORT TAB TOGGLE
-// ─────────────────────────────────────────────
+            return Json(list);
+        }
 
-const tabButtons = document.querySelectorAll("#main-content-category button");
-const activityEl = document.querySelector(".activity-log");
-const defectEl   = document.querySelector(".defect-report");
+        // ─────────────────────────────
+        // INVENTORY
+        // ─────────────────────────────
+        [HttpGet]
+public IActionResult GetFullInventory()
+{
+    var list = new List<object>();
 
-defectEl.style.display = "none";
+    using var conn = new MySqlConnection(_connectionString);
 
-tabButtons.forEach(btn => {
-  btn.addEventListener("click", () => {
-    tabButtons.forEach(b => b.classList.remove("active"));
-    btn.classList.add("active");
+    using var cmd = new MySqlCommand(@"
+        SELECT 
+            b.building_name,
+            r.room_name,
+            u.type,
+            u.tag,
+            u.serial_number
+        FROM (
 
-    if (btn.textContent.trim() === "Activity log") {
-      activityEl.style.display = "block";
-      defectEl.style.display   = "none";
-    } else {
-      activityEl.style.display = "none";
-      defectEl.style.display   = "block";
+            SELECT l.buildingid, l.roomid, 'Keyboard' AS type, k.tag, k.serial_number
+            FROM keyboard k
+            JOIN loc l ON k.locid = l.id
+
+            UNION ALL
+
+            SELECT l.buildingid, l.roomid, 'Mouse', m.tag, m.serial_number
+            FROM mouse m
+            JOIN loc l ON m.locid = l.id
+
+            UNION ALL
+
+            SELECT l.buildingid, l.roomid, 'Monitor', mo.tag, mo.serial_number
+            FROM monitor mo
+            JOIN loc l ON mo.locid = l.id
+
+        ) u
+        JOIN room r ON u.roomid = r.id
+        JOIN building b ON u.buildingid = b.id
+        ORDER BY b.building_name, r.room_name
+    ", conn);
+
+    conn.Open();
+    using var reader = cmd.ExecuteReader();
+
+    int counter = 1;
+
+    while (reader.Read())
+    {
+        list.Add(new
+        {
+            no = counter++,
+            building = reader["building_name"].ToString(),
+            room = reader["room_name"].ToString(),
+            type = reader["type"].ToString(),
+            tag = reader["tag"].ToString(),
+            serial = reader["serial_number"].ToString()
+        });
     }
-  });
-});
 
-// ─────────────────────────────────────────────
-// INIT
-// ─────────────────────────────────────────────
+    return Json(list);
+}
 
-window.addEventListener("DOMContentLoaded", () => {
-  loadStats();
-  loadActivityLog();
-  loadDefects();
-  loadBuildings();
-  loadPendingRequests();
-  loadPendingReturns();
-});
+
+
+
+        // ─────────────────────────────
+        // PENDING REQUESTS
+        // ─────────────────────────────
+        [HttpGet]
+public IActionResult GetPendingRequests()
+{
+    var list = new List<object>();
+
+    using var conn = new MySqlConnection(_connectionString);
+    using var cmd = new MySqlCommand(@"
+        SELECT
+            b.id                                                        AS borrowId,
+            COALESCE(
+                CONCAT(si.studentfname, ' ', si.studentlname), 'Unknown'
+            )                                                           AS displayName,
+            COALESCE(bl.display_name, bl.name)                         AS item,
+            COALESCE(b.quantity, 1)                                     AS quantity,
+            DATE_FORMAT(b.datecreated, '%m-%d-%y')                      AS date,
+            COALESCE(DATE_FORMAT(b.duedate, '%m-%d-%y'), '—')           AS deadline
+        FROM borrow b
+        JOIN  bstatus   bs ON b.borrowstatus = bs.id
+        JOIN  borrowlist bl ON b.item_id     = bl.id
+        LEFT JOIN studentinfo si ON b.studentid = si.studentid
+        WHERE b.borrowstatus = 3
+        ORDER BY b.datecreated DESC
+        LIMIT 50
+    ", conn);
+
+    conn.Open();
+    using var reader = cmd.ExecuteReader();
+
+    while (reader.Read())
+    {
+        list.Add(new
+        {
+            borrowId    = Convert.ToInt32(reader["borrowId"]),
+            displayName = reader["displayName"].ToString(),
+            item        = reader["item"].ToString(),
+            quantity    = Convert.ToInt32(reader["quantity"]),
+            date        = reader["date"].ToString(),
+            deadline    = reader["deadline"].ToString()
+        });
+    }
+
+    return Json(list);
+}
+
+[HttpGet]
+public IActionResult GetPendingReturns()
+{
+    var list = new List<object>();
+
+    using var conn = new MySqlConnection(_connectionString);
+    using var cmd = new MySqlCommand(@"
+        SELECT
+            b.id                                                        AS borrowId,
+            COALESCE(
+                CONCAT(si.studentfname, ' ', si.studentlname), 'Unknown'
+            )                                                           AS displayName,
+            COALESCE(bl.display_name, bl.name)                         AS item,
+            COALESCE(b.quantity, 1)                                     AS quantity,
+            DATE_FORMAT(b.datecreated, '%m-%d-%y')                      AS date,
+            COALESCE(DATE_FORMAT(b.duedate, '%m-%d-%y'), '—')           AS deadline
+        FROM borrow b
+        JOIN  bstatus   bs ON b.borrowstatus = bs.id
+        JOIN  borrowlist bl ON b.item_id     = bl.id
+        LEFT JOIN studentinfo si ON b.studentid = si.studentid
+        WHERE b.borrowstatus = 4
+        ORDER BY b.datecreated DESC
+        LIMIT 50
+    ", conn);
+
+    conn.Open();
+    using var reader = cmd.ExecuteReader();
+
+    while (reader.Read())
+    {
+        list.Add(new
+        {
+            borrowId    = Convert.ToInt32(reader["borrowId"]),
+            displayName = reader["displayName"].ToString(),
+            item        = reader["item"].ToString(),
+            quantity    = Convert.ToInt32(reader["quantity"]),
+            date        = reader["date"].ToString(),
+            deadline    = reader["deadline"].ToString()
+        });
+    }
+
+    return Json(list);
+}
+        // ─────────────────────────────
+        // TEST CONNECTION
+        // ─────────────────────────────
+        [HttpGet]
+        public IActionResult TestConnection()
+        {
+            using var conn = new MySqlConnection(_connectionString);
+            conn.Open();
+
+            using var cmd = new MySqlCommand("SELECT COUNT(*) FROM units", conn);
+            var count = cmd.ExecuteScalar();
+
+            return Json(new { success = true, units = count });
+        }
+
+        [HttpGet]
+public IActionResult TestBorrowColumns()
+{
+    var results = new Dictionary<string, object>();
+
+    using var conn = new MySqlConnection(_connectionString);
+    conn.Open();
+
+    // Check borrow columns
+    using (var cmd = new MySqlCommand("DESCRIBE borrow", conn))
+    {
+        var cols = new List<string>();
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read()) cols.Add(reader["Field"].ToString() ?? "");
+        results["borrow_columns"] = cols;
+    }
+
+    // Check studentinfo columns
+    using (var cmd = new MySqlCommand("DESCRIBE studentinfo", conn))
+    {
+        var cols = new List<string>();
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read()) cols.Add(reader["Field"].ToString() ?? "");
+        results["studentinfo_columns"] = cols;
+    }
+
+    // Check bstatus contents
+    using (var cmd = new MySqlCommand("SELECT * FROM bstatus", conn))
+    {
+        var rows = new List<string>();
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read()) rows.Add($"id={reader[0]}, status={reader[1]}");
+        results["bstatus_rows"] = rows;
+    }
+
+    return Json(results);
+}
+
+[HttpGet]
+public IActionResult TestBorrowList()
+{
+    using var conn = new MySqlConnection(_connectionString);
+    conn.Open();
+    using var cmd = new MySqlCommand("DESCRIBE borrowlist", conn);
+    var cols = new List<string>();
+    using var reader = cmd.ExecuteReader();
+    while (reader.Read()) cols.Add(reader["Field"].ToString() ?? "");
+    return Json(cols);
+}
+    }
+}
