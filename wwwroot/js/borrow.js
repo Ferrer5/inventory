@@ -181,7 +181,7 @@ async function loadRecords() {
           <td>${statusBadge(r.status)}</td>
         `;
       } else if (activeFilter === 'pending') {
-        if ((r.status ?? '').toLowerCase() !== 'returnpending') return;
+        const isReturnPending = (r.status ?? '').toLowerCase() === 'returnpending';
         tr.innerHTML = `
           <td>${r.name ?? 'N/A'}</td>
           <td>${r.id_number ?? 'N/A'}</td>

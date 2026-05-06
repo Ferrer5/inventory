@@ -304,10 +304,10 @@ public class UnitController : ControllerBase
             .Include(u => u.Loc)
             .FirstOrDefaultAsync(u => u.Id == dto.UnitId);
         if (unit == null) return BadRequest("Unit not found");
-
-        int? buildingId = unit.Loc?.Buildingid;
-        int? roomId     = unit.Loc?.Roomid;
-
+    
+        int buildingId = unit.Loc?.Buildingid ?? 6;  // fallback to placeholder
+        int roomId     = unit.Loc?.Roomid     ?? 11;  // fallback to placeholder
+    
         if (dto.Column.ToLower() == "building")
         {
             if (dto.ExistingId.HasValue)
@@ -332,21 +332,18 @@ public class UnitController : ControllerBase
                 roomId = r.Id;
             }
         }
-
-        // find or create Loc
-        if (buildingId.HasValue && roomId.HasValue)
+    
+        // Always find or create Loc — both sides guaranteed non-null now
+        var loc = await _context.Locs
+            .FirstOrDefaultAsync(l => l.Buildingid == buildingId && l.Roomid == roomId);
+        if (loc == null)
         {
-            var loc = await _context.Locs
-                .FirstOrDefaultAsync(l => l.Buildingid == buildingId && l.Roomid == roomId);
-            if (loc == null)
-            {
-                loc = new Loc { Buildingid = buildingId.Value, Roomid = roomId.Value };
-                _context.Locs.Add(loc);
-                await _context.SaveChangesAsync();
-            }
-            unit.Locid = loc.Id;
+            loc = new Loc { Buildingid = buildingId, Roomid = roomId };
+            _context.Locs.Add(loc);
+            await _context.SaveChangesAsync();
         }
-
+        unit.Locid = loc.Id;
+    
         await _context.SaveChangesAsync();
         return Ok();
     }
@@ -358,17 +355,15 @@ public class UnitController : ControllerBase
             .Include(u => u.Peri)
             .FirstOrDefaultAsync(u => u.Id == id);
         if (unit == null) return NotFound();
-    
-        // Delete peripherals row
+
         if (unit.Peri != null) _context.Peripernalia.Remove(unit.Peri);
-    
-        // Delete loc row
+
         if (unit.Locid.HasValue)
         {
             var loc = await _context.Locs.FindAsync(unit.Locid.Value);
             if (loc != null) _context.Locs.Remove(loc);
         }
-    
+
         _context.Units.Remove(unit);
         await _context.SaveChangesAsync();
         return Ok();
