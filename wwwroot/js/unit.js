@@ -443,6 +443,200 @@ function openReplacePopup(rowIdx, col) {
   });
 }
 
+// ── Edit PC Set tag inline ────────────────────────────────────────────────────
+function openEditTag(rowIdx, td) {
+  const current = units[rowIdx].pcSet || '';
+
+  td.innerHTML = '';
+  td.style.overflow = 'visible';
+  td.style.padding  = '0 6px';
+
+  const input = document.createElement('input');
+  input.type      = 'text';
+  input.value     = current;
+  input.style.cssText = `
+    width:100%; padding:4px 7px;
+    border:1.5px solid #4285f4; border-radius:6px;
+    font-size:12px; font-family:inherit; outline:none;
+    box-sizing:border-box; background:#fff;
+  `;
+
+  async function commit() {
+    const val = input.value.trim();
+    if (val === current) { renderTable(searchInput.value); return; }
+    units[rowIdx].pcSet = val;
+    renderTable(searchInput.value);
+    await fetch('/api/unit/updatetag', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ unitId: units[rowIdx].id, tag: val }),
+    });
+  }
+
+  input.addEventListener('blur',    () => setTimeout(commit, 100));
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter')  { input.blur(); }
+    if (e.key === 'Escape') { renderTable(searchInput.value); }
+  });
+
+  td.appendChild(input);
+  input.focus();
+  input.select();
+}
+
+// ── Edit building / room with search + create ─────────────────────────────────
+function openEditLocation(rowIdx, col, td) {
+  const existing = document.getElementById('location-edit-overlay');
+  if (existing) existing.remove();
+
+  const current  = units[rowIdx][col] || '';
+  const colLabel = col.charAt(0).toUpperCase() + col.slice(1);
+  let chosen     = null;   // { id, tag } if picked from list; null if free-typed
+
+  const overlay = document.createElement('div');
+  overlay.id        = 'location-edit-overlay';
+  overlay.className = 'popup-overlay active';
+
+  overlay.innerHTML = `
+    <div class="popup-box" style="width:320px;">
+      <div class="popup-header popup-dark">
+        <div class="popup-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+            <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/>
+            <circle cx="12" cy="9" r="2.5"/>
+          </svg>
+        </div>
+        <p class="popup-title">Edit ${colLabel}</p>
+      </div>
+      <div class="popup-body" style="padding-bottom:4px;">
+        <p style="font-size:11px;color:#888;margin-bottom:8px;">
+          Current: <strong style="color:#282828;">${current || '—'}</strong>
+        </p>
+        <div id="location-search-mount"></div>
+        <p id="location-create-hint" style="font-size:11px;color:#4285f4;margin-top:6px;display:none;">
+          ✦ Will be created as a new ${colLabel}
+        </p>
+      </div>
+      <div class="popup-actions">
+        <button class="popup-btn cancel" id="loc-cancel-btn">Cancel</button>
+        <button class="popup-btn dark"   id="loc-confirm-btn">Save</button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+
+  // Build a live-search dropdown using UnitSearchController
+  const mount = document.getElementById('location-search-mount');
+  const hint  = document.getElementById('location-create-hint');
+
+  const wrapper = document.createElement('div');
+  wrapper.style.cssText = 'position:relative; width:100%;';
+
+  const input = document.createElement('input');
+  input.type        = 'text';
+  input.value       = current;
+  input.placeholder = `Search or type new ${colLabel}...`;
+  input.className   = 'popup-input';
+  input.style.marginBottom = '0';
+
+  const list = document.createElement('div');
+  list.style.cssText = `
+    position:fixed; background:#fff;
+    border:1px solid #ddd; border-radius:8px;
+    box-shadow:0 4px 12px rgba(0,0,0,.12);
+    z-index:10000; display:none; overflow:hidden;
+    max-height:160px; overflow-y:auto;
+  `;
+  document.body.appendChild(list);
+
+  let debounce = null;
+
+  function positionList() {
+    const r = input.getBoundingClientRect();
+    list.style.top   = (r.bottom + 4) + 'px';
+    list.style.left  = r.left + 'px';
+    list.style.width = r.width + 'px';
+  }
+
+  async function fetchAndRender(q) {
+    try {
+      const res   = await fetch(`/api/unitsearch/available/${col}?q=${encodeURIComponent(q)}`);
+      const items = await res.json();
+      list.innerHTML = '';
+
+      if (items.length === 0) {
+        list.style.display = 'none';   // hide dropdown — blue hint is enough
+        if (q) hint.style.display = 'block';
+        else   hint.style.display = 'none';
+      } else {
+        hint.style.display = 'none';
+        items.forEach(item => {
+          const opt = document.createElement('div');
+          opt.textContent   = item.tag;
+          opt.style.cssText = 'padding:8px 12px;font-size:12px;cursor:pointer;color:#222;transition:background .1s;';
+          opt.addEventListener('mouseenter', () => opt.style.background = '#f0f5ff');
+          opt.addEventListener('mouseleave', () => opt.style.background = '');
+          opt.addEventListener('mousedown', e => {
+            e.preventDefault();
+            chosen      = item;
+            input.value = item.tag;
+            hint.style.display = 'none';
+            list.style.display = 'none';
+          });
+          list.appendChild(opt);
+        });
+      }
+
+      positionList();
+      list.style.display = 'block';
+    } catch { list.style.display = 'none'; }
+  }
+
+  input.addEventListener('focus', () => fetchAndRender(input.value));
+  input.addEventListener('input', () => {
+    chosen = null;
+    clearTimeout(debounce);
+    debounce = setTimeout(() => fetchAndRender(input.value), 200);
+  });
+  input.addEventListener('blur', () => setTimeout(() => list.style.display = 'none', 160));
+
+  wrapper.appendChild(input);
+  mount.appendChild(wrapper);
+
+  document.getElementById('loc-cancel-btn').addEventListener('click', () => {
+    list.remove(); overlay.remove();
+  });
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) { list.remove(); overlay.remove(); }
+  });
+
+  document.getElementById('loc-confirm-btn').addEventListener('click', async () => {
+    const typed = input.value.trim();
+    if (!typed) { alert(`Please enter a ${colLabel}.`); return; }
+
+    const payload = {
+      unitId:     units[rowIdx].id,
+      column:     col,
+      existingId: chosen ? chosen.id : null,
+      newName:    chosen ? null       : typed,  // if picked from list use id, else create
+    };
+
+    const res = await fetch('/api/unit/updatelocation', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify(payload),
+    });
+
+    if (!res.ok) { alert(`Failed to update ${colLabel}.`); return; }
+
+    list.remove();
+    overlay.remove();
+    await loadUnits();
+  });
+}
+
 // ── Pull out (remove from unit, set item inactive) ────────────────────────────
 function doPullOut(rowIdx, col) {
   showConfirm('Pull out this item?', async () => {
@@ -484,13 +678,25 @@ function renderTable(filter = '') {
         td.appendChild(makeStatusDropdown(rowIdx, row[col]));
 
       } else if (col === 'pcSet') {
-        // ── PC Set — show tag, locked ────────────────────────────────────────
-        td.textContent      = row[col];
+        // ── PC Set — show tag, editable in edit mode ─────────────────────────
+        td.textContent      = row[col] || '–';
         td.style.fontWeight = '500';
+        if (!row[col]) td.style.color = '#ccc';
+        if (editMode) {
+          td.classList.add('draggable');
+          td.style.cursor = 'pointer';
+          td.addEventListener('click', () => openEditTag(rowIdx, td));
+        }
 
       } else if (col === 'room' || col === 'building') {
-        // ── Locked text columns ──────────────────────────────────────────────
-        td.textContent = row[col];
+        // ── Room / Building — show value, editable in edit mode ──────────────
+        td.textContent = row[col] || '–';
+        if (!row[col]) td.style.color = '#ccc';
+        if (editMode) {
+          td.classList.add('draggable');
+          td.style.cursor = 'pointer';
+          td.addEventListener('click', () => openEditLocation(rowIdx, col, td));
+        }
 
       } else if (!locked && !hasVal) {
         // ── Empty cell: show + only in pull-out mode ─────────────────────────

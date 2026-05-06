@@ -273,18 +273,84 @@ public class UnitController : ControllerBase
         var unit = await _context.Units.FindAsync(dto.UnitId);
         if (unit == null) return BadRequest("Unit not found");
 
-        // Only status supported for now
         if (dto.Column.ToLower() == "status")
         {
-            // map string → status id if needed, or store as-is depending on your model
-            // If your Unit has a StatusId int, resolve it here
+            var status = await _context.Statuses
+                .FirstOrDefaultAsync(s => s.Status1 != null && s.Status1.ToLower() == dto.Value.ToLower());
+
+            if (status == null) return BadRequest("Status not found");
+
+            unit.StatusId = status.Id;
         }
 
         await _context.SaveChangesAsync();
         return Ok();
     }
 
-    // ── Shared: set status on any table with StatusId ─────────────────────────
+    [HttpPost("updatetag")]
+    public async Task<IActionResult> UpdateTag([FromBody] UpdateTagDto dto)
+    {
+        var unit = await _context.Units.FindAsync(dto.UnitId);
+        if (unit == null) return BadRequest("Unit not found");
+        unit.Tag = dto.Tag;
+        await _context.SaveChangesAsync();
+        return Ok();
+    }
+
+    [HttpPost("updatelocation")]
+    public async Task<IActionResult> UpdateLocation([FromBody] UpdateLocationDto dto)
+    {
+        var unit = await _context.Units
+            .Include(u => u.Loc)
+            .FirstOrDefaultAsync(u => u.Id == dto.UnitId);
+        if (unit == null) return BadRequest("Unit not found");
+
+        int? buildingId = unit.Loc?.Buildingid;
+        int? roomId     = unit.Loc?.Roomid;
+
+        if (dto.Column.ToLower() == "building")
+        {
+            if (dto.ExistingId.HasValue)
+                buildingId = dto.ExistingId.Value;
+            else if (!string.IsNullOrWhiteSpace(dto.NewName))
+            {
+                var b = new Building { Name = dto.NewName.Trim() };
+                _context.Buildings.Add(b);
+                await _context.SaveChangesAsync();
+                buildingId = b.Id;
+            }
+        }
+        else if (dto.Column.ToLower() == "room")
+        {
+            if (dto.ExistingId.HasValue)
+                roomId = dto.ExistingId.Value;
+            else if (!string.IsNullOrWhiteSpace(dto.NewName))
+            {
+                var r = new Room { Name = dto.NewName.Trim() };
+                _context.Rooms.Add(r);
+                await _context.SaveChangesAsync();
+                roomId = r.Id;
+            }
+        }
+
+        // find or create Loc
+        if (buildingId.HasValue && roomId.HasValue)
+        {
+            var loc = await _context.Locs
+                .FirstOrDefaultAsync(l => l.Buildingid == buildingId && l.Roomid == roomId);
+            if (loc == null)
+            {
+                loc = new Loc { Buildingid = buildingId.Value, Roomid = roomId.Value };
+                _context.Locs.Add(loc);
+                await _context.SaveChangesAsync();
+            }
+            unit.Locid = loc.Id;
+        }
+
+        await _context.SaveChangesAsync();
+        return Ok();
+    }
+
     private async Task SetItemStatus<T>(DbSet<T> dbSet, int id, int statusId)
         where T : class, IHasStatus
     {
@@ -298,7 +364,7 @@ public class PullOutDto
 {
     public int  UnitId  { get; set; }
     public string Column { get; set; } = "";
-    public int? ItemId  { get; set; }   // item being pulled out → set inactive
+    public int? ItemId  { get; set; }   
 }
 
 public class AssignDto
@@ -321,4 +387,19 @@ public class UpdateDto
     public int    UnitId { get; set; }
     public string Column { get; set; } = "";
     public string Value  { get; set; } = "";
+}
+
+public class UpdateTagDto
+{
+    public int    UnitId { get; set; }
+    public string Tag    { get; set; } = "";
+}
+
+
+public class UpdateLocationDto
+{
+    public int     UnitId     { get; set; }
+    public string  Column     { get; set; } = "";
+    public int?    ExistingId { get; set; }
+    public string? NewName    { get; set; }
 }
