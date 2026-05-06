@@ -564,6 +564,9 @@ const select_item_box = document.getElementById("add-asset-select");
     }
 
     // ─── add item / unit ─────────────────────────────────────────────────────────
+    let pendingPayload = null;
+    let pendingType = null;
+
     async function makeform(type) {
         if (type === "item") {
             const typeField     = resolveUnitField('#add-asset-box .unit-dropdown[data-column="type"] .unit-selected-id');
@@ -573,7 +576,7 @@ const select_item_box = document.getElementById("add-asset-select");
 
             const typeValue = typeField.newName ?? typeField.id?.toString() ?? '';
 
-            const payload = {
+            pendingPayload = {
                 type:        typeValue,
                 tag:         document.querySelector("#add-asset-box input[name='tag']").value,
                 serial:      document.querySelector("#add-asset-box input[name='serial']").value,
@@ -585,43 +588,14 @@ const select_item_box = document.getElementById("add-asset-select");
                 roomId:      roomField.id,
                 newRoom:     roomField.newName,
             };
-
-            const confirm_save = document.getElementById("confirm-save-unit");
-            confirm_save.addEventListener("click", async () => {
-                showSaveLoading(true);
-                const response = await fetch("/api/inventory/additem", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(payload)
-                });
-                showSaveLoading(false);
-
-                if (response.ok) {
-                    document.querySelector("#add-asset-box input[name='tag']").value = "";
-                    document.querySelector("#add-asset-box input[name='serial']").value = "";
-                    selectedi.textContent = "Inactive";
-                    status_inputi.value = "inactive";
-
-                    document.querySelectorAll('#add-asset-box .unit-dropdown').forEach(d => {
-                        d.querySelector('.unit-search').value = '';
-                        d.querySelector('.unit-selected-id').value = '';
-                        d.dataset.selectedId = '';
-                    });
-
-                    overlay.style.display = "none";
-                    resetTabs();
-                    await loadData();
-                } else {
-                    alert("Failed to save item.");
-                }
-            }, { once: true });
+            pendingType = "item";
         }
         else if (type === "unit") {
             const building = resolveUnitField('#add-unit-box .unit-dropdown[data-column="building"] .unit-selected-id');
             const room     = resolveUnitField('#add-unit-box .unit-dropdown[data-column="room"] .unit-selected-id');
 
             const payload = {
-                tag:         document.getElementById("unit-no").value,  // ← ADDED
+                tag:         document.getElementById("unit-no").value,
                 buildingId:  building.id,
                 newBuilding: building.newName,
                 roomId:      room.id,
@@ -650,31 +624,52 @@ const select_item_box = document.getElementById("add-asset-select");
                 return;
             }
 
-            const confirm_save = document.getElementById("confirm-save-unit");
-            confirm_save.addEventListener("click", async () => {
-                showSaveLoading(true);
-                const response = await fetch("/api/registerunit/addunit", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(payload)
-                });
-                showSaveLoading(false);
-
-                if (response.ok) {
-                    document.querySelectorAll('#add-unit-box .unit-dropdown').forEach(d => {
-                        d.querySelector('.unit-search').value = '';
-                        d.querySelector('.unit-selected-id').value = '';
-                        d.dataset.selectedId = '';
-                    });
-                    overlay.style.display = "none";
-                    resetTabs();
-                    await loadData();
-                } else {
-                    alert("Failed to save unit.");
-                }
-            }, { once: true });
+            pendingPayload = payload;
+            pendingType = "unit";
         }
     }
+
+    // ─── single confirm-save listener ────────────────────────────────────────────
+    document.getElementById("confirm-save-unit").addEventListener("click", async () => {
+        if (!pendingPayload || !pendingType) return;
+
+        const url = pendingType === "item"
+            ? "/api/inventory/additem"
+            : "/api/registerunit/addunit";
+
+        showSaveLoading(true);
+        const response = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(pendingPayload)
+        });
+        showSaveLoading(false);
+
+        if (response.ok) {
+            // clear item form
+            if (pendingType === "item") {
+                document.querySelector("#add-asset-box input[name='tag']").value = "";
+                document.querySelector("#add-asset-box input[name='serial']").value = "";
+                selectedi.textContent = "Inactive";
+                status_inputi.value = "inactive";
+            }
+
+            // clear all dropdowns
+            document.querySelectorAll('#add-unit-box .unit-dropdown, #add-asset-box .unit-dropdown').forEach(d => {
+                d.querySelector('.unit-search').value = '';
+                d.querySelector('.unit-selected-id').value = '';
+                d.dataset.selectedId = '';
+            });
+
+            pendingPayload = null;
+            pendingType = null;
+            overlay.style.display = "none";
+            resetTabs();
+            await loadData();
+        } else {
+            alert(`Failed to save ${pendingType}.`);
+        }
+    });
 
     // ─── categories ──────────────────────────────────────────────────────────────
     async function loadCategories() {

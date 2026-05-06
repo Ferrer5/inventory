@@ -65,9 +65,11 @@ public partial class AppDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+
         modelBuilder
             .UseCollation("utf8_general_ci")
             .HasCharSet("utf8");
+            
 
         modelBuilder.Entity<Account>(entity =>
         {
@@ -643,7 +645,12 @@ public partial class AppDbContext : DbContext
 
             entity.HasOne(e => e.BorrowitemNavigation)
                 .WithMany()
-                .HasForeignKey(e => e.Borrowitem);
+                .HasForeignKey(e => e.Borrowitem)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasMany(e => e.RecordItems)
+                .WithOne(e => e.Record)
+                .HasForeignKey(e => e.RecordId)
+                .HasConstraintName("record_items_ibfk_1"); 
         });
 
         modelBuilder.Entity<Report>(entity =>
