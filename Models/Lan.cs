@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace inventoryweb.Models;
 
-public partial class Lan
+public partial class Lan : IHasStatus
 {
     public int Id { get; set; }
 
