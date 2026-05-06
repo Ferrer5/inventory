@@ -19,6 +19,10 @@ const statusColors = {
   operational: { bg: "#E3FED7", text: "#639922" },
   good:        { bg: "#E3FED7", text: "#639922" },
   working:     { bg: "#E3FED7", text: "#639922" },
+  delete: { bg: "#FDECEA", text: "#D93025" },
+  update: { bg: "#E8F0FE", text: "#1A73E8" },
+  insert: { bg: "#E6F4EA", text: "#188038" },
+  edit:   { bg: "#E8F0FE", text: "#1A73E8" }
 };
 
 function getStatusColor(status) {
@@ -91,25 +95,28 @@ async function loadActivityLog() {
   container.innerHTML = "";
 
   data.forEach(item => {
-    const color = getStatusColor(item.status);
-    const row   = document.createElement("div");
+    const color = getStatusColor(item.action);
+
+    const row = document.createElement("div");
     row.className = "activity-log-data";
-    row.style.cssText = "display:flex; justify-content:space-between; align-items:center;";
+
     row.innerHTML = `
       <div id="table-hr">
         <div class="activity-log-data-js">
           <span class="activity-log-data-js-time">${item.time}</span>
           <span class="activity-log-data-js-dot"></span>
-          <span class="activity-log-data-js-tagunit">${item.unit}</span>
-          <span class="activity-log-data-js-line">-</span>
-          <span class="activity-log-data-js-tagunit">${item.tag}</span>
+          <span class="activity-log-data-js-tagunit">
+            ${item.description}
+          </span>
         </div>
+
         <span class="activity-log-data-js-status"
               style="background:${color.bg}; color:${color.text};">
-          ${item.status}
+          ${item.action}
         </span>
       </div>
     `;
+
     container.appendChild(row);
   });
 }
@@ -155,25 +162,28 @@ async function loadDefects() {
 // 4. ITEM MAPPING
 // ─────────────────────────────────────────────
 
-function renderRoomTable(roomKey, items) {
+function renderInventoryTable(data) {
   const tbody = document.getElementById("table-body");
   tbody.innerHTML = "";
 
-  const data = items[roomKey] || [];
-
-  if (data.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#ccc; padding:20px;">No items</td></tr>`;
+  if (!data || data.length === 0) {
+    tbody.innerHTML = `
+      <tr><td colspan="5" style="text-align:center;color:#ccc;padding:20px;">
+        No items
+      </td></tr>`;
     return;
   }
 
   data.forEach(item => {
     const row = document.createElement("tr");
+
     row.innerHTML = `
       <td>${item.no}</td>
-      <td>${item.category}</td>
+      <td>${item.type}</td>
       <td>${item.tag}</td>
       <td>${item.serial}</td>
     `;
+
     tbody.appendChild(row);
   });
 }
@@ -181,31 +191,10 @@ function renderRoomTable(roomKey, items) {
 async function loadInventory(buildingId, buildingName) {
   document.getElementById("building-name").textContent = buildingName;
 
-  const data = await apiFetch(`/Dashboard/GetInventory?buildingId=${buildingId}`);
+  const data = await apiFetch(`/Dashboard/GetFullInventory?buildingId=${buildingId}`);
   if (!data) return;
 
-  const header = document.getElementById("item_mapping_header");
-  header.innerHTML = "";
-
-  const tabs = [{ key: "all", label: "All" }, ...data.rooms];
-
-  tabs.forEach((tab, index) => {
-    const p      = document.createElement("p");
-    p.textContent = tab.label;
-    p.className   = "room_label";
-    if (index === 0) p.classList.add("active-room");
-    p.style.cursor = "pointer";
-
-    p.addEventListener("click", () => {
-      document.querySelectorAll("#item_mapping_header p").forEach(l => l.classList.remove("active-room"));
-      p.classList.add("active-room");
-      renderRoomTable(tab.key, data.items);
-    });
-
-    header.appendChild(p);
-  });
-
-  renderRoomTable("all", data.items);
+  renderInventoryTable(data);
 }
 
 async function loadBuildings() {
