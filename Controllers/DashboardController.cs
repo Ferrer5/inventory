@@ -19,7 +19,7 @@ namespace inventoryweb.Controllers
         // ─────────────────────────────
         // ACTIVITY LOG
         // ─────────────────────────────
-        [HttpGet]
+       
        [HttpGet]
 public IActionResult GetActivityLog()
 {
