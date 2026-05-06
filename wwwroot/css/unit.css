@@ -220,6 +220,7 @@ p {
   border: 1px solid #DFDFDF;
   border-radius: 16px;
   overflow-x: auto;
+  height:820px;
 }
 
 table {
