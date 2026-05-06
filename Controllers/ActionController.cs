@@ -94,54 +94,164 @@ public class ActionController : ControllerBase
     public async Task<IActionResult> DeleteItem(string type, int id)
     {
         var normalizedType = type.ToLower();
-
+    
         using var connection = new MySqlConnection(_connStr);
         await connection.OpenAsync();
-
+    
         var typeCheck = new MySqlCommand(
             "SELECT COUNT(*) FROM type_peri WHERE type = @type", connection);
         typeCheck.Parameters.AddWithValue("@type", normalizedType);
         var exists = Convert.ToInt32(await typeCheck.ExecuteScalarAsync());
         if (exists == 0) return BadRequest("Unknown type");
-
+    
         var (directColumn, periColumn) = await GetLinkColumns(connection, normalizedType);
-
+    
         using var transaction = await connection.BeginTransactionAsync();
         try
         {
+            // ── 1. Get locid AND from of the item before deleting ─────────────
+            int? itemLocId = null;
+            int? itemFromId = null;
+            using (var locQuery = new MySqlCommand(
+                $"SELECT locid, `from` FROM `{EscapeIdentifier(normalizedType)}` WHERE id = @id",
+                connection, (MySqlTransaction)transaction))
+            {
+                locQuery.Parameters.AddWithValue("@id", id);
+                using var r = await locQuery.ExecuteReaderAsync();
+                if (await r.ReadAsync())
+                {
+                    itemLocId  = r.IsDBNull(0) ? null : r.GetInt32(0);
+                    itemFromId = r.IsDBNull(1) ? null : r.GetInt32(1);
+                }
+            }
+    
+            // ── 2. Detach from units if direct FK ─────────────────────────────
             if (!string.IsNullOrEmpty(directColumn))
             {
                 var detachCmd = new MySqlCommand(
                     $"UPDATE units SET `{EscapeIdentifier(directColumn)}` = NULL WHERE `{EscapeIdentifier(directColumn)}` = @id",
-                    connection,
-                    (MySqlTransaction)transaction);
+                    connection, (MySqlTransaction)transaction);
                 detachCmd.Parameters.AddWithValue("@id", id);
                 await detachCmd.ExecuteNonQueryAsync();
             }
-
+    
+            // ── 3. Detach from peripernalia if peri FK ────────────────────────
             if (!string.IsNullOrEmpty(periColumn))
             {
                 var detachCmd = new MySqlCommand(
                     $"UPDATE peripernalia SET `{EscapeIdentifier(periColumn)}` = NULL WHERE `{EscapeIdentifier(periColumn)}` = @id",
-                    connection,
-                    (MySqlTransaction)transaction);
+                    connection, (MySqlTransaction)transaction);
                 detachCmd.Parameters.AddWithValue("@id", id);
                 await detachCmd.ExecuteNonQueryAsync();
             }
-
-            var cmd = new MySqlCommand(
+    
+            // ── 4. Delete the item ────────────────────────────────────────────
+            var deleteCmd = new MySqlCommand(
                 $"DELETE FROM `{EscapeIdentifier(normalizedType)}` WHERE id = @id",
-                connection,
-                (MySqlTransaction)transaction);
-            cmd.Parameters.AddWithValue("@id", id);
-            var affected = await cmd.ExecuteNonQueryAsync();
-
+                connection, (MySqlTransaction)transaction);
+            deleteCmd.Parameters.AddWithValue("@id", id);
+            var affected = await deleteCmd.ExecuteNonQueryAsync();
+    
             if (affected == 0)
             {
                 await transaction.RollbackAsync();
                 return NotFound("Item not found");
             }
-
+    
+            // ── 5. Load all type table names once (used by steps 5 & 6) ──────
+            var typeNames = new List<string>();
+            using (var typesCmd = new MySqlCommand(
+                "SELECT type FROM type_peri WHERE type IS NOT NULL",
+                connection, (MySqlTransaction)transaction))
+            using (var typesReader = await typesCmd.ExecuteReaderAsync())
+            {
+                while (await typesReader.ReadAsync())
+                    typeNames.Add(typesReader.GetString(0));
+            }
+    
+            // ── 6. Clean up loc row if no other rows reference it ─────────────
+            if (itemLocId.HasValue)
+            {
+                bool locStillUsed = false;
+    
+                using (var chkCmd = new MySqlCommand(
+                    "SELECT COUNT(*) FROM units WHERE locid = @locid",
+                    connection, (MySqlTransaction)transaction))
+                {
+                    chkCmd.Parameters.AddWithValue("@locid", itemLocId.Value);
+                    locStillUsed = Convert.ToInt32(await chkCmd.ExecuteScalarAsync()) > 0;
+                }
+    
+                if (!locStillUsed)
+                {
+                    foreach (var t in typeNames)
+                    {
+                        if (locStillUsed) break;
+                        if (t == normalizedType) continue;
+    
+                        using var colCheck = new MySqlCommand($@"
+                            SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+                            WHERE TABLE_SCHEMA = DATABASE()
+                            AND TABLE_NAME = '{EscapeSqlString(t)}'
+                            AND COLUMN_NAME = 'locid'",
+                            connection, (MySqlTransaction)transaction);
+    
+                        if (Convert.ToInt32(await colCheck.ExecuteScalarAsync()) == 0) continue;
+    
+                        using var chkCmd = new MySqlCommand(
+                            $"SELECT COUNT(*) FROM `{EscapeIdentifier(t)}` WHERE locid = @locid",
+                            connection, (MySqlTransaction)transaction);
+                        chkCmd.Parameters.AddWithValue("@locid", itemLocId.Value);
+                        locStillUsed = Convert.ToInt32(await chkCmd.ExecuteScalarAsync()) > 0;
+                    }
+                }
+    
+                if (!locStillUsed)
+                {
+                    using var deleteLocCmd = new MySqlCommand(
+                        "DELETE FROM loc WHERE id = @locid",
+                        connection, (MySqlTransaction)transaction);
+                    deleteLocCmd.Parameters.AddWithValue("@locid", itemLocId.Value);
+                    await deleteLocCmd.ExecuteNonQueryAsync();
+                }
+            }
+    
+            // ── 7. Clean up `from` row if no other rows reference it ──────────
+            if (itemFromId.HasValue)
+            {
+                bool fromStillUsed = false;
+    
+                foreach (var t in typeNames)
+                {
+                    if (fromStillUsed) break;
+                    if (t == normalizedType) continue;
+    
+                    using var colCheck = new MySqlCommand($@"
+                        SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+                        WHERE TABLE_SCHEMA = DATABASE()
+                        AND TABLE_NAME = '{EscapeSqlString(t)}'
+                        AND COLUMN_NAME = 'from'",
+                        connection, (MySqlTransaction)transaction);
+    
+                    if (Convert.ToInt32(await colCheck.ExecuteScalarAsync()) == 0) continue;
+    
+                    using var chkCmd = new MySqlCommand(
+                        $"SELECT COUNT(*) FROM `{EscapeIdentifier(t)}` WHERE `from` = @fromId",
+                        connection, (MySqlTransaction)transaction);
+                    chkCmd.Parameters.AddWithValue("@fromId", itemFromId.Value);
+                    fromStillUsed = Convert.ToInt32(await chkCmd.ExecuteScalarAsync()) > 0;
+                }
+    
+                if (!fromStillUsed)
+                {
+                    using var deleteFromCmd = new MySqlCommand(
+                        "DELETE FROM `from` WHERE id = @fromId",
+                        connection, (MySqlTransaction)transaction);
+                    deleteFromCmd.Parameters.AddWithValue("@fromId", itemFromId.Value);
+                    await deleteFromCmd.ExecuteNonQueryAsync();
+                }
+            }
+    
             await transaction.CommitAsync();
         }
         catch (MySqlException ex)
@@ -149,7 +259,7 @@ public class ActionController : ControllerBase
             await transaction.RollbackAsync();
             return Conflict(new { message = "Failed to delete item.", detail = ex.Message });
         }
-
+    
         return Ok(new { message = "Item deleted successfully." });
     }
 

@@ -183,12 +183,19 @@ const select_item_box = document.getElementById("add-asset-select");
     let activeStatus = null;
     let currentPage = 1;
     const rowsPerPage = 20;
+    let activeSearch = "";
+    // Wire up the search input
+    const searchInput = document.querySelector(".MCHleft input[name='find']");
+    searchInput.addEventListener("input", () => {
+        activeSearch = searchInput.value.trim().toLowerCase();
+        renderTable();
+    });
 
     function renderTable() {
         const tbody = document.getElementById("table-body");
         tbody.innerHTML = "";
 
-        let filtered = allData;
+        let filtered = allData;// ─── search state ─────────────────────────────────────────────────────────────
 
         if (activeCategory !== "All") {
             filtered = filtered.filter(entry =>
@@ -201,6 +208,18 @@ const select_item_box = document.getElementById("add-asset-select");
                 entry.status && entry.status.toLowerCase() === activeStatus.toLowerCase()
             );
         }
+
+            if (activeSearch) {
+                filtered = filtered.filter(entry =>
+                    (entry.tag      ?? "").toLowerCase().includes(activeSearch) ||
+                    (entry.category ?? "").toLowerCase().includes(activeSearch) ||
+                    (entry.serial   ?? "").toLowerCase().includes(activeSearch) ||
+                    (entry.building ?? "").toLowerCase().includes(activeSearch) ||
+                    (entry.room     ?? "").toLowerCase().includes(activeSearch) ||
+                    (entry.from     ?? "").toLowerCase().includes(activeSearch) ||
+                    (entry.status   ?? "").toLowerCase().includes(activeSearch)
+                );
+            }
 
         const start = 0;
 
