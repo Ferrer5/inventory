@@ -351,6 +351,29 @@ public class UnitController : ControllerBase
         return Ok();
     }
 
+    [HttpDelete("delete/{id}")]
+    public async Task<IActionResult> DeleteUnit(int id)
+    {
+        var unit = await _context.Units
+            .Include(u => u.Peri)
+            .FirstOrDefaultAsync(u => u.Id == id);
+        if (unit == null) return NotFound();
+    
+        // Delete peripherals row
+        if (unit.Peri != null) _context.Peripernalia.Remove(unit.Peri);
+    
+        // Delete loc row
+        if (unit.Locid.HasValue)
+        {
+            var loc = await _context.Locs.FindAsync(unit.Locid.Value);
+            if (loc != null) _context.Locs.Remove(loc);
+        }
+    
+        _context.Units.Remove(unit);
+        await _context.SaveChangesAsync();
+        return Ok();
+    }
+
     private async Task SetItemStatus<T>(DbSet<T> dbSet, int id, int statusId)
         where T : class, IHasStatus
     {
