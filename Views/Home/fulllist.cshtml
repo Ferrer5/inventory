@@ -44,10 +44,10 @@
         <div id="main-content">
           <div id="main-content-header">
             <div class="MCHleft">
-              <form action="/search" method="GET">
+              <div class="search-wrapper">
                 <img src="https://cdn-icons-png.flaticon.com/512/17216/17216943.png" alt="searchicon" class="search-icon">
                 <input type="text" name="find" placeholder="ex. Tag/Mouse/CPU/Room....">
-              </form>
+              </div>
               <p class="active">Active</p>
               <p class="inactive">Inactive</p>
               <p class="defect">Defect</p>
@@ -211,7 +211,7 @@
                       </div>
                       <div class="field">
                         <p>AVR</p>
-                        <div class="unit-dropdown" data-column="avr" data-selected-id="">
+                        <div class="unit-dropdown" data-column="avrs" data-selected-id="">
                           <input class="add-unit-input unit-search" type="text" placeholder="Search AVR...">
                           <div class="unit-dropdown-options" style="display:none;"></div>
                           <input type="hidden" class="unit-selected-id">
@@ -258,7 +258,7 @@
                     current<br>record.</p>
                     <div id="item-save-button">
                       <button type="button" class="discard-save" style="background:#E2E0E0;">Cancel</button>
-                      <button id="confirm-save-unit" style="background:#1E40AF; color:white;">Save</button>
+                      <button type="button" id="confirm-save-unit" style="background:#1E40AF; color:white;">Save</button>
                     </div>
                   </div>
 

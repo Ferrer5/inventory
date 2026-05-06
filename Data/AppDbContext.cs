@@ -25,13 +25,9 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<Building> Buildings { get; set; }
 
-    public virtual DbSet<DefectiveList> DefectiveLists { get; set; }
-
     public virtual DbSet<From> Froms { get; set; }
 
     public virtual DbSet<Hdmi> Hdmis { get; set; }
-
-    public virtual DbSet<Information> Information { get; set; }
 
     public virtual DbSet<Keyboard> Keyboards { get; set; }
 
@@ -49,8 +45,6 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<Powercord> Powercords { get; set; }
 
-    public virtual DbSet<PulloutList> PulloutLists { get; set; }
-
     public virtual DbSet<Record> Records { get; set; }
 
     public virtual DbSet<Report> Reports { get; set; }
@@ -63,8 +57,6 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<TemplateNewAsset> TemplateNewAssets { get; set; }
 
-    public virtual DbSet<inventoryweb.Models.Type> Types { get; set; }
-
     public virtual DbSet<TypePeri> TypePeris { get; set; }
 
     public virtual DbSet<Unit> Units { get; set; }
@@ -73,9 +65,11 @@ public partial class AppDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+
         modelBuilder
             .UseCollation("utf8_general_ci")
             .HasCharSet("utf8");
+            
 
         modelBuilder.Entity<Account>(entity =>
         {
@@ -236,35 +230,6 @@ public partial class AppDbContext : DbContext
                 .HasColumnName("name");
         });
 
-        modelBuilder.Entity<DefectiveList>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("PRIMARY");
-
-            entity.ToTable("defective_list");
-
-            entity.HasIndex(e => e.StatusId, "status_id");
-
-            entity.HasIndex(e => e.TypeId, "type_id");
-
-            entity.Property(e => e.Id)
-                .HasColumnType("int(11)")
-                .HasColumnName("id");
-            entity.Property(e => e.StatusId)
-                .HasColumnType("int(11)")
-                .HasColumnName("status_id");
-            entity.Property(e => e.TypeId)
-                .HasColumnType("int(11)")
-                .HasColumnName("type_id");
-
-            entity.HasOne(d => d.Status).WithMany(p => p.DefectiveLists)
-                .HasForeignKey(d => d.StatusId)
-                .HasConstraintName("defective_list_ibfk_2");
-
-            entity.HasOne(d => d.Type).WithMany(p => p.DefectiveLists)
-                .HasForeignKey(d => d.TypeId)
-                .HasConstraintName("defective_list_ibfk_1");
-        });
-
         modelBuilder.Entity<From>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("PRIMARY");
@@ -321,29 +286,6 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.Status).WithMany(p => p.Hdmis)
                 .HasForeignKey(d => d.StatusId)
                 .HasConstraintName("hdmi_ibfk_1");
-        });
-
-        modelBuilder.Entity<Information>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("PRIMARY");
-
-            entity.ToTable("information");
-
-            entity.HasIndex(e => e.Status, "status");
-
-            entity.Property(e => e.Id)
-                .HasColumnType("int(11)")
-                .HasColumnName("id");
-            entity.Property(e => e.Quantity)
-                .HasColumnType("int(11)")
-                .HasColumnName("quantity");
-            entity.Property(e => e.Status)
-                .HasColumnType("int(11)")
-                .HasColumnName("status");
-
-            entity.HasOne(d => d.StatusNavigation).WithMany(p => p.Information)
-                .HasForeignKey(d => d.Status)
-                .HasConstraintName("information_ibfk_1");
         });
 
         modelBuilder.Entity<Keyboard>(entity =>
@@ -672,41 +614,6 @@ public partial class AppDbContext : DbContext
                 .HasConstraintName("powercord_ibfk_1");
         });
 
-        modelBuilder.Entity<PulloutList>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("PRIMARY");
-
-            entity.ToTable("pullout_list");
-
-            entity.HasIndex(e => e.InfoId, "info_id");
-
-            entity.HasIndex(e => e.TypeId, "type_id");
-
-            entity.Property(e => e.Id)
-                .HasColumnType("int(11)")
-                .HasColumnName("id");
-            entity.Property(e => e.Date)
-                .HasMaxLength(255)
-                .HasColumnName("date");
-            entity.Property(e => e.InfoId)
-                .HasColumnType("int(11)")
-                .HasColumnName("info_id");
-            entity.Property(e => e.Room)
-                .HasColumnType("int(11)")
-                .HasColumnName("room");
-            entity.Property(e => e.TypeId)
-                .HasColumnType("int(11)")
-                .HasColumnName("type_id");
-
-            entity.HasOne(d => d.Info).WithMany(p => p.PulloutLists)
-                .HasForeignKey(d => d.InfoId)
-                .HasConstraintName("pullout_list_ibfk_3");
-
-            entity.HasOne(d => d.Type).WithMany(p => p.PulloutLists)
-                .HasForeignKey(d => d.TypeId)
-                .HasConstraintName("pullout_list_ibfk_2");
-        });
-
         modelBuilder.Entity<Record>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("PRIMARY");
@@ -738,7 +645,12 @@ public partial class AppDbContext : DbContext
 
             entity.HasOne(e => e.BorrowitemNavigation)
                 .WithMany()
-                .HasForeignKey(e => e.Borrowitem);
+                .HasForeignKey(e => e.Borrowitem)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasMany(e => e.RecordItems)
+                .WithOne(e => e.Record)
+                .HasForeignKey(e => e.RecordId)
+                .HasConstraintName("record_items_ibfk_1"); 
         });
 
         modelBuilder.Entity<Report>(entity =>
@@ -890,31 +802,6 @@ public partial class AppDbContext : DbContext
                 .HasConstraintName("template_new_assets_ibfk_1");
         });
 
-        modelBuilder.Entity<inventoryweb.Models.Type>(entity =>
-        {
-            entity.HasKey(e => e.Id).HasName("PRIMARY");
-
-            entity.ToTable("type");
-
-            entity.HasIndex(e => e.LocId, "loc_id");
-
-            entity.HasIndex(e => e.Type1, "type");
-
-            entity.Property(e => e.Id)
-                .HasColumnType("int(11)")
-                .HasColumnName("id");
-            entity.Property(e => e.LocId)
-                .HasColumnType("int(11)")
-                .HasColumnName("loc_id");
-            entity.Property(e => e.Type1)
-                .HasColumnType("int(11)")
-                .HasColumnName("type");
-
-            entity.HasOne(d => d.Type1Navigation).WithMany(p => p.Types)
-                .HasForeignKey(d => d.Type1)
-                .HasConstraintName("type_ibfk_1");
-        });
-
         modelBuilder.Entity<TypePeri>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("PRIMARY");
@@ -973,7 +860,7 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.StatusId)
                 .HasColumnType("int(11)")
                 .HasColumnName("status_id");
-            entity.Property(e => e.Tags)
+            entity.Property(e => e.Tag)
                 .HasMaxLength(255)
                 .HasColumnName("tag");
 

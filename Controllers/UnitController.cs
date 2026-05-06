@@ -17,96 +17,55 @@ public class UnitController : ControllerBase
         _context = context;
     }
 
+    // ── List ─────────────────────────────────────────────────────────────────
     [HttpGet("list")]
     public async Task<IActionResult> GetUnits()
     {
         var units = await _context.Units
-        .Include(u => u.Monitor).ThenInclude(m => m!.Status)
-        .Include(u => u.Keyboard).ThenInclude(k => k!.Status)
-        .Include(u => u.Mouse).ThenInclude(m => m!.Status)
-        .Include(u => u.Peri).ThenInclude(p => p!.Lan).ThenInclude(l => l!.Status)
-        .Include(u => u.Peri).ThenInclude(p => p!.Avr).ThenInclude(a => a!.Status)
-        .Include(u => u.Peri).ThenInclude(p => p!.Hdmi).ThenInclude(h => h!.Status)
-        .Include(u => u.Peri).ThenInclude(p => p!.Powercord).ThenInclude(pc => pc!.Status)
-        .Include(u => u.Loc).ThenInclude(l => l!.Room)
-        .Include(u => u.Loc).ThenInclude(l => l!.Building)
-        .ToListAsync();
+            .Include(u => u.Monitor).ThenInclude(m => m!.Status)
+            .Include(u => u.Keyboard).ThenInclude(k => k!.Status)
+            .Include(u => u.Mouse).ThenInclude(m => m!.Status)
+            .Include(u => u.Peri).ThenInclude(p => p!.Lan).ThenInclude(l => l!.Status)
+            .Include(u => u.Peri).ThenInclude(p => p!.Avr).ThenInclude(a => a!.Status)
+            .Include(u => u.Peri).ThenInclude(p => p!.Hdmi).ThenInclude(h => h!.Status)
+            .Include(u => u.Peri).ThenInclude(p => p!.Powercord).ThenInclude(pc => pc!.Status)
+            .Include(u => u.Loc).ThenInclude(l => l!.Room)
+            .Include(u => u.Loc).ThenInclude(l => l!.Building)
+            .ToListAsync();
 
         var result = units.Select(u => new {
-            id = u.Id,
-            pc_set = "PC-" + u.Id.ToString("D3"),
-            room = u.Loc?.Room?.Name,
-            building = u.Loc?.Building?.Name,
-            monitor_id = u.MonitorId,
-            monitor = u.Monitor?.Tag,
-            monitor_status = u.Monitor?.Status?.Status1,
-            keyboard_id = u.KeyboardId,
-            keyboard = u.Keyboard?.Tag,
-            keyboard_status = u.Keyboard?.Status?.Status1,
-            mouse_id = u.MouseId,
-            mouse = u.Mouse?.Tag,
-            mouse_status = u.Mouse?.Status?.Status1,
-            peri_id = u.PeriId,
-            lan_id = u.Peri?.LanId,
-            lan = u.Peri?.Lan?.Tag,
-            lan_status = u.Peri?.Lan?.Status?.Status1,
-            avr_id = u.Peri?.AvrId,
-            avr = u.Peri?.Avr?.Tag,
-            avr_status = u.Peri?.Avr?.Status?.Status1,
-            hdmi_id = u.Peri?.HdmiId,
-            hdmi = u.Peri?.Hdmi?.Tag,
-            hdmi_status = u.Peri?.Hdmi?.Status?.Status1,
-            powercord_id = u.Peri?.PowercordId,
-            powercord = u.Peri?.Powercord?.Tag,
+            id               = u.Id,
+            tag              = u.Tag,
+            room             = u.Loc?.Room?.Name,
+            building         = u.Loc?.Building?.Name,
+            monitor_id       = u.MonitorId,
+            monitor          = u.Monitor?.Tag,
+            monitor_status   = u.Monitor?.Status?.Status1,
+            keyboard_id      = u.KeyboardId,
+            keyboard         = u.Keyboard?.Tag,
+            keyboard_status  = u.Keyboard?.Status?.Status1,
+            mouse_id         = u.MouseId,
+            mouse            = u.Mouse?.Tag,
+            mouse_status     = u.Mouse?.Status?.Status1,
+            peri_id          = u.PeriId,
+            lan_id           = u.Peri?.LanId,
+            lan              = u.Peri?.Lan?.Tag,
+            lan_status       = u.Peri?.Lan?.Status?.Status1,
+            avr_id           = u.Peri?.AvrId,
+            avr              = u.Peri?.Avr?.Tag,
+            avr_status       = u.Peri?.Avr?.Status?.Status1,
+            hdmi_id          = u.Peri?.HdmiId,
+            hdmi             = u.Peri?.Hdmi?.Tag,
+            hdmi_status      = u.Peri?.Hdmi?.Status?.Status1,
+            powercord_id     = u.Peri?.PowercordId,
+            powercord        = u.Peri?.Powercord?.Tag,
             powercord_status = u.Peri?.Powercord?.Status?.Status1,
         }).ToList();
 
         return Ok(result);
     }
 
-    [HttpPost("swap")]
-    public async Task<IActionResult> SwapItems([FromBody] SwapDto dto)
-    {
-        var unitA = await _context.Units.Include(u => u.Peri).FirstOrDefaultAsync(u => u.Id == dto.UnitAId);
-        var unitB = await _context.Units.Include(u => u.Peri).FirstOrDefaultAsync(u => u.Id == dto.UnitBId);
-
-        if (unitA == null || unitB == null) return BadRequest("Unit not found");
-
-        switch (dto.Column.ToLower())
-        {
-            case "monitor":
-                (unitA.MonitorId, unitB.MonitorId) = (unitB.MonitorId, unitA.MonitorId);
-                break;
-            case "keyboard":
-                (unitA.KeyboardId, unitB.KeyboardId) = (unitB.KeyboardId, unitA.KeyboardId);
-                break;
-            case "mouse":
-                (unitA.MouseId, unitB.MouseId) = (unitB.MouseId, unitA.MouseId);
-                break;
-            case "lan":
-                if (unitA.Peri != null && unitB.Peri != null)
-                    (unitA.Peri.LanId, unitB.Peri.LanId) = (unitB.Peri.LanId, unitA.Peri.LanId);
-                break;
-            case "avr":
-                if (unitA.Peri != null && unitB.Peri != null)
-                    (unitA.Peri.AvrId, unitB.Peri.AvrId) = (unitB.Peri.AvrId, unitA.Peri.AvrId);
-                break;
-            case "hdmi":
-                if (unitA.Peri != null && unitB.Peri != null)
-                    (unitA.Peri.HdmiId, unitB.Peri.HdmiId) = (unitB.Peri.HdmiId, unitA.Peri.HdmiId);
-                break;
-            case "powercord":
-                if (unitA.Peri != null && unitB.Peri != null)
-                    (unitA.Peri.PowercordId, unitB.Peri.PowercordId) = (unitB.Peri.PowercordId, unitA.Peri.PowercordId);
-                break;
-            default:
-                return BadRequest("Unknown column");
-        }
-
-        await _context.SaveChangesAsync();
-        return Ok();
-    }
-
+    // ── Pull out (detach item from unit + set item inactive) ─────────────────
     [HttpPost("pullout")]
     public async Task<IActionResult> PullOut([FromBody] PullOutDto dto)
     {
@@ -119,25 +78,51 @@ public class UnitController : ControllerBase
         switch (dto.Column.ToLower())
         {
             case "monitor":
+                if (dto.ItemId.HasValue)
+                    await SetItemStatus(_context.Monitors, dto.ItemId.Value, 2);
                 unit.MonitorId = null;
                 break;
             case "keyboard":
+                if (dto.ItemId.HasValue)
+                    await SetItemStatus(_context.Keyboards, dto.ItemId.Value, 2);
                 unit.KeyboardId = null;
                 break;
             case "mouse":
+                if (dto.ItemId.HasValue)
+                    await SetItemStatus(_context.Mice, dto.ItemId.Value, 2);
                 unit.MouseId = null;
                 break;
             case "lan":
-                if (unit.Peri != null) unit.Peri.LanId = null;
+                if (unit.Peri != null)
+                {
+                    if (dto.ItemId.HasValue)
+                        await SetItemStatus(_context.Lans, dto.ItemId.Value, 2);
+                    unit.Peri.LanId = null;
+                }
                 break;
             case "avr":
-                if (unit.Peri != null) unit.Peri.AvrId = null;
+                if (unit.Peri != null)
+                {
+                    if (dto.ItemId.HasValue)
+                        await SetItemStatus(_context.Avrs, dto.ItemId.Value, 2);
+                    unit.Peri.AvrId = null;
+                }
                 break;
             case "hdmi":
-                if (unit.Peri != null) unit.Peri.HdmiId = null;
+                if (unit.Peri != null)
+                {
+                    if (dto.ItemId.HasValue)
+                        await SetItemStatus(_context.Hdmis, dto.ItemId.Value, 2);
+                    unit.Peri.HdmiId = null;
+                }
                 break;
             case "powercord":
-                if (unit.Peri != null) unit.Peri.PowercordId = null;
+                if (unit.Peri != null)
+                {
+                    if (dto.ItemId.HasValue)
+                        await SetItemStatus(_context.Powercords, dto.ItemId.Value, 2);
+                    unit.Peri.PowercordId = null;
+                }
                 break;
             default:
                 return BadRequest("Unknown column");
@@ -147,65 +132,8 @@ public class UnitController : ControllerBase
         return Ok();
     }
 
-    [HttpGet("available/{column}")]
-    public async Task<IActionResult> GetAvailable(string column)
-    {
-        switch (column.ToLower())
-        {
-            case "monitor":
-                var monitors = await _context.Monitors
-                    .Where(m => !_context.Units.Any(u => u.MonitorId == m.Id))
-                    .Select(m => new { id = m.Id, tag = m.Tag })
-                    .ToListAsync();
-                return Ok(monitors);
-
-            case "keyboard":
-                var keyboards = await _context.Keyboards
-                    .Where(k => !_context.Units.Any(u => u.KeyboardId == k.Id))
-                    .Select(k => new { id = k.Id, tag = k.Tag })
-                    .ToListAsync();
-                return Ok(keyboards);
-
-            case "mouse":
-                var mice = await _context.Mice
-                    .Where(m => !_context.Units.Any(u => u.MouseId == m.Id))
-                    .Select(m => new { id = m.Id, tag = m.Tag })
-                    .ToListAsync();
-                return Ok(mice);
-
-            case "lan":
-                var lans = await _context.Lans
-                    .Where(l => !_context.Peripernalia.Any(p => p.LanId == l.Id))
-                    .Select(l => new { id = l.Id, tag = l.Tag })
-                    .ToListAsync();
-                return Ok(lans);
-
-            case "avr":
-                var avrs = await _context.Avrs
-                    .Where(a => !_context.Peripernalia.Any(p => p.AvrId == a.Id))
-                    .Select(a => new { id = a.Id, tag = a.Tag })
-                    .ToListAsync();
-                return Ok(avrs);
-
-            case "hdmi":
-                var hdmis = await _context.Hdmis
-                    .Where(h => !_context.Peripernalia.Any(p => p.HdmiId == h.Id))
-                    .Select(h => new { id = h.Id, tag = h.Tag })
-                    .ToListAsync();
-                return Ok(hdmis);
-
-            case "powercord":
-                var powercords = await _context.Powercords
-                    .Where(p => !_context.Peripernalia.Any(pp => pp.PowercordId == p.Id))
-                    .Select(p => new { id = p.Id, tag = p.Tag })
-                    .ToListAsync();
-                return Ok(powercords);
-
-            default:
-                return BadRequest("Unknown column");
-        }
-    }
-    [HttpPost("assign")]
+    // ── Assign item to unit (+ set item active) ───────────────────────────────
+    [HttpPost("assignitem")]
     public async Task<IActionResult> AssignItem([FromBody] AssignDto dto)
     {
         var unit = await _context.Units
@@ -217,25 +145,44 @@ public class UnitController : ControllerBase
         switch (dto.Column.ToLower())
         {
             case "monitor":
+                await SetItemStatus(_context.Monitors, dto.ItemId, 1);
                 unit.MonitorId = dto.ItemId;
                 break;
             case "keyboard":
+                await SetItemStatus(_context.Keyboards, dto.ItemId, 1);
                 unit.KeyboardId = dto.ItemId;
                 break;
             case "mouse":
+                await SetItemStatus(_context.Mice, dto.ItemId, 1);
                 unit.MouseId = dto.ItemId;
                 break;
             case "lan":
-                if (unit.Peri != null) unit.Peri.LanId = dto.ItemId;
+                await SetItemStatus(_context.Lans, dto.ItemId, 1);
+                if (unit.Peri != null)
+                    unit.Peri.LanId = dto.ItemId;
+                else
+                    unit.Peri = new Peripernalium { LanId = dto.ItemId };
                 break;
             case "avr":
-                if (unit.Peri != null) unit.Peri.AvrId = dto.ItemId;
+                await SetItemStatus(_context.Avrs, dto.ItemId, 1);
+                if (unit.Peri != null)
+                    unit.Peri.AvrId = dto.ItemId;
+                else
+                    unit.Peri = new Peripernalium { AvrId = dto.ItemId };
                 break;
             case "hdmi":
-                if (unit.Peri != null) unit.Peri.HdmiId = dto.ItemId;
+                await SetItemStatus(_context.Hdmis, dto.ItemId, 1);
+                if (unit.Peri != null)
+                    unit.Peri.HdmiId = dto.ItemId;
+                else
+                    unit.Peri = new Peripernalium { HdmiId = dto.ItemId };
                 break;
             case "powercord":
-                if (unit.Peri != null) unit.Peri.PowercordId = dto.ItemId;
+                await SetItemStatus(_context.Powercords, dto.ItemId, 1);
+                if (unit.Peri != null)
+                    unit.Peri.PowercordId = dto.ItemId;
+                else
+                    unit.Peri = new Peripernalium { PowercordId = dto.ItemId };
                 break;
             default:
                 return BadRequest("Unknown column");
@@ -244,24 +191,215 @@ public class UnitController : ControllerBase
         await _context.SaveChangesAsync();
         return Ok();
     }
+
+    // ── Replace item (old → inactive, new → active) ───────────────────────────
+    [HttpPost("replaceitem")]
+    public async Task<IActionResult> ReplaceItem([FromBody] ReplaceDto dto)
+    {
+        var unit = await _context.Units
+            .Include(u => u.Peri)
+            .FirstOrDefaultAsync(u => u.Id == dto.UnitId);
+
+        if (unit == null) return BadRequest("Unit not found");
+
+        switch (dto.Column.ToLower())
+        {
+            case "monitor":
+                if (dto.OldItemId.HasValue)
+                    await SetItemStatus(_context.Monitors, dto.OldItemId.Value, 2);
+                await SetItemStatus(_context.Monitors, dto.NewItemId, 1);
+                unit.MonitorId = dto.NewItemId;
+                break;
+            case "keyboard":
+                if (dto.OldItemId.HasValue)
+                    await SetItemStatus(_context.Keyboards, dto.OldItemId.Value, 2);
+                await SetItemStatus(_context.Keyboards, dto.NewItemId, 1);
+                unit.KeyboardId = dto.NewItemId;
+                break;
+            case "mouse":
+                if (dto.OldItemId.HasValue)
+                    await SetItemStatus(_context.Mice, dto.OldItemId.Value, 2);
+                await SetItemStatus(_context.Mice, dto.NewItemId, 1);
+                unit.MouseId = dto.NewItemId;
+                break;
+            case "lan":
+                if (unit.Peri != null)
+                {
+                    if (dto.OldItemId.HasValue)
+                        await SetItemStatus(_context.Lans, dto.OldItemId.Value, 2);
+                    await SetItemStatus(_context.Lans, dto.NewItemId, 1);
+                    unit.Peri.LanId = dto.NewItemId;
+                }
+                break;
+            case "avr":
+                if (unit.Peri != null)
+                {
+                    if (dto.OldItemId.HasValue)
+                        await SetItemStatus(_context.Avrs, dto.OldItemId.Value, 2);
+                    await SetItemStatus(_context.Avrs, dto.NewItemId, 1);
+                    unit.Peri.AvrId = dto.NewItemId;
+                }
+                break;
+            case "hdmi":
+                if (unit.Peri != null)
+                {
+                    if (dto.OldItemId.HasValue)
+                        await SetItemStatus(_context.Hdmis, dto.OldItemId.Value, 2);
+                    await SetItemStatus(_context.Hdmis, dto.NewItemId, 1);
+                    unit.Peri.HdmiId = dto.NewItemId;
+                }
+                break;
+            case "powercord":
+                if (unit.Peri != null)
+                {
+                    if (dto.OldItemId.HasValue)
+                        await SetItemStatus(_context.Powercords, dto.OldItemId.Value, 2);
+                    await SetItemStatus(_context.Powercords, dto.NewItemId, 1);
+                    unit.Peri.PowercordId = dto.NewItemId;
+                }
+                break;
+            default:
+                return BadRequest("Unknown column");
+        }
+
+        await _context.SaveChangesAsync();
+        return Ok();
+    }
+
+    // ── Update unit status ────────────────────────────────────────────────────
+    [HttpPost("update")]
+    public async Task<IActionResult> UpdateUnit([FromBody] UpdateDto dto)
+    {
+        var unit = await _context.Units.FindAsync(dto.UnitId);
+        if (unit == null) return BadRequest("Unit not found");
+
+        if (dto.Column.ToLower() == "status")
+        {
+            var status = await _context.Statuses
+                .FirstOrDefaultAsync(s => s.Status1 != null && s.Status1.ToLower() == dto.Value.ToLower());
+
+            if (status == null) return BadRequest("Status not found");
+
+            unit.StatusId = status.Id;
+        }
+
+        await _context.SaveChangesAsync();
+        return Ok();
+    }
+
+    [HttpPost("updatetag")]
+    public async Task<IActionResult> UpdateTag([FromBody] UpdateTagDto dto)
+    {
+        var unit = await _context.Units.FindAsync(dto.UnitId);
+        if (unit == null) return BadRequest("Unit not found");
+        unit.Tag = dto.Tag;
+        await _context.SaveChangesAsync();
+        return Ok();
+    }
+
+    [HttpPost("updatelocation")]
+    public async Task<IActionResult> UpdateLocation([FromBody] UpdateLocationDto dto)
+    {
+        var unit = await _context.Units
+            .Include(u => u.Loc)
+            .FirstOrDefaultAsync(u => u.Id == dto.UnitId);
+        if (unit == null) return BadRequest("Unit not found");
+
+        int? buildingId = unit.Loc?.Buildingid;
+        int? roomId     = unit.Loc?.Roomid;
+
+        if (dto.Column.ToLower() == "building")
+        {
+            if (dto.ExistingId.HasValue)
+                buildingId = dto.ExistingId.Value;
+            else if (!string.IsNullOrWhiteSpace(dto.NewName))
+            {
+                var b = new Building { Name = dto.NewName.Trim() };
+                _context.Buildings.Add(b);
+                await _context.SaveChangesAsync();
+                buildingId = b.Id;
+            }
+        }
+        else if (dto.Column.ToLower() == "room")
+        {
+            if (dto.ExistingId.HasValue)
+                roomId = dto.ExistingId.Value;
+            else if (!string.IsNullOrWhiteSpace(dto.NewName))
+            {
+                var r = new Room { Name = dto.NewName.Trim() };
+                _context.Rooms.Add(r);
+                await _context.SaveChangesAsync();
+                roomId = r.Id;
+            }
+        }
+
+        // find or create Loc
+        if (buildingId.HasValue && roomId.HasValue)
+        {
+            var loc = await _context.Locs
+                .FirstOrDefaultAsync(l => l.Buildingid == buildingId && l.Roomid == roomId);
+            if (loc == null)
+            {
+                loc = new Loc { Buildingid = buildingId.Value, Roomid = roomId.Value };
+                _context.Locs.Add(loc);
+                await _context.SaveChangesAsync();
+            }
+            unit.Locid = loc.Id;
+        }
+
+        await _context.SaveChangesAsync();
+        return Ok();
+    }
+
+    private async Task SetItemStatus<T>(DbSet<T> dbSet, int id, int statusId)
+        where T : class, IHasStatus
+    {
+        var item = await dbSet.FindAsync(id);
+        if (item != null) item.StatusId = statusId;
+    }
 }
 
-public class SwapDto
-{
-    public int UnitAId { get; set; }
-    public int UnitBId { get; set; }
-    public string Column { get; set; } = "";
-}
-
+// ── DTOs ──────────────────────────────────────────────────────────────────────
 public class PullOutDto
 {
-    public int UnitId { get; set; }
+    public int  UnitId  { get; set; }
     public string Column { get; set; } = "";
+    public int? ItemId  { get; set; }   
 }
 
 public class AssignDto
 {
-    public int UnitId { get; set; }
+    public int    UnitId { get; set; }
     public string Column { get; set; } = "";
-    public int ItemId { get; set; }
+    public int    ItemId { get; set; }
+}
+
+public class ReplaceDto
+{
+    public int    UnitId    { get; set; }
+    public string Column    { get; set; } = "";
+    public int?   OldItemId { get; set; }   // nullable — cell may have been empty
+    public int    NewItemId { get; set; }
+}
+
+public class UpdateDto
+{
+    public int    UnitId { get; set; }
+    public string Column { get; set; } = "";
+    public string Value  { get; set; } = "";
+}
+
+public class UpdateTagDto
+{
+    public int    UnitId { get; set; }
+    public string Tag    { get; set; } = "";
+}
+
+
+public class UpdateLocationDto
+{
+    public int     UnitId     { get; set; }
+    public string  Column     { get; set; } = "";
+    public int?    ExistingId { get; set; }
+    public string? NewName    { get; set; }
 }

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace inventoryweb.Models;
 
-public partial class Hdmi
+public partial class Hdmi : IHasStatus
 {
     public int Id { get; set; }
 
@@ -25,3 +25,4 @@ public partial class Hdmi
 
     public virtual Status? Status { get; set; }
 }
+

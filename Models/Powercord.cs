@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace inventoryweb.Models;
 
-public partial class Powercord
+public partial class Powercord : IHasStatus
 {
     public int Id { get; set; }
 

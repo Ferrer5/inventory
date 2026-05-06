@@ -3,11 +3,9 @@ const COLUMNS     = ['pcSet', 'monitor', 'keyboard', 'mouse', 'lan', 'avr', 'hdm
 const LOCKED_COLS = ['pcSet', 'room', 'building', 'status'];
 
 // ── Runtime state ─────────────────────────────────────────────────────────────
-let units         = [];   // populated by loadUnits()
-let editMode      = false;
-let pulloutMode   = false;
-let activeCell    = null;
-const pulledOut   = {};   // key: "rowIdx:col"  value: original tag string
+let units       = [];
+let editMode    = false;
+let pulloutMode = false;
 
 // ── DOM refs ──────────────────────────────────────────────────────────────────
 const tbody       = document.querySelector('table.units tbody');
@@ -15,53 +13,31 @@ const editGridBtn = document.getElementById('edit-grid-btn');
 const pullOutBtn  = document.getElementById('pull-out-btn');
 const searchInput = document.getElementById('searchInput');
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
-function isPulledOut(rowIdx, col) {
-  return Object.prototype.hasOwnProperty.call(pulledOut, `${rowIdx}:${col}`);
-}
-
-// Build cell text + status dot
-function makeCellContent(val, status) {
-  const frag = document.createDocumentFragment();
-  frag.appendChild(document.createTextNode(val));
-  const dot = document.createElement('span');
-  dot.className = `status-dot ${status ? status.toLowerCase() : 'missing'}`;
-  frag.appendChild(dot);
-  return frag;
-}
-
-function makePlusIcon(rowIdx, col) {
-  const span = document.createElement('span');
-  span.className = 'plus-icon';
-  span.textContent = '+';
-  if (!editMode && !pulloutMode) {
-    span.classList.add('clickable');
-    span.addEventListener('click', e => {
-      e.stopPropagation();
-      openEditCell(span.closest('td'), rowIdx, col);
-    });
-  }
-  return span;
-}
-
 // ── Map API row → local unit object ───────────────────────────────────────────
 function apiRowToUnit(u) {
   return {
     id:               u.id,
-    pcSet:            u.pc_set            ?? '',
+    pcSet:            u.tag               ?? '',   // unit.tag → PC Set column
     monitor:          u.monitor           ?? '',
+    monitorId:        u.monitor_id        ?? null,
     monitorStatus:    u.monitor_status    ?? '',
     keyboard:         u.keyboard          ?? '',
+    keyboardId:       u.keyboard_id       ?? null,
     keyboardStatus:   u.keyboard_status   ?? '',
     mouse:            u.mouse             ?? '',
+    mouseId:          u.mouse_id          ?? null,
     mouseStatus:      u.mouse_status      ?? '',
     lan:              u.lan               ?? '',
+    lanId:            u.lan_id            ?? null,
     lanStatus:        u.lan_status        ?? '',
     avr:              u.avr               ?? '',
+    avrId:            u.avr_id            ?? null,
     avrStatus:        u.avr_status        ?? '',
     hdmi:             u.hdmi              ?? '',
+    hdmiId:           u.hdmi_id           ?? null,
     hdmiStatus:       u.hdmi_status       ?? '',
     powercord:        u.powercord         ?? '',
+    powercordId:      u.powercord_id      ?? null,
     powercordStatus:  u.powercord_status  ?? '',
     room:             u.room              ?? '',
     building:         u.building          ?? '',
@@ -69,7 +45,6 @@ function apiRowToUnit(u) {
   };
 }
 
-// Return the status field for a given column
 function colStatus(unit, col) {
   const map = {
     monitor:   unit.monitorStatus,
@@ -83,16 +58,38 @@ function colStatus(unit, col) {
   return map[col] ?? '';
 }
 
+function colItemId(unit, col) {
+  const map = {
+    monitor:   unit.monitorId,
+    keyboard:  unit.keyboardId,
+    mouse:     unit.mouseId,
+    lan:       unit.lanId,
+    avr:       unit.avrId,
+    hdmi:      unit.hdmiId,
+    powercord: unit.powercordId,
+  };
+  return map[col] ?? null;
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function makeCellContent(val, status) {
+  const frag = document.createDocumentFragment();
+  frag.appendChild(document.createTextNode(val));
+  const dot = document.createElement('span');
+  dot.className = `status-dot ${status ? status.toLowerCase() : 'missing'}`;
+  frag.appendChild(dot);
+  return frag;
+}
+
+function makePlusIcon() {
+  const span = document.createElement('span');
+  span.className = 'plus-icon clickable';
+  span.textContent = '+';
+  return span;
+}
+
 // ── Status dropdown ───────────────────────────────────────────────────────────
 const STATUS_OPTIONS = ['Active', 'Inactive', 'Defect'];
-
-function applyStatusColor(select) {
-  // Remove all status classes first
-  select.classList.remove('status--active', 'status--inactive', 'status--defect', 'status--borrowed');
-  if (select.value) {
-    select.classList.add(`status--${select.value.toLowerCase()}`);
-  }
-}
 
 function makeStatusDropdown(rowIdx, currentValue) {
   const wrapper = document.createElement('div');
@@ -125,7 +122,6 @@ function makeStatusDropdown(rowIdx, currentValue) {
     min-width: 120px;
   `;
 
-  // color map — edit these freely
   const colorMap = {
     Active:   { bg: '#E3FED7', color: '#639922', hoverBg: '#d1fabd' },
     Inactive: { bg: '#E9ECFF', color: '#313552', hoverBg: '#d6daff' },
@@ -133,16 +129,16 @@ function makeStatusDropdown(rowIdx, currentValue) {
   };
 
   function applyStyle(val) {
-  const c = colorMap[val] || { bg: '#f3f4f6', color: '#6b7280' };
-  selected.style.background = c.bg;
-  selected.style.color = c.color;
-  selected.style.borderColor = c.bg;
-  if (selected.firstChild && selected.firstChild.nodeType === 3) {
-    selected.firstChild.textContent = val;
-  } else {
-    selected.insertBefore(document.createTextNode(val), selected.firstChild);
+    const c = colorMap[val] || { bg: '#f3f4f6', color: '#6b7280' };
+    selected.style.background  = c.bg;
+    selected.style.color       = c.color;
+    selected.style.borderColor = c.bg;
+    if (selected.firstChild && selected.firstChild.nodeType === 3) {
+      selected.firstChild.textContent = val;
+    } else {
+      selected.insertBefore(document.createTextNode(val), selected.firstChild);
+    }
   }
-}
 
   const arrow = document.createElement('span');
   arrow.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
@@ -156,40 +152,23 @@ function makeStatusDropdown(rowIdx, currentValue) {
     const c = colorMap[opt] || {};
     item.textContent = opt;
     item.style.cssText = `
-      padding: 9px 16px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      color: ${c.color || '#333'};
-      background: white;
-      transition: background 0.15s;
+      padding: 9px 16px; font-size: 12px; font-weight: 600;
+      cursor: pointer; color: ${c.color || '#333'};
+      background: white; transition: background 0.15s;
     `;
-
-    // hover style — edit these
-    item.addEventListener('mouseenter', () => {
-      item.style.background = c.hoverBg || '#f5f5f5';
-    });
-    item.addEventListener('mouseleave', () => {
-      item.style.background = 'white';
-    });
-
+    item.addEventListener('mouseenter', () => item.style.background = c.hoverBg || '#f5f5f5');
+    item.addEventListener('mouseleave', () => item.style.background = 'white');
     item.addEventListener('mousedown', async (e) => {
       e.stopPropagation();
       units[rowIdx].status = opt;
       applyStyle(opt);
       dropdown.style.display = 'none';
-
       await fetch('/api/unit/update', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          unitId: units[rowIdx].id,
-          column: 'status',
-          value: opt,
-        }),
+        body: JSON.stringify({ unitId: units[rowIdx].id, column: 'status', value: opt }),
       });
     });
-
     dropdown.appendChild(item);
   });
 
@@ -201,20 +180,475 @@ function makeStatusDropdown(rowIdx, currentValue) {
     document.querySelectorAll('.custom-status-dropdown').forEach(d => d.style.display = 'none');
     if (!isOpen) {
       const rect = selected.getBoundingClientRect();
-      dropdown.style.top = (rect.bottom + 4) + 'px';
+      dropdown.style.top  = (rect.bottom + 4) + 'px';
       dropdown.style.left = rect.left + 'px';
       dropdown.style.display = 'block';
     }
   });
 
   dropdown.classList.add('custom-status-dropdown');
-
-  document.addEventListener('click', () => {
-    dropdown.style.display = 'none';
-  });
+  document.addEventListener('click', () => dropdown.style.display = 'none');
 
   wrapper.appendChild(selected);
   return wrapper;
+}
+
+// ── Search dropdown (shared by add & replace) ─────────────────────────────────
+// Returns a wrapper div containing input + floating dropdown list
+// onSelect(item) called with { id, tag } when user picks one
+function makeSearchDropdown(placeholder, col, onSelect) {
+  const wrapper = document.createElement('div');
+  wrapper.style.cssText = 'position:relative; width:100%;';
+
+  const input = document.createElement('input');
+  input.type        = 'text';
+  input.placeholder = placeholder;
+  input.className   = 'popup-input';
+  input.style.marginBottom = '0';
+
+  const list = document.createElement('div');
+  list.style.cssText = `
+    position:fixed; background:#fff;
+    border:1px solid #ddd; border-radius:8px;
+    box-shadow:0 4px 12px rgba(0,0,0,.12);
+    z-index:10000; display:none; overflow:hidden;
+    max-height:180px; overflow-y:auto;
+  `;
+  document.body.appendChild(list);
+
+  let debounce = null;
+  let selectedItem = null;
+
+  function positionList() {
+    const r = input.getBoundingClientRect();
+    list.style.top   = (r.bottom + 4) + 'px';
+    list.style.left  = r.left + 'px';
+    list.style.width = r.width + 'px';
+  }
+
+  async function fetchOptions(q) {
+    try {
+      const res   = await fetch(`/api/unitsearch/available/${col}?q=${encodeURIComponent(q)}`);
+      const items = await res.json();           // expects [{id, tag}, ...]
+      renderList(items);
+    } catch {
+      list.innerHTML = '<div style="padding:8px 12px;font-size:12px;color:#aaa;">Failed to load</div>';
+      positionList();
+      list.style.display = 'block';
+    }
+  }
+
+  function renderList(items) {
+    list.innerHTML = '';
+    if (items.length === 0) {
+      list.innerHTML = '<div style="padding:8px 12px;font-size:12px;color:#aaa;">No inactive items found</div>';
+    } else {
+      items.forEach(item => {
+        const opt = document.createElement('div');
+        opt.textContent  = item.tag;
+        opt.style.cssText = 'padding:8px 12px;font-size:12px;cursor:pointer;color:#222;transition:background .1s;';
+        opt.addEventListener('mouseenter', () => opt.style.background = '#f0f5ff');
+        opt.addEventListener('mouseleave', () => opt.style.background = '');
+        opt.addEventListener('mousedown', e => {
+          e.preventDefault();
+          selectedItem   = item;
+          input.value    = item.tag;
+          list.style.display = 'none';
+          onSelect(item);
+        });
+        list.appendChild(opt);
+      });
+    }
+    positionList();
+    list.style.display = 'block';
+  }
+
+  input.addEventListener('focus', () => {
+    fetchOptions(input.value);
+  });
+  input.addEventListener('input', () => {
+    selectedItem = null;
+    clearTimeout(debounce);
+    debounce = setTimeout(() => fetchOptions(input.value), 200);
+  });
+  input.addEventListener('blur', () => {
+    setTimeout(() => list.style.display = 'none', 160);
+  });
+
+  // expose cleanup
+  wrapper._destroyList = () => list.remove();
+  wrapper._getSelected = () => selectedItem;
+
+  wrapper.appendChild(input);
+  return wrapper;
+}
+
+// ── Add item popup (pull-out mode + icon) ─────────────────────────────────────
+function openAddPopup(rowIdx, col) {
+  // Remove any existing add popup
+  const existing = document.getElementById('add-item-overlay');
+  if (existing) existing.remove();
+
+  let chosen = null;
+
+  const overlay = document.createElement('div');
+  overlay.id = 'add-item-overlay';
+  overlay.className = 'popup-overlay active';
+
+  const colLabel = col.charAt(0).toUpperCase() + col.slice(1);
+
+  overlay.innerHTML = `
+    <div class="popup-box" style="width:340px;">
+      <div class="popup-header popup-dark">
+        <div class="popup-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+        </div>
+        <p class="popup-title">Add ${colLabel}</p>
+      </div>
+      <div class="popup-body" id="add-search-mount" style="padding-bottom:8px;"></div>
+      <div class="popup-actions">
+        <button class="popup-btn cancel" id="add-cancel-btn">Cancel</button>
+        <button class="popup-btn dark"   id="add-confirm-btn">Add</button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+
+  const mount        = document.getElementById('add-search-mount');
+  const searchWidget = makeSearchDropdown(`Search inactive ${colLabel}...`, col, item => {
+    chosen = item;
+  });
+  mount.appendChild(searchWidget);
+
+  document.getElementById('add-cancel-btn').addEventListener('click', () => {
+    searchWidget._destroyList();
+    overlay.remove();
+  });
+
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) {
+      searchWidget._destroyList();
+      overlay.remove();
+    }
+  });
+
+  document.getElementById('add-confirm-btn').addEventListener('click', async () => {
+    chosen = searchWidget._getSelected();
+    if (!chosen) { alert('Please select an item from the list.'); return; }
+
+    // Call API: assign item to unit, mark item active
+    const res = await fetch('/api/unit/assignitem', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({
+        unitId: units[rowIdx].id,
+        column: col,
+        itemId: chosen.id,
+      }),
+    });
+
+    if (!res.ok) { alert('Failed to assign item.'); return; }
+
+    searchWidget._destroyList();
+    overlay.remove();
+    await loadUnits();
+  });
+}
+
+// ── Replace item popup (edit mode click on existing cell) ─────────────────────
+function openReplacePopup(rowIdx, col) {
+  const existing = document.getElementById('replace-item-overlay');
+  if (existing) existing.remove();
+
+  const currentTag = units[rowIdx][col];
+  const currentId  = colItemId(units[rowIdx], col);
+  let chosen = null;
+
+  const overlay = document.createElement('div');
+  overlay.id = 'replace-item-overlay';
+  overlay.className = 'popup-overlay active';
+
+  const colLabel = col.charAt(0).toUpperCase() + col.slice(1);
+
+  overlay.innerHTML = `
+    <div class="popup-box" style="width:340px;">
+      <div class="popup-header" style="background:#1a56a0;">
+        <div class="popup-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+            <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>
+          </svg>
+        </div>
+        <p class="popup-title">Replace ${colLabel}</p>
+      </div>
+      <div class="popup-body" style="padding-bottom:4px;">
+        <p style="font-size:11px;color:#888;margin-bottom:6px;">
+          Current: <strong style="color:#282828;">${currentTag || '—'}</strong>
+          &nbsp;→&nbsp; will become <strong style="color:#9ca3af;">Inactive</strong>
+        </p>
+        <div id="replace-search-mount"></div>
+      </div>
+      <div class="popup-actions">
+        <button class="popup-btn cancel" id="replace-cancel-btn">Cancel</button>
+        <button class="popup-btn dark"   id="replace-confirm-btn">Replace</button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+
+  const mount        = document.getElementById('replace-search-mount');
+  const searchWidget = makeSearchDropdown(`Search inactive ${colLabel}...`, col, item => {
+    chosen = item;
+  });
+  mount.appendChild(searchWidget);
+
+  document.getElementById('replace-cancel-btn').addEventListener('click', () => {
+    searchWidget._destroyList();
+    overlay.remove();
+  });
+
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) {
+      searchWidget._destroyList();
+      overlay.remove();
+    }
+  });
+
+  document.getElementById('replace-confirm-btn').addEventListener('click', async () => {
+    chosen = searchWidget._getSelected();
+    if (!chosen) { alert('Please select a replacement item from the list.'); return; }
+
+    // Call API: replace item (old → inactive, new → active)
+    const res = await fetch('/api/unit/replaceitem', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({
+        unitId:    units[rowIdx].id,
+        column:    col,
+        oldItemId: currentId,
+        newItemId: chosen.id,
+      }),
+    });
+
+    if (!res.ok) { alert('Failed to replace item.'); return; }
+
+    searchWidget._destroyList();
+    overlay.remove();
+    await loadUnits();
+  });
+}
+
+// ── Edit PC Set tag inline ────────────────────────────────────────────────────
+function openEditTag(rowIdx, td) {
+  const current = units[rowIdx].pcSet || '';
+
+  td.innerHTML = '';
+  td.style.overflow = 'visible';
+  td.style.padding  = '0 6px';
+
+  const input = document.createElement('input');
+  input.type      = 'text';
+  input.value     = current;
+  input.style.cssText = `
+    width:100%; padding:4px 7px;
+    border:1.5px solid #4285f4; border-radius:6px;
+    font-size:12px; font-family:inherit; outline:none;
+    box-sizing:border-box; background:#fff;
+  `;
+
+  async function commit() {
+    const val = input.value.trim();
+    if (val === current) { renderTable(searchInput.value); return; }
+    units[rowIdx].pcSet = val;
+    renderTable(searchInput.value);
+    await fetch('/api/unit/updatetag', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ unitId: units[rowIdx].id, tag: val }),
+    });
+  }
+
+  input.addEventListener('blur',    () => setTimeout(commit, 100));
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter')  { input.blur(); }
+    if (e.key === 'Escape') { renderTable(searchInput.value); }
+  });
+
+  td.appendChild(input);
+  input.focus();
+  input.select();
+}
+
+// ── Edit building / room with search + create ─────────────────────────────────
+function openEditLocation(rowIdx, col, td) {
+  const existing = document.getElementById('location-edit-overlay');
+  if (existing) existing.remove();
+
+  const current  = units[rowIdx][col] || '';
+  const colLabel = col.charAt(0).toUpperCase() + col.slice(1);
+  let chosen     = null;   // { id, tag } if picked from list; null if free-typed
+
+  const overlay = document.createElement('div');
+  overlay.id        = 'location-edit-overlay';
+  overlay.className = 'popup-overlay active';
+
+  overlay.innerHTML = `
+    <div class="popup-box" style="width:320px;">
+      <div class="popup-header popup-dark">
+        <div class="popup-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+            <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/>
+            <circle cx="12" cy="9" r="2.5"/>
+          </svg>
+        </div>
+        <p class="popup-title">Edit ${colLabel}</p>
+      </div>
+      <div class="popup-body" style="padding-bottom:4px;">
+        <p style="font-size:11px;color:#888;margin-bottom:8px;">
+          Current: <strong style="color:#282828;">${current || '—'}</strong>
+        </p>
+        <div id="location-search-mount"></div>
+        <p id="location-create-hint" style="font-size:11px;color:#4285f4;margin-top:6px;display:none;">
+          ✦ Will be created as a new ${colLabel}
+        </p>
+      </div>
+      <div class="popup-actions">
+        <button class="popup-btn cancel" id="loc-cancel-btn">Cancel</button>
+        <button class="popup-btn dark"   id="loc-confirm-btn">Save</button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+
+  // Build a live-search dropdown using UnitSearchController
+  const mount = document.getElementById('location-search-mount');
+  const hint  = document.getElementById('location-create-hint');
+
+  const wrapper = document.createElement('div');
+  wrapper.style.cssText = 'position:relative; width:100%;';
+
+  const input = document.createElement('input');
+  input.type        = 'text';
+  input.value       = current;
+  input.placeholder = `Search or type new ${colLabel}...`;
+  input.className   = 'popup-input';
+  input.style.marginBottom = '0';
+
+  const list = document.createElement('div');
+  list.style.cssText = `
+    position:fixed; background:#fff;
+    border:1px solid #ddd; border-radius:8px;
+    box-shadow:0 4px 12px rgba(0,0,0,.12);
+    z-index:10000; display:none; overflow:hidden;
+    max-height:160px; overflow-y:auto;
+  `;
+  document.body.appendChild(list);
+
+  let debounce = null;
+
+  function positionList() {
+    const r = input.getBoundingClientRect();
+    list.style.top   = (r.bottom + 4) + 'px';
+    list.style.left  = r.left + 'px';
+    list.style.width = r.width + 'px';
+  }
+
+  async function fetchAndRender(q) {
+    try {
+      const res   = await fetch(`/api/unitsearch/available/${col}?q=${encodeURIComponent(q)}`);
+      const items = await res.json();
+      list.innerHTML = '';
+
+      if (items.length === 0) {
+        list.style.display = 'none';   // hide dropdown — blue hint is enough
+        if (q) hint.style.display = 'block';
+        else   hint.style.display = 'none';
+      } else {
+        hint.style.display = 'none';
+        items.forEach(item => {
+          const opt = document.createElement('div');
+          opt.textContent   = item.tag;
+          opt.style.cssText = 'padding:8px 12px;font-size:12px;cursor:pointer;color:#222;transition:background .1s;';
+          opt.addEventListener('mouseenter', () => opt.style.background = '#f0f5ff');
+          opt.addEventListener('mouseleave', () => opt.style.background = '');
+          opt.addEventListener('mousedown', e => {
+            e.preventDefault();
+            chosen      = item;
+            input.value = item.tag;
+            hint.style.display = 'none';
+            list.style.display = 'none';
+          });
+          list.appendChild(opt);
+        });
+      }
+
+      positionList();
+      list.style.display = 'block';
+    } catch { list.style.display = 'none'; }
+  }
+
+  input.addEventListener('focus', () => fetchAndRender(input.value));
+  input.addEventListener('input', () => {
+    chosen = null;
+    clearTimeout(debounce);
+    debounce = setTimeout(() => fetchAndRender(input.value), 200);
+  });
+  input.addEventListener('blur', () => setTimeout(() => list.style.display = 'none', 160));
+
+  wrapper.appendChild(input);
+  mount.appendChild(wrapper);
+
+  document.getElementById('loc-cancel-btn').addEventListener('click', () => {
+    list.remove(); overlay.remove();
+  });
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) { list.remove(); overlay.remove(); }
+  });
+
+  document.getElementById('loc-confirm-btn').addEventListener('click', async () => {
+    const typed = input.value.trim();
+    if (!typed) { alert(`Please enter a ${colLabel}.`); return; }
+
+    const payload = {
+      unitId:     units[rowIdx].id,
+      column:     col,
+      existingId: chosen ? chosen.id : null,
+      newName:    chosen ? null       : typed,  // if picked from list use id, else create
+    };
+
+    const res = await fetch('/api/unit/updatelocation', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify(payload),
+    });
+
+    if (!res.ok) { alert(`Failed to update ${colLabel}.`); return; }
+
+    list.remove();
+    overlay.remove();
+    await loadUnits();
+  });
+}
+
+// ── Pull out (remove from unit, set item inactive) ────────────────────────────
+function doPullOut(rowIdx, col) {
+  showConfirm('Pull out this item?', async () => {
+    const itemId = colItemId(units[rowIdx], col);
+    const res = await fetch('/api/unit/pullout', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ unitId: units[rowIdx].id, column: col, itemId }),
+    });
+    if (!res.ok) { alert('Failed to pull out item.'); return; }
+    await loadUnits();
+  });
 }
 
 // ── Render ────────────────────────────────────────────────────────────────────
@@ -227,8 +661,8 @@ function renderTable(filter = '') {
     if (q && !matches) return;
 
     const tr = document.createElement('tr');
-    tr.dataset.unitId  = row.id;
-    tr.dataset.rowIdx  = rowIdx;
+    tr.dataset.unitId = row.id;
+    tr.dataset.rowIdx = rowIdx;
 
     COLUMNS.forEach(col => {
       const td = document.createElement('td');
@@ -236,37 +670,59 @@ function renderTable(filter = '') {
       td.dataset.rowIdx = rowIdx;
 
       const locked = LOCKED_COLS.includes(col);
-      const pulled  = !locked && isPulledOut(rowIdx, col);
-      const hasVal  = !!(row[col]);
+      const hasVal = !!(row[col]);
 
-      // Status column — always render dropdown regardless of value
       if (col === 'status') {
+        // ── Status dropdown ──────────────────────────────────────────────────
         td.style.overflow = 'visible';
         td.appendChild(makeStatusDropdown(rowIdx, row[col]));
 
-      } else if (!locked && (pulled || !hasVal)) {
+      } else if (col === 'pcSet') {
+        // ── PC Set — show tag, editable in edit mode ─────────────────────────
+        td.textContent      = row[col] || '–';
+        td.style.fontWeight = '500';
+        if (!row[col]) td.style.color = '#ccc';
+        if (editMode) {
+          td.classList.add('draggable');
+          td.style.cursor = 'pointer';
+          td.addEventListener('click', () => openEditTag(rowIdx, td));
+        }
+
+      } else if (col === 'room' || col === 'building') {
+        // ── Room / Building — show value, editable in edit mode ──────────────
+        td.textContent = row[col] || '–';
+        if (!row[col]) td.style.color = '#ccc';
+        if (editMode) {
+          td.classList.add('draggable');
+          td.style.cursor = 'pointer';
+          td.addEventListener('click', () => openEditLocation(rowIdx, col, td));
+        }
+
+      } else if (!locked && !hasVal) {
+        // ── Empty cell: show + only in pull-out mode ─────────────────────────
         td.classList.add('empty-cell');
-        if (pulled) td.classList.add('pulled-out');
-        td.appendChild(makePlusIcon(rowIdx, col));
+
+        if (pulloutMode) {
+          const plus = makePlusIcon();
+          plus.addEventListener('click', e => {
+            e.stopPropagation();
+            openAddPopup(rowIdx, col);
+          });
+          td.appendChild(plus);
+        }
 
       } else {
-        if (col === 'pcSet') {
-          td.textContent      = row[col];
-          td.style.fontWeight = '500';
-        } else if (col === 'room' || col === 'building') {
-          td.textContent = row[col];
-        } else {
-          td.appendChild(makeCellContent(row[col], colStatus(row, col)));
-        }
+        // ── Filled cell ──────────────────────────────────────────────────────
+        td.appendChild(makeCellContent(row[col], colStatus(row, col)));
 
         if (!locked) {
           if (editMode) {
-            td.setAttribute('draggable', 'true');
+            // Click to replace
             td.classList.add('draggable');
-            td.addEventListener('click', () => openEditCell(td, rowIdx, col));
-            td.addEventListener('mousedown', () => { td.style.cursor = ''; });
-            td.addEventListener('mouseup',   () => { td.style.cursor = ''; });
+            td.style.cursor = 'pointer';
+            td.addEventListener('click', () => openReplacePopup(rowIdx, col));
           } else if (pulloutMode) {
+            // Click to pull out
             td.classList.add('pullout-mode');
             td.addEventListener('click', () => doPullOut(rowIdx, col));
           }
@@ -280,219 +736,6 @@ function renderTable(filter = '') {
   });
 }
 
-// ── Inline edit ───────────────────────────────────────────────────────────────
-function openEditCell(td, rowIdx, col) {
-  if (activeCell && activeCell.td !== td) closeEditCell(false);
-
-  activeCell = { td, rowIdx, col, dropdown: null };
-  const currentVal = units[rowIdx][col] || '';
-
-  td.classList.add('editing');
-  td.classList.remove('draggable', 'empty-cell', 'pulled-out');
-  td.innerHTML = '';
-  td.style.color = '';
-
-  const wrapper = document.createElement('div');
-  wrapper.style.cssText = 'position:relative; width:100%;';
-
-  const input = document.createElement('input');
-  input.type  = 'text';
-  input.value = currentVal;
-  input.style.cssText = `
-    width:100%; padding:4px 7px;
-    border:1.5px solid #4285f4; border-radius:6px;
-    font-size:12px; font-family:inherit; outline:none;
-    box-sizing:border-box; background:#fff; display:block;
-  `;
-
-  const dropdown = document.createElement('div');
-  dropdown.style.cssText = `
-    position:fixed; min-width:160px; background:#fff;
-    border:1px solid #ddd; border-radius:8px;
-    box-shadow:0 4px 12px rgba(0,0,0,.12);
-    z-index:9999; display:none; overflow:hidden;
-  `;
-  document.body.appendChild(dropdown);
-  activeCell.dropdown = dropdown;
-
-  function positionDropdown() {
-    const r = input.getBoundingClientRect();
-    dropdown.style.top   = (r.bottom + 4) + 'px';
-    dropdown.style.left  = r.left + 'px';
-    dropdown.style.width = r.width + 'px';
-  }
-
-  const dropLabel = document.createElement('div');
-  dropLabel.textContent = 'Unused items';
-  dropLabel.style.cssText =
-    'font-size:10px;color:#888;padding:6px 10px 4px;border-bottom:1px solid #f0f0f0;white-space:nowrap;';
-  dropdown.appendChild(dropLabel);
-
-  function getUnusedPool(col) {
-    const assigned = new Set(units.map(u => u[col]).filter(Boolean));
-    const pool = [];
-    Object.entries(pulledOut).forEach(([key, val]) => {
-      const [, c] = key.split(':');
-      if (c === col && val && !assigned.has(val)) pool.push(val);
-    });
-    return pool;
-  }
-
-  function updateSuggestions(query) {
-    dropdown.querySelectorAll('.sugg-item').forEach(el => el.remove());
-    const pool = getUnusedPool(col).filter(item =>
-      item.toLowerCase().includes(query.toLowerCase())
-    );
-
-    if (pool.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'sugg-item';
-      empty.textContent = 'No unused items';
-      empty.style.cssText = 'font-size:11px;color:#bbb;padding:8px 10px;white-space:nowrap;';
-      dropdown.appendChild(empty);
-    } else {
-      pool.forEach(item => {
-        const opt = document.createElement('div');
-        opt.className   = 'sugg-item';
-        opt.textContent = item;
-        opt.style.cssText =
-          'font-size:12px;padding:7px 10px;cursor:pointer;color:#222;white-space:nowrap;transition:background .1s;';
-        opt.addEventListener('mouseenter', () => opt.style.background = '#f0f5ff');
-        opt.addEventListener('mouseleave', () => opt.style.background = '');
-        opt.addEventListener('mousedown', e => {
-          e.preventDefault();
-          commitValue(item, rowIdx, col);
-        });
-        dropdown.appendChild(opt);
-      });
-    }
-    positionDropdown();
-    dropdown.style.display = 'block';
-  }
-
-  input.addEventListener('input',   () => updateSuggestions(input.value));
-  input.addEventListener('focus',   () => updateSuggestions(input.value));
-  input.addEventListener('blur',    () => setTimeout(() => closeEditCell(false), 150));
-  input.addEventListener('keydown', e => {
-    if (e.key === 'Escape') closeEditCell(false);
-    if (e.key === 'Enter')  closeEditCell(false);
-  });
-
-  wrapper.appendChild(input);
-  td.appendChild(wrapper);
-  input.focus();
-  input.select();
-  updateSuggestions(currentVal);
-}
-
-function commitValue(value, rowIdx, col) {
-  const trimmed = value.trim();
-  units[rowIdx][col] = trimmed;
-  if (trimmed) delete pulledOut[`${rowIdx}:${col}`];
-  if (activeCell && activeCell.dropdown) activeCell.dropdown.remove();
-  activeCell = null;
-  renderTable(searchInput.value);
-}
-
-function closeEditCell(save) {
-  if (!activeCell) return;
-  const { td, rowIdx, col, dropdown: dd } = activeCell;
-  if (save) {
-    const input = td.querySelector('input');
-    if (input) {
-      const trimmed = input.value.trim();
-      units[rowIdx][col] = trimmed;
-      if (trimmed) delete pulledOut[`${rowIdx}:${col}`];
-    }
-  }
-  if (dd) dd.remove();
-  activeCell = null;
-  renderTable(searchInput.value);
-}
-
-// ── Pull out ──────────────────────────────────────────────────────────────────
-function doPullOut(rowIdx, col) {
-  showConfirm('Pull out?', async () => {
-    pulledOut[`${rowIdx}:${col}`] = units[rowIdx][col];
-    units[rowIdx][col] = '';
-    renderTable(searchInput.value);
-
-    const unitId = units[rowIdx].id;
-    await fetch('/api/unit/pullout', {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ unitId, column: col }),
-    });
-  });
-}
-
-// ── Drag-and-drop swap ────────────────────────────────────────────────────────
-let dragSrc      = null;
-let dragSrcIdx   = null;
-let dragColName  = null;
-
-const table = document.querySelector('table.units');
-
-table.addEventListener('dragstart', e => {
-  const td = e.target.closest('td');
-  if (!td || !editMode) return;
-  dragSrc     = td;
-  dragSrcIdx  = parseInt(td.dataset.rowIdx);
-  dragColName = td.dataset.col;
-  td.classList.add('dragging');
-  document.body.style.cursor = 'grabbing';
-});
-
-table.addEventListener('dragend', e => {
-  const td = e.target.closest('td');
-  if (td) td.classList.remove('dragging');
-  table.querySelectorAll('td').forEach(c => c.classList.remove('drag-over'));
-  document.body.style.cursor = '';
-});
-
-table.addEventListener('dragover', e => {
-  e.preventDefault();
-  const td = e.target.closest('td');
-  if (!td || !editMode || td === dragSrc) return;
-  if (td.dataset.col !== dragColName) return;
-  table.querySelectorAll('td').forEach(c => c.classList.remove('drag-over'));
-  td.classList.add('drag-over');
-});
-
-table.addEventListener('drop', e => {
-  e.preventDefault();
-  const td = e.target.closest('td');
-  if (!td || !editMode || td === dragSrc) return;
-  if (td.dataset.col !== dragColName) return;
-
-  const destIdx = parseInt(td.dataset.rowIdx);
-  const col     = dragColName;
-
-  showConfirm('Swap these values?', async () => {
-    const tmp              = units[dragSrcIdx][col];
-    units[dragSrcIdx][col] = units[destIdx][col];
-    units[destIdx][col]    = tmp;
-
-    const statusKey = col + 'Status';
-    const tmpS                   = units[dragSrcIdx][statusKey];
-    units[dragSrcIdx][statusKey] = units[destIdx][statusKey];
-    units[destIdx][statusKey]    = tmpS;
-
-    table.querySelectorAll('td').forEach(c => c.classList.remove('drag-over'));
-    renderTable(searchInput.value);
-
-    await fetch('/api/unit/swap', {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({
-        unitAId: units[dragSrcIdx].id,
-        unitBId: units[destIdx].id,
-        column:  col,
-      }),
-    });
-  });
-});
-
 // ── Mode toggles ──────────────────────────────────────────────────────────────
 editGridBtn.addEventListener('click', () => {
   editMode = !editMode;
@@ -501,7 +744,6 @@ editGridBtn.addEventListener('click', () => {
     pullOutBtn.classList.remove('active-edit');
   }
   editGridBtn.classList.toggle('active-edit', editMode);
-  if (!editMode && activeCell) closeEditCell(false);
   renderTable(searchInput.value);
 });
 
@@ -510,22 +752,13 @@ pullOutBtn.addEventListener('click', () => {
   if (pulloutMode) {
     editMode = false;
     editGridBtn.classList.remove('active-edit');
-    if (activeCell) closeEditCell(false);
   }
   pullOutBtn.classList.toggle('active-edit', pulloutMode);
   renderTable(searchInput.value);
 });
 
 // ── Search ────────────────────────────────────────────────────────────────────
-searchInput.addEventListener('input', () => {
-  if (activeCell) closeEditCell(false);
-  renderTable(searchInput.value);
-});
-
-// ── Click outside ─────────────────────────────────────────────────────────────
-document.addEventListener('click', e => {
-  if (activeCell && !activeCell.td.contains(e.target)) closeEditCell(false);
-});
+searchInput.addEventListener('input', () => renderTable(searchInput.value));
 
 // ── Confirm dialog ────────────────────────────────────────────────────────────
 const confirmOverlay = document.getElementById('confirm-overlay');
@@ -552,13 +785,12 @@ function showConfirm(message, onConfirm) {
   confirmOverlay.classList.add('active');
 }
 
-// ── Load units from API ───────────────────────────────────────────────────────
+// ── Load units ────────────────────────────────────────────────────────────────
 async function loadUnits() {
   const response = await fetch('/api/unit/list');
   const data     = await response.json();
   units          = data.map(apiRowToUnit);
-  renderTable();
+  renderTable(searchInput.value);
 }
 
-// ── Init ──────────────────────────────────────────────────────────────────────
 loadUnits();

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace inventoryweb.Models;
 
-public partial class Keyboard
+public partial class Keyboard : IHasStatus
 {
     public int Id { get; set; }
 

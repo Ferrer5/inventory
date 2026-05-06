@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace inventoryweb.Models;
 
-public partial class Mouse
+public partial class Mouse : IHasStatus
 {
     public int Id { get; set; }
 
