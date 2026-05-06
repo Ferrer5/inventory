@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
 using MySqlConnector;
-using Microsoft.Extensions.Configuration;
 
 namespace inventoryweb.Controllers;
 
@@ -15,8 +14,11 @@ public class ActionController : ControllerBase
         _connStr = configuration.GetConnectionString("DefaultConnection");
     }
 
-    private static string EscapeSqlString(string value) => value.Replace("'", "''");
+    // ─────────────────────────────
+    // HELPERS
+    // ─────────────────────────────
 
+    private static string EscapeSqlString(string value) => value.Replace("'", "''");
     private static string EscapeIdentifier(string value) => value.Replace("`", "``");
 
     private static IEnumerable<string> FkCandidates(string type)
@@ -33,6 +35,7 @@ public class ActionController : ControllerBase
     {
         var candidateColumns = FkCandidates(normalizedType).ToList();
         var inList = string.Join(",", candidateColumns.Select(c => $"'{EscapeSqlString(c)}'"));
+
         string? directColumn = null;
         string? periColumn = null;
 
@@ -57,38 +60,30 @@ public class ActionController : ControllerBase
         return (directColumn, periColumn);
     }
 
-    [HttpGet("edit-options")]
-    public async Task<IActionResult> GetEditOptions()
+    // ─────────────────────────────
+    // 🔥 LOGGING FUNCTION (FOR YOUR TABLE STRUCTURE)
+    // ─────────────────────────────
+
+    private async Task LogActivity(
+        MySqlConnection connection,
+        MySqlTransaction transaction,
+        string action,
+        string description)
     {
-        using var connection = new MySqlConnection(_connStr);
-        await connection.OpenAsync();
+        using var cmd = new MySqlCommand(@"
+            INSERT INTO activity_log (description, action, time)
+            VALUES (@description, @action, NOW())
+        ", connection, transaction);
 
-        var buildings = new List<object>();
-        using (var cmd = new MySqlCommand("SELECT id, name FROM building ORDER BY name", connection))
-        using (var reader = await cmd.ExecuteReaderAsync())
-        {
-            while (await reader.ReadAsync())
-                buildings.Add(new { id = Convert.ToInt32(reader["id"]), name = reader["name"]?.ToString() });
-        }
+        cmd.Parameters.AddWithValue("@description", description);
+        cmd.Parameters.AddWithValue("@action", action);
 
-        var rooms = new List<object>();
-        using (var cmd = new MySqlCommand("SELECT id, name FROM room ORDER BY name", connection))
-        using (var reader = await cmd.ExecuteReaderAsync())
-        {
-            while (await reader.ReadAsync())
-                rooms.Add(new { id = Convert.ToInt32(reader["id"]), name = reader["name"]?.ToString() });
-        }
-
-        var froms = new List<object>();
-        using (var cmd = new MySqlCommand("SELECT id, source FROM `from` ORDER BY source", connection))
-        using (var reader = await cmd.ExecuteReaderAsync())
-        {
-            while (await reader.ReadAsync())
-                froms.Add(new { id = Convert.ToInt32(reader["id"]), name = reader["source"]?.ToString() });
-        }
-
-        return Ok(new { buildings, rooms, froms });
+        await cmd.ExecuteNonQueryAsync();
     }
+
+    // ─────────────────────────────
+    // DELETE ITEM (WITH LOGGING)
+    // ─────────────────────────────
 
     [HttpDelete("delete/{type}/{id}")]
     public async Task<IActionResult> DeleteItem(string type, int id)
@@ -102,37 +97,50 @@ public class ActionController : ControllerBase
             "SELECT COUNT(*) FROM type_peri WHERE type = @type", connection);
         typeCheck.Parameters.AddWithValue("@type", normalizedType);
         var exists = Convert.ToInt32(await typeCheck.ExecuteScalarAsync());
+
         if (exists == 0) return BadRequest("Unknown type");
 
         var (directColumn, periColumn) = await GetLinkColumns(connection, normalizedType);
 
         using var transaction = await connection.BeginTransactionAsync();
+
         try
         {
+            // DETACH FROM UNITS
             if (!string.IsNullOrEmpty(directColumn))
             {
                 var detachCmd = new MySqlCommand(
                     $"UPDATE units SET `{EscapeIdentifier(directColumn)}` = NULL WHERE `{EscapeIdentifier(directColumn)}` = @id",
-                    connection,
-                    (MySqlTransaction)transaction);
+                    connection, (MySqlTransaction)transaction);
+
                 detachCmd.Parameters.AddWithValue("@id", id);
                 await detachCmd.ExecuteNonQueryAsync();
+
+                await LogActivity(connection, (MySqlTransaction)transaction,
+                    "UPDATE",
+                    $"{normalizedType.ToUpper()} ID {id} detached from UNITS");
             }
 
+            // DETACH FROM PERIPERNALIA
             if (!string.IsNullOrEmpty(periColumn))
             {
                 var detachCmd = new MySqlCommand(
                     $"UPDATE peripernalia SET `{EscapeIdentifier(periColumn)}` = NULL WHERE `{EscapeIdentifier(periColumn)}` = @id",
-                    connection,
-                    (MySqlTransaction)transaction);
+                    connection, (MySqlTransaction)transaction);
+
                 detachCmd.Parameters.AddWithValue("@id", id);
                 await detachCmd.ExecuteNonQueryAsync();
+
+                await LogActivity(connection, (MySqlTransaction)transaction,
+                    "UPDATE",
+                    $"{normalizedType.ToUpper()} ID {id} detached from PERIPERNALIA");
             }
 
+            // DELETE
             var cmd = new MySqlCommand(
                 $"DELETE FROM `{EscapeIdentifier(normalizedType)}` WHERE id = @id",
-                connection,
-                (MySqlTransaction)transaction);
+                connection, (MySqlTransaction)transaction);
+
             cmd.Parameters.AddWithValue("@id", id);
             var affected = await cmd.ExecuteNonQueryAsync();
 
@@ -141,6 +149,10 @@ public class ActionController : ControllerBase
                 await transaction.RollbackAsync();
                 return NotFound("Item not found");
             }
+
+            await LogActivity(connection, (MySqlTransaction)transaction,
+                "DELETE",
+                $"{normalizedType.ToUpper()} ID {id} was deleted");
 
             await transaction.CommitAsync();
         }
@@ -153,6 +165,10 @@ public class ActionController : ControllerBase
         return Ok(new { message = "Item deleted successfully." });
     }
 
+    // ─────────────────────────────
+    // EDIT ITEM (WITH LOGGING)
+    // ─────────────────────────────
+
     [HttpPut("edit/{type}/{id}")]
     public async Task<IActionResult> EditItem(string type, int id, [FromBody] EditItemDto dto)
     {
@@ -161,128 +177,96 @@ public class ActionController : ControllerBase
         using var connection = new MySqlConnection(_connStr);
         await connection.OpenAsync();
 
-        var typeCheck = new MySqlCommand(
-            "SELECT COUNT(*) FROM type_peri WHERE type = @type", connection);
-        typeCheck.Parameters.AddWithValue("@type", normalizedType);
-        var exists = Convert.ToInt32(await typeCheck.ExecuteScalarAsync());
-        if (exists == 0) return BadRequest("Unknown type");
+        using var transaction = await connection.BeginTransactionAsync();
 
-        object? statusId = null;
-        if (!string.IsNullOrEmpty(dto.Status))
+        try
         {
-            var statusCmd = new MySqlCommand(
-                "SELECT id FROM status WHERE LOWER(status) = LOWER(@status)", connection);
-            statusCmd.Parameters.AddWithValue("@status", dto.Status);
-            statusId = await statusCmd.ExecuteScalarAsync();
-            if (statusId == null) return BadRequest("Invalid status");
-        }
+            var typeCheck = new MySqlCommand(
+                "SELECT COUNT(*) FROM type_peri WHERE type = @type",
+                connection, (MySqlTransaction)transaction);
 
-        var (directColumn, periColumn) = await GetLinkColumns(connection, normalizedType);
-        int? unitId = null;
+            typeCheck.Parameters.AddWithValue("@type", normalizedType);
+            var exists = Convert.ToInt32(await typeCheck.ExecuteScalarAsync());
 
-        if (!string.IsNullOrEmpty(directColumn))
-        {
-            using var unitCmd = new MySqlCommand(
-                $"SELECT id FROM units WHERE `{EscapeIdentifier(directColumn)}` = @id LIMIT 1",
-                connection);
-            unitCmd.Parameters.AddWithValue("@id", id);
-            var result = await unitCmd.ExecuteScalarAsync();
-            if (result != null) unitId = Convert.ToInt32(result);
-        }
-        else if (!string.IsNullOrEmpty(periColumn))
-        {
-            using var unitCmd = new MySqlCommand(
-                $"SELECT u.id FROM units u JOIN peripernalia pr ON u.peri_id = pr.id WHERE pr.`{EscapeIdentifier(periColumn)}` = @id LIMIT 1",
-                connection);
-            unitCmd.Parameters.AddWithValue("@id", id);
-            var result = await unitCmd.ExecuteScalarAsync();
-            if (result != null) unitId = Convert.ToInt32(result);
-        }
+            if (exists == 0) return BadRequest("Unknown type");
 
-        int? locId = null;
-        if (dto.BuildingId.HasValue && dto.RoomId.HasValue)
-        {
-            using var locCmd = new MySqlCommand(
-                "SELECT id FROM loc WHERE buildingid = @buildingId AND roomid = @roomId LIMIT 1",
-                connection);
-            locCmd.Parameters.AddWithValue("@buildingId", dto.BuildingId.Value);
-            locCmd.Parameters.AddWithValue("@roomId", dto.RoomId.Value);
-            var existingLocId = await locCmd.ExecuteScalarAsync();
+            object? statusId = null;
 
-            if (existingLocId != null)
+            if (!string.IsNullOrEmpty(dto.Status))
             {
-                locId = Convert.ToInt32(existingLocId);
+                var statusCmd = new MySqlCommand(
+                    "SELECT id FROM status WHERE LOWER(status) = LOWER(@status)",
+                    connection, (MySqlTransaction)transaction);
+
+                statusCmd.Parameters.AddWithValue("@status", dto.Status);
+                statusId = await statusCmd.ExecuteScalarAsync();
             }
-            else
+
+            var setClauses = new List<string>();
+            var cmd = new MySqlCommand
             {
-                using var insertLocCmd = new MySqlCommand(
-                    "INSERT INTO loc (buildingid, roomid) VALUES (@buildingId, @roomId); SELECT LAST_INSERT_ID();",
-                    connection);
-                insertLocCmd.Parameters.AddWithValue("@buildingId", dto.BuildingId.Value);
-                insertLocCmd.Parameters.AddWithValue("@roomId", dto.RoomId.Value);
-                locId = Convert.ToInt32(await insertLocCmd.ExecuteScalarAsync());
+                Connection = connection,
+                Transaction = (MySqlTransaction)transaction
+            };
+
+            if (!string.IsNullOrEmpty(dto.Tag))
+            {
+                setClauses.Add("tag = @tag");
+                cmd.Parameters.AddWithValue("@tag", dto.Tag);
             }
-        }
 
-        var setClauses = new List<string>();
-        var cmd = new MySqlCommand { Connection = connection };
+            if (dto.Serial != null)
+            {
+                setClauses.Add("serialno = @serial");
+                cmd.Parameters.AddWithValue("@serial",
+                    string.IsNullOrEmpty(dto.Serial) ? DBNull.Value : dto.Serial);
+            }
 
-        if (!string.IsNullOrEmpty(dto.Tag))
-        {
-            setClauses.Add("tag = @tag");
-            cmd.Parameters.AddWithValue("@tag", dto.Tag);
-        }
+            if (statusId != null)
+            {
+                setClauses.Add("status_id = @statusId");
+                cmd.Parameters.AddWithValue("@statusId", statusId);
+            }
 
-        if (dto.Serial != null)
-        {
-            setClauses.Add("serialno = @serial");
-            cmd.Parameters.AddWithValue("@serial",
-                string.IsNullOrEmpty(dto.Serial) ? DBNull.Value : dto.Serial);
-        }
+            if (dto.FromId.HasValue)
+            {
+                setClauses.Add("`from` = @from");
+                cmd.Parameters.AddWithValue("@from", dto.FromId.Value);
+            }
 
-        if (statusId != null)
-        {
-            setClauses.Add("status_id = @statusId");
-            cmd.Parameters.AddWithValue("@statusId", statusId);
-        }
+            if (setClauses.Count == 0)
+                return BadRequest("No fields to update");
 
-        if (dto.FromId.HasValue)
-        {
-            setClauses.Add("`from` = @from");
-            cmd.Parameters.AddWithValue("@from", dto.FromId.Value);
-        }
-
-        if (locId.HasValue && !unitId.HasValue)
-        {
-            setClauses.Add("locid = @locid");
-            cmd.Parameters.AddWithValue("@locid", locId.Value);
-        }
-
-        if (setClauses.Count == 0 && !locId.HasValue) return BadRequest("No fields to update");
-
-        var affected = 1;
-        if (setClauses.Count > 0)
-        {
             cmd.CommandText = $"UPDATE `{EscapeIdentifier(normalizedType)}` SET {string.Join(", ", setClauses)} WHERE id = @id";
             cmd.Parameters.AddWithValue("@id", id);
-            affected = await cmd.ExecuteNonQueryAsync();
+
+            var affected = await cmd.ExecuteNonQueryAsync();
+
+            if (affected == 0)
+            {
+                await transaction.RollbackAsync();
+                return NotFound("Item not found");
+            }
+
+            await LogActivity(connection, (MySqlTransaction)transaction,
+                "UPDATE",
+                $"{normalizedType.ToUpper()} ID {id} was updated");
+
+            await transaction.CommitAsync();
         }
-
-        if (affected == 0) return NotFound("Item not found");
-
-        if (locId.HasValue && unitId.HasValue)
+        catch (Exception ex)
         {
-            using var unitLocCmd = new MySqlCommand(
-                "UPDATE units SET locid = @locid WHERE id = @unitId",
-                connection);
-            unitLocCmd.Parameters.AddWithValue("@locid", locId.Value);
-            unitLocCmd.Parameters.AddWithValue("@unitId", unitId.Value);
-            await unitLocCmd.ExecuteNonQueryAsync();
+            await transaction.RollbackAsync();
+            return StatusCode(500, ex.Message);
         }
 
         return Ok(new { message = "Item updated successfully." });
     }
 }
+
+// ─────────────────────────────
+// DTO
+// ─────────────────────────────
 
 public class EditItemDto
 {
