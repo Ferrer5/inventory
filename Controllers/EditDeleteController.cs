@@ -14,15 +14,32 @@ public class EditDeleteController : ControllerBase
     private readonly AppDbContext _context;
     private readonly string? _connStr;
 
-    private static readonly HashSet<string> CoreTypes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "monitor", "keyboard", "mouse", "lan", "avrs", "hdmi", "powercord", "pc_set"
-    };
-
     public EditDeleteController(AppDbContext context, IConfiguration configuration)
     {
         _context = context;
         _connStr = configuration.GetConnectionString("DefaultConnection");
+    }
+
+    // ── Dynamically determine if a type is a core/unit-linked type ────────
+    private async Task<bool> IsCoreType(string typeName, MySqlConnection conn)
+    {
+        // units itself is always a core type
+        if (typeName.Equals("units", StringComparison.OrdinalIgnoreCase)) return true;
+
+        // check if this type has a FK column in units (e.g. monitor_id, keyboard_id)
+        var candidates = typeName.Length > 1
+            ? new[] { $"{typeName}_id", $"{typeName[..^1]}_id" }
+            : new[] { $"{typeName}_id" };
+
+        var inList = string.Join(",", candidates.Select(c => $"'{c.Replace("'", "''")}'"));
+
+        using var cmd = new MySqlCommand($@"
+            SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE()
+            AND TABLE_NAME = 'units'
+            AND COLUMN_NAME IN ({inList})", conn);
+
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync()) > 0;
     }
 
     [HttpPut("{id}/edit")]
@@ -62,32 +79,32 @@ public class EditDeleteController : ControllerBase
         var item = await _context.Borrowlists.FindAsync(id);
         if (item == null) return NotFound();
 
-        if (CoreTypes.Contains(item.Name ?? ""))
-            return BadRequest("Core types cannot be deleted.");
+        var typeName = item.Name ?? "";
 
         using var conn = new MySqlConnection(_connStr);
         await conn.OpenAsync();
 
-        var typeName = item.Name;
+        // ── Dynamically check if this is a core/unit-linked type ──────────
+        if (await IsCoreType(typeName, conn))
+            return BadRequest("Core types cannot be deleted.");
 
-        // drop the actual table
+        // ── Drop the actual table ─────────────────────────────────────────
         await new MySqlCommand(
-            $"DROP TABLE IF EXISTS `{typeName}`", conn).ExecuteNonQueryAsync();
+            $"DROP TABLE IF EXISTS `{typeName.Replace("`", "``")}`", conn)
+            .ExecuteNonQueryAsync();
 
-        // remove from type_peri
+        // ── Remove from type_peri ─────────────────────────────────────────
         var delTypePeri = new MySqlCommand(
             "DELETE FROM type_peri WHERE LOWER(type) = LOWER(@type)", conn);
         delTypePeri.Parameters.AddWithValue("@type", typeName);
         await delTypePeri.ExecuteNonQueryAsync();
 
-        // remove from borrowlist
+        // ── Remove from borrowlist ────────────────────────────────────────
         _context.Borrowlists.Remove(item);
         await _context.SaveChangesAsync();
 
         return Ok(new { message = $"Type '{typeName}' deleted successfully." });
     }
-
-    
 }
 
 public class EditBorrowlistDto

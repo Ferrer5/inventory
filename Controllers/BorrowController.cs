@@ -25,14 +25,43 @@ namespace inventoryweb.Controllers
             while (await reader.ReadAsync())
                 typeNames.Add((reader.GetString(0), reader.GetString(1)));
             reader.Close();
-
+        
             if (typeNames.Count == 0) return;
-
-            var unionParts = typeNames.Select(t =>
+        
+            // ── Get all column names from units table ─────────────────────────────
+            var unitColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using (var colCmd = new MySqlCommand(@"
+                SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'units'", connection))
+            using (var colReader = await colCmd.ExecuteReaderAsync())
+            {
+                while (await colReader.ReadAsync())
+                    unitColumns.Add(colReader.GetString(0));
+            }
+        
+            // ── Filter out types that are directly linked to units as FK columns ──
+            // e.g. monitor_id, keyboard_id, mouse_id — these are part of a unit, not standalone
+            var filteredTypes = typeNames.Where(t =>
+            {
+                var candidates = t.type.Length > 1
+                    ? new[] { $"{t.type}_id", $"{t.type[..^1]}_id" }
+                    : new[] { $"{t.type}_id" };
+                return !candidates.Any(c => unitColumns.Contains(c));
+            }).ToList();
+        
+            // ── Build union parts for filtered peripheral types ───────────────────
+            var unionParts = filteredTypes.Select(t =>
                 $"SELECT '{t.type}' AS type, '{t.displayName}' AS display_name, COUNT(*) AS cnt " +
-                $"FROM `{t.type}` JOIN status ON `{t.type}`.status_id = status.id WHERE status.status = 'inactive'"
+                $"FROM `{t.type}` JOIN status ON `{t.type}`.status_id = status.id " +
+                $"WHERE status.id = 2"  // inactive status id = 2
+            ).ToList();
+        
+            // ── Add units as PC-Set — count inactive units (status_id = 2) ────────
+            unionParts.Add(
+                "SELECT 'units' AS type, 'PC-Set' AS display_name, COUNT(*) AS cnt " +
+                "FROM units WHERE units.status_id = 2"
             );
-
+        
             var sql = $@"
                 INSERT INTO borrowlist (name, display_name, quantity)
                 SELECT type, display_name, cnt FROM (
@@ -41,9 +70,9 @@ namespace inventoryweb.Controllers
                 ON DUPLICATE KEY UPDATE 
                     quantity = VALUES(quantity),
                     display_name = VALUES(display_name)";
-
+        
             await new MySqlCommand(sql, connection).ExecuteNonQueryAsync();
-
+        
             await new MySqlCommand(@"
                 UPDATE borrowlist 
                 SET availability = CASE WHEN quantity > 0 THEN 1 ELSE 0 END",
