@@ -164,7 +164,6 @@ public class RecordController : ControllerBase
             return Ok(records);
         }
 
-        // ── PENDING tab: returnpending ────────────────────────────────────────
         // ── RETURNED tab: returned ────────────────────────────────────────────
         var rawRecords = await (from r in _context.Records
                          join b in _context.Borrows on r.Borrowid equals b.Id
@@ -177,7 +176,7 @@ public class RecordController : ControllerBase
                          from yas in yasJoin.DefaultIfEmpty()
                          where filterLower == "returned"
                                ? sts.Sts.ToLower() == "returned"
-                               : (sts.Sts.ToLower() == "borrowed" || sts.Sts.ToLower() == "returnpending")
+                               : ( sts.Sts.ToLower() == "returnpending")
                          orderby r.Dateissued descending
                          select new
                          {

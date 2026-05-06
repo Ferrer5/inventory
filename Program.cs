@@ -41,6 +41,7 @@ if (!app.Environment.IsDevelopment())
 
 //app.UseHttpsRedirection();
 app.UseStaticFiles();
+app.UseDeveloperExceptionPage();//puyde kwaon
 app.UseRouting();
 
 app.UseExceptionHandler(errorApp =>

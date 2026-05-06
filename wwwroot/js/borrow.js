@@ -43,16 +43,35 @@ async function loadItems() {
     const card = document.createElement('div');
     card.classList.add('item-card');
     card.style.cursor = 'pointer';
-    card.innerHTML = `
-      <div class="item-card-img">
-        <img src="${item.image_url ?? ''}" alt="${item.name}">
-      </div>
-      <p class="item-card-name">${item.name}</p>
-      <p class="item-card-stock">Stock : ${item.stock}</p>
-    `;
+
+    // ── image wrapper ─────────────────────────────────────────────────────
+    const imgWrapper = document.createElement('div');
+    imgWrapper.classList.add('item-card-img');
+
+    if (item.has_image) {
+      const imgEl = document.createElement('img');
+      imgEl.alt = item.name;
+      imgEl.src = `/api/items/${item.id}/pic`;
+      imgWrapper.appendChild(imgEl);
+    }
+
+    // ── name + stock ──────────────────────────────────────────────────────
+    const nameEl = document.createElement('p');
+    nameEl.classList.add('item-card-name');
+    nameEl.textContent = item.name;
+
+    const stockEl = document.createElement('p');
+    stockEl.classList.add('item-card-stock');
+    stockEl.textContent = `Stock : ${item.stock}`;
+
+    card.appendChild(imgWrapper);
+    card.appendChild(nameEl);
+    card.appendChild(stockEl);
+
     card.addEventListener('click', () => {
       openItemEditPopup(item.id, item.raw_name, item.name, item.is_deletable);
     });
+
     itemsGrid.appendChild(card);
   });
 }
