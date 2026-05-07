@@ -357,7 +357,7 @@ const select_item_box = document.getElementById("add-asset-select");
         const existing = document.getElementById("edit-overlay");
         if (existing) existing.remove();
 
-        const optionsResponse = await fetch("/api/edit");
+        const optionsResponse = await fetch("/api/action/edit-options");
         const editOptions = await optionsResponse.json();
 
         const modal = document.createElement("div");
