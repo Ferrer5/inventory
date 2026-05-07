@@ -19,6 +19,10 @@ const statusColors = {
   operational: { bg: "#E3FED7", text: "#639922" },
   good:        { bg: "#E3FED7", text: "#639922" },
   working:     { bg: "#E3FED7", text: "#639922" },
+  delete: { bg: "#FDECEA", text: "#D93025" },
+  update: { bg: "#E8F0FE", text: "#1A73E8" },
+  insert: { bg: "#E6F4EA", text: "#188038" },
+  edit:   { bg: "#E8F0FE", text: "#1A73E8" }
 };
 
 function getStatusColor(status) {
@@ -68,7 +72,6 @@ async function loadStats() {
   document.getElementById('non-operational_value').textContent  = data.nonOperational;
   document.getElementById('defect_value').textContent           = data.defectsToday;
 
-  // ✅ REAL UPTIME CALCULATION
   const uptime = data.total > 0
     ? ((data.operational / data.total) * 100).toFixed(1)
     : 0;
@@ -91,25 +94,28 @@ async function loadActivityLog() {
   container.innerHTML = "";
 
   data.forEach(item => {
-    const color = getStatusColor(item.status);
-    const row   = document.createElement("div");
+    const color = getStatusColor(item.action);
+
+    const row = document.createElement("div");
     row.className = "activity-log-data";
-    row.style.cssText = "display:flex; justify-content:space-between; align-items:center;";
+
     row.innerHTML = `
       <div id="table-hr">
         <div class="activity-log-data-js">
           <span class="activity-log-data-js-time">${item.time}</span>
           <span class="activity-log-data-js-dot"></span>
-          <span class="activity-log-data-js-tagunit">${item.unit}</span>
-          <span class="activity-log-data-js-line">-</span>
-          <span class="activity-log-data-js-tagunit">${item.tag}</span>
+          <span class="activity-log-data-js-tagunit">
+            ${item.description}
+          </span>
         </div>
+
         <span class="activity-log-data-js-status"
               style="background:${color.bg}; color:${color.text};">
-          ${item.status}
+          ${item.action}
         </span>
       </div>
     `;
+
     container.appendChild(row);
   });
 }
@@ -118,62 +124,75 @@ async function loadActivityLog() {
 // 3. DEFECT REPORT
 // ─────────────────────────────────────────────
 
-async function loadDefects() {
-  const data = await apiFetch('/Dashboard/GetDefects');
-  if (!data) return;
+const dash = '<span style="color:#aaa;font-size:0.75rem">-</span>';
 
-  const tbody = document.getElementById("defect-report-table");
-  tbody.innerHTML = "";
+async function loadDefectReport() {
+  const tbody = document.getElementById('defect-report-table');
+  tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:#888;">Loading...</td></tr>`;
 
-  if (data.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#ccc;padding:20px;">No defects recorded</td></tr>`;
-    return;
+  try {
+    const res  = await fetch('/Defect/defect-report');
+    const data = await res.json();
+
+    if (!data.length) {
+      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:#888;">No defect reports found.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = data.map(row => `
+      <tr>
+        <td style="text-align:center">${row.unit_no ?? dash}</td>
+        <td>${escapeHtml(row.type)}</td>
+        <td>${row.tag ? escapeHtml(row.tag) : dash}</td>
+        <td>${escapeHtml(row.issue)}</td>
+        <td>${row.building ? escapeHtml(row.building) : dash}</td>
+        <td>${row.room ? escapeHtml(row.room) : dash}</td>
+        <td>${row.date}</td>
+        <td>${row.time}</td>
+        <td><span class="badge badge-defective">${row.status}</span></td>
+      </tr>
+    `).join('');
+
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:red;">Failed to load defect report.</td></tr>`;
+    console.error('Defect report fetch error:', err);
   }
+}
 
-  data.forEach(item => {
-    const color = getStatusColor(item.status);
-    const row   = document.createElement("tr");
-    row.innerHTML = `
-      <td>${item.unit}</td>
-      <td>${item.issue}</td>
-      <td>${item.building}</td>
-      <td>${item.room}</td>
-      <td>${item.date}</td>
-      <td>${item.time}</td>
-      <td>
-        <span class="status-badge"
-              style="background:${color.bg}; color:${color.text};">
-          ${item.status}
-        </span>
-      </td>
-    `;
-    tbody.appendChild(row);
-  });
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
 // ─────────────────────────────────────────────
 // 4. ITEM MAPPING
 // ─────────────────────────────────────────────
 
-function renderRoomTable(roomKey, items) {
+function renderInventoryTable(data) {
   const tbody = document.getElementById("table-body");
   tbody.innerHTML = "";
 
-  const data = items[roomKey] || [];
-
-  if (data.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#ccc; padding:20px;">No items</td></tr>`;
+  if (!data || data.length === 0) {
+    tbody.innerHTML = `
+      <tr><td colspan="5" style="text-align:center;color:#ccc;padding:20px;">
+        No items
+      </td></tr>`;
     return;
   }
 
   data.forEach(item => {
     const row = document.createElement("tr");
+
     row.innerHTML = `
       <td>${item.no}</td>
-      <td>${item.category}</td>
+      <td>${item.type}</td>
       <td>${item.tag}</td>
       <td>${item.serial}</td>
     `;
+
     tbody.appendChild(row);
   });
 }
@@ -181,31 +200,10 @@ function renderRoomTable(roomKey, items) {
 async function loadInventory(buildingId, buildingName) {
   document.getElementById("building-name").textContent = buildingName;
 
-  const data = await apiFetch(`/Dashboard/GetInventory?buildingId=${buildingId}`);
+  const data = await apiFetch(`/Dashboard/GetFullInventory?buildingId=${buildingId}`);
   if (!data) return;
 
-  const header = document.getElementById("item_mapping_header");
-  header.innerHTML = "";
-
-  const tabs = [{ key: "all", label: "All" }, ...data.rooms];
-
-  tabs.forEach((tab, index) => {
-    const p      = document.createElement("p");
-    p.textContent = tab.label;
-    p.className   = "room_label";
-    if (index === 0) p.classList.add("active-room");
-    p.style.cursor = "pointer";
-
-    p.addEventListener("click", () => {
-      document.querySelectorAll("#item_mapping_header p").forEach(l => l.classList.remove("active-room"));
-      p.classList.add("active-room");
-      renderRoomTable(tab.key, data.items);
-    });
-
-    header.appendChild(p);
-  });
-
-  renderRoomTable("all", data.items);
+  renderInventoryTable(data);
 }
 
 async function loadBuildings() {
@@ -246,8 +244,6 @@ async function loadBuildings() {
 // 5. BORROW SYSTEM
 // ─────────────────────────────────────────────
 
-// Renders the pending request table.
-// Each row shows: Name | Item | Qty | Tag | Date | Deadline | [Approve btn]
 function renderRequestTable(data) {
   const tbody = document.getElementById("pending_request");
   tbody.innerHTML = "";
@@ -259,19 +255,15 @@ function renderRequestTable(data) {
 
   data.forEach(item => {
     const row = document.createElement("tr");
-
     row.innerHTML = `
       <td>${item.displayName}</td>
       <td>${item.item}</td>
       <td>${item.date}</td>
     `;
-
     tbody.appendChild(row);
   });
 }
 
-// Renders the pending return table.
-// Each row shows: Name | Item | Qty | Tag | Return Date | Deadline | [Complete btn]
 function renderReturnTable(data) {
   const tbody = document.getElementById("pending_return");
   tbody.innerHTML = "";
@@ -283,16 +275,15 @@ function renderReturnTable(data) {
 
   data.forEach(item => {
     const row = document.createElement("tr");
-
     row.innerHTML = `
       <td>${item.displayName}</td>
       <td>${item.item}</td>
       <td>${item.date}</td>
     `;
-
     tbody.appendChild(row);
   });
 }
+
 async function loadPendingRequests() {
   const data = await apiFetch('/Dashboard/GetPendingRequests');
   renderRequestTable(data);
@@ -345,6 +336,7 @@ tabButtons.forEach(btn => {
     } else {
       activityEl.style.display = "none";
       defectEl.style.display   = "block";
+      loadDefectReport();
     }
   });
 });
@@ -356,7 +348,6 @@ tabButtons.forEach(btn => {
 window.addEventListener("DOMContentLoaded", () => {
   loadStats();
   loadActivityLog();
-  loadDefects();
   loadBuildings();
   loadPendingRequests();
   loadPendingReturns();

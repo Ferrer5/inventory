@@ -19,45 +19,43 @@ namespace inventoryweb.Controllers
         // ─────────────────────────────
         // ACTIVITY LOG
         // ─────────────────────────────
-        [HttpGet]
-        public IActionResult GetActivityLog()
+       
+       [HttpGet]
+public IActionResult GetActivityLog()
+{
+    var list = new List<object>();
+
+    using var conn = new MySqlConnection(_connectionString);
+    using var cmd = new MySqlCommand(@"
+        SELECT 
+            id,
+            description,
+            action,
+            DATE_FORMAT(time, '%H:%i') AS time,
+            DATE_FORMAT(time, '%m-%d-%Y') AS date,
+            DAYNAME(time) AS day
+        FROM activity_log
+        ORDER BY time DESC
+        LIMIT 50
+    ", conn);
+
+    conn.Open();
+    using var reader = cmd.ExecuteReader();
+
+    while (reader.Read())
+    {
+        list.Add(new
         {
-            var list = new List<object>();
+            time = reader["time"].ToString(),
+            date = reader["date"].ToString(),
+            day = reader["day"].ToString(),
+            description = reader["description"].ToString(),
+            action = reader["action"].ToString()
+        });
+    }
 
-            using var conn = new MySqlConnection(_connectionString);
-            using var cmd = new MySqlCommand(@"
-                SELECT
-                    DATE_FORMAT(u.updated_at, '%H:%i') AS time,
-                    DATE_FORMAT(u.updated_at, '%m-%d-%Y') AS date,
-                    DAYNAME(u.updated_at) AS day,
-                    u.unit_name AS unit,
-                    u.tag,
-                    LOWER(s.status) AS status
-                FROM units u
-                JOIN status s ON u.status_id = s.id
-                ORDER BY u.updated_at DESC
-                LIMIT 50
-            ", conn);
-
-            conn.Open();
-            using var reader = cmd.ExecuteReader();
-
-            while (reader.Read())
-            {
-                list.Add(new
-                {
-                    time = reader["time"].ToString(),
-                    date = reader["date"].ToString(),
-                    day = reader["day"].ToString(),
-                    unit = reader["unit"].ToString(),
-                    tag = reader["tag"].ToString(),
-                    status = reader["status"].ToString()
-                });
-            }
-
-            return Json(list);
-        }
-
+    return Json(list);
+}
         // ─────────────────────────────
         // STATS
         // ─────────────────────────────
@@ -130,6 +128,9 @@ namespace inventoryweb.Controllers
             });
         }
 
+
+        
+
         // ─────────────────────────────
         // BUILDINGS
         // ─────────────────────────────
@@ -160,37 +161,66 @@ namespace inventoryweb.Controllers
         // INVENTORY
         // ─────────────────────────────
         [HttpGet]
-        public IActionResult GetInventory(int buildingId)
+public IActionResult GetFullInventory()
+{
+    var list = new List<object>();
+
+    using var conn = new MySqlConnection(_connectionString);
+
+    using var cmd = new MySqlCommand(@"
+        SELECT 
+            b.building_name,
+            r.room_name,
+            u.type,
+            u.tag,
+            u.serial_number
+        FROM (
+
+            SELECT l.buildingid, l.roomid, 'Keyboard' AS type, k.tag, k.serial_number
+            FROM keyboard k
+            JOIN loc l ON k.locid = l.id
+
+            UNION ALL
+
+            SELECT l.buildingid, l.roomid, 'Mouse', m.tag, m.serial_number
+            FROM mouse m
+            JOIN loc l ON m.locid = l.id
+
+            UNION ALL
+
+            SELECT l.buildingid, l.roomid, 'Monitor', mo.tag, mo.serial_number
+            FROM monitor mo
+            JOIN loc l ON mo.locid = l.id
+
+        ) u
+        JOIN room r ON u.roomid = r.id
+        JOIN building b ON u.buildingid = b.id
+        ORDER BY b.building_name, r.room_name
+    ", conn);
+
+    conn.Open();
+    using var reader = cmd.ExecuteReader();
+
+    int counter = 1;
+
+    while (reader.Read())
+    {
+        list.Add(new
         {
-            var rooms = new List<object>();
-            var itemsDict = new Dictionary<string, List<object>>();
-            itemsDict["all"] = new List<object>();
+            no = counter++,
+            building = reader["building_name"].ToString(),
+            room = reader["room_name"].ToString(),
+            type = reader["type"].ToString(),
+            tag = reader["tag"].ToString(),
+            serial = reader["serial_number"].ToString()
+        });
+    }
 
-            using var conn = new MySqlConnection(_connectionString);
-            conn.Open();
+    return Json(list);
+}
 
-            using (var cmd = new MySqlCommand(@"
-                SELECT r.id, r.room_name
-                FROM room r
-                JOIN loc l ON l.roomid = r.id
-                WHERE l.buildingid = @buildingId
-            ", conn))
-            {
-                cmd.Parameters.AddWithValue("@buildingId", buildingId);
 
-                using var reader = cmd.ExecuteReader();
-                while (reader.Read())
-                {
-                    rooms.Add(new
-                    {
-                        key = reader["id"].ToString(),
-                        label = reader["room_name"].ToString()
-                    });
-                }
-            }
 
-            return Json(new { rooms, items = itemsDict });
-        }
 
         // ─────────────────────────────
         // PENDING REQUESTS
