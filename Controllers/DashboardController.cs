@@ -128,6 +128,9 @@ public IActionResult GetActivityLog()
             });
         }
 
+
+        
+
         // ─────────────────────────────
         // BUILDINGS
         // ─────────────────────────────
