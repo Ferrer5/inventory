@@ -354,74 +354,79 @@ const select_item_box = document.getElementById("add-asset-select");
     }
 
     async function openEditOverlay(entry) {
-        const existing = document.getElementById("edit-overlay");
-        if (existing) existing.remove();
+    const existing = document.getElementById("edit-overlay");
+    if (existing) existing.remove();
 
-        const optionsResponse = await fetch("/api/action/edit-options");
-        const editOptions = await optionsResponse.json();
+    const optionsResponse = await fetch("/api/action/edit-options");
+    const editOptions = await optionsResponse.json();
 
-        const modal = document.createElement("div");
-        modal.id = "edit-overlay";
-        modal.style.cssText = `
-            position:fixed; top:0; left:0; width:100%; height:100%;
-            background:rgba(0,0,0,0.3); display:flex;
-            justify-content:center; align-items:center; z-index:99;
-        `;
+    const modal = document.createElement("div");
+    modal.id = "edit-overlay";
+    modal.style.cssText = `
+        position:fixed; top:0; left:0; width:100%; height:100%;
+        background:rgba(0,0,0,0.3); display:flex;
+        justify-content:center; align-items:center; z-index:99;
+    `;
 
-        modal.innerHTML = `
-            <div style="background:white; border-radius:12px; width:420px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.15);">
-                <div style="background:#282828; padding:14px 16px; display:flex; justify-content:space-between; align-items:center;">
-                    <span style="color:white; font-size:14px; font-weight:500;">Edit Item</span>
-                    <button id="edit-close-btn" style="background:none; border:none; color:white; font-size:18px; cursor:pointer;">✕</button>
+    const isInUnit = entry.unit_no != null;
+
+    modal.innerHTML = `
+        <div style="background:white; border-radius:12px; width:420px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.15);">
+            <div style="background:#282828; padding:14px 16px; display:flex; justify-content:space-between; align-items:center;">
+                <span style="color:white; font-size:14px; font-weight:500;">Edit Item</span>
+                <button id="edit-close-btn" style="background:none; border:none; color:white; font-size:18px; cursor:pointer;">✕</button>
+            </div>
+            <div style="padding:20px; display:flex; flex-direction:column; gap:14px;">
+                <div>
+                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">Tag</p>
+                    <input id="edit-tag" class="add-asset-input" style="margin:0;" value="${escapeHtml(entry.tag)}">
                 </div>
-                <div style="padding:20px; display:flex; flex-direction:column; gap:14px;">
-                    <div>
-                        <p style="font-size:12px; color:#686868; margin-bottom:6px;">Tag</p>
-                        <input id="edit-tag" class="add-asset-input" style="margin:0;" value="${escapeHtml(entry.tag)}">
-                    </div>
-                    <div>
-                        <p style="font-size:12px; color:#686868; margin-bottom:6px;">Serial Number</p>
-                        <input id="edit-serial" class="add-asset-input" style="margin:0;" value="${escapeHtml(entry.serial)}">
-                    </div>
-                    <div>
-                        <p style="font-size:12px; color:#686868; margin-bottom:6px;">Building</p>
-                        <div id="edit-building-dropdown" class="edit-dropdown">
-                            <input class="add-asset-input edit-dropdown-search" style="margin:0;" placeholder="Search building...">
-                            <div class="edit-dropdown-options" style="display:none;"></div>
-                            <input type="hidden" class="edit-dropdown-id">
-                        </div>
-                    </div>
-                    <div>
-                        <p style="font-size:12px; color:#686868; margin-bottom:6px;">Room</p>
-                        <div id="edit-room-dropdown" class="edit-dropdown">
-                            <input class="add-asset-input edit-dropdown-search" style="margin:0;" placeholder="Search room...">
-                            <div class="edit-dropdown-options" style="display:none;"></div>
-                            <input type="hidden" class="edit-dropdown-id">
-                        </div>
-                    </div>
-                    <div>
-                        <p style="font-size:12px; color:#686868; margin-bottom:6px;">From</p>
-                        <div id="edit-from-dropdown" class="edit-dropdown">
-                            <input class="add-asset-input edit-dropdown-search" style="margin:0;" placeholder="Search source...">
-                            <div class="edit-dropdown-options" style="display:none;"></div>
-                            <input type="hidden" class="edit-dropdown-id">
-                        </div>
-                    </div>
-                    <div>
-                        <p style="font-size:12px; color:#686868; margin-bottom:6px;">Status</p>
-                        <select id="edit-status" class="add-asset-input" style="margin:0; font-size:14px;">
-                            <option value="active"   ${(entry.status ?? '').toLowerCase() === 'active' ? 'selected' : ''}>Active</option>
-                            <option value="inactive" ${(entry.status ?? '').toLowerCase() === 'inactive' ? 'selected' : ''}>Inactive</option>
-                            <option value="defect"   ${(entry.status ?? '').toLowerCase() === 'defect' ? 'selected' : ''}>Defect</option>
-                        </select>
+                <div>
+                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">Serial Number</p>
+                    <input id="edit-serial" class="add-asset-input" style="margin:0;" value="${escapeHtml(entry.serial)}">
+                </div>
+                <div>
+                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">Building</p>
+                    <div id="edit-building-dropdown" class="edit-dropdown">
+                        <input class="add-asset-input edit-dropdown-search" style="margin:0;" placeholder="Search building...">
+                        <div class="edit-dropdown-options" style="display:none;"></div>
+                        <input type="hidden" class="edit-dropdown-id">
                     </div>
                 </div>
-                <div style="padding:0 20px 20px; display:flex; gap:10px; justify-content:flex-end;">
-                    <button id="edit-cancel-btn" style="padding:9px 20px; border-radius:8px; border:1px solid #ddd; background:white; font-size:13px; cursor:pointer;">Cancel</button>
-                    <button id="edit-save-btn"   style="padding:9px 20px; border-radius:8px; border:none; background:#282828; color:white; font-size:13px; cursor:pointer;">Save</button>
+                <div>
+                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">Room</p>
+                    <div id="edit-room-dropdown" class="edit-dropdown">
+                        <input class="add-asset-input edit-dropdown-search" style="margin:0;" placeholder="Search room...">
+                        <div class="edit-dropdown-options" style="display:none;"></div>
+                        <input type="hidden" class="edit-dropdown-id">
+                    </div>
+                </div>
+                <div>
+                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">From</p>
+                    <div id="edit-from-dropdown" class="edit-dropdown">
+                        <input class="add-asset-input edit-dropdown-search" style="margin:0;" placeholder="Search source...">
+                        <div class="edit-dropdown-options" style="display:none;"></div>
+                        <input type="hidden" class="edit-dropdown-id">
+                    </div>
+                </div>
+                <div>
+                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">Status</p>
+                    <select id="edit-status" class="add-asset-input" style="margin:0; font-size:14px;">
+                        <option value="active"   ${(entry.status ?? '').toLowerCase() === 'active'   ? 'selected' : ''}>Active</option>
+                        ${!isInUnit ? `
+                        <option value="inactive" ${(entry.status ?? '').toLowerCase() === 'inactive' ? 'selected' : ''}>Inactive</option>
+                        ` : ''}
+                        <option value="defect"   ${(entry.status ?? '').toLowerCase() === 'defect'   ? 'selected' : ''}>Defect</option>
+                    </select>
+                    ${isInUnit ? `<p style="font-size:11px; color:#888; margin-top:4px;">This item is part of a unit — Inactive is not available.</p>` : ''}
                 </div>
             </div>
-        `;
+            <div style="padding:0 20px 20px; display:flex; gap:10px; justify-content:flex-end;">
+                <button id="edit-cancel-btn" style="padding:9px 20px; border-radius:8px; border:1px solid #ddd; background:white; font-size:13px; cursor:pointer;">Cancel</button>
+                <button id="edit-save-btn"   style="padding:9px 20px; border-radius:8px; border:none; background:#282828; color:white; font-size:13px; cursor:pointer;">Save</button>
+            </div>
+        </div>
+    `;
 
         document.body.appendChild(modal);
 

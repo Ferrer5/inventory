@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using MySqlConnector;
 
+
 namespace inventoryweb.Controllers;
 
 [ApiController]
