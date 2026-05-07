@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+  
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="png" src="~/img/logo1.png">
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="~/css/unit.css">
+    <title>Document</title>
+  </head>
+<body>
+
+  <!-- ── HEADER (from dashboard) ─────────────────────────────────────────── -->
+  <div id="header">
+    <div class="left">
+      <img src="~/img/logo1.png" alt="School Logo">
+      <p style="font-weight:500">Grid-Optimized Asset Tracking & Equipment Distribution</p>
+    </div>
+    <div class="right">
+      <img src="https://cdn-icons-png.flaticon.com/512/3239/3239948.png" alt="calendar"
+           style="height:20px; width:20px; filter:invert(100%);">
+    </div>
+  </div>
+  <!-- ── END HEADER ──────────────────────────────────────────────────────── -->
+
+  <div id="container">
+
+    <!-- ── SIDEBAR (from dashboard) ──────────────────────────────────────── -->
+    <div id="background-sidebar">
+      <nav class="sidebar">
+      <div class="nav-btn">
+        <img src="https://cdn-icons-png.flaticon.com/512/1828/1828765.png" alt="Dashboard" onclick="window.location.href='/Home/dashboard'">
+      </div>
+      <div class="nav-btn">
+        <img src="https://cdn-icons-png.flaticon.com/512/9741/9741124.png" alt="Full List" onclick="window.location.href='/Home/fulllist'">
+      </div>
+      <div class="nav-btn active-nav">
+        <img src="https://cdn-icons-png.flaticon.com/512/3576/3576777.png" alt="Unit" onclick="window.location.href='/Home/unit'">
+      </div>
+      <div class="nav-btn">
+        <img src="https://cdn-icons-png.flaticon.com/512/16989/16989698.png" alt="Borrow" onclick="window.location.href='/Home/borrow'">
+      </div>
+      <div class="nav-btn">
+        <img src="https://cdn-icons-png.flaticon.com/512/16633/16633705.png " alt="Import" onclick="window.location.href='/Home/import'">
+      </div>
+    </nav>
+    </div>
+    <!-- ── END SIDEBAR ────────────────────────────────────────────────────── -->
+    <div id="container">
+
+    <!-- ── SIDEBAR (from dashboard) ──────────────────────────────────────── -->
+    <div id="background-sidebar">
+      <nav class="sidebar">
+      <div class="nav-btn">
+        <img src="https://cdn-icons-png.flaticon.com/512/1828/1828765.png" alt="Dashboard" onclick="window.location.href='/Home/dashboard'">
+      </div>
+      <div class="nav-btn">
+        <img src="https://cdn-icons-png.flaticon.com/512/9741/9741124.png" alt="Full List" onclick="window.location.href='/Home/fulllist'">
+      </div>
+      <div class="nav-btn">
+        <img src="https://cdn-icons-png.flaticon.com/512/3576/3576777.png" alt="Unit" onclick="window.location.href='/Home/unit'">
+      </div>
+      <div class="nav-btn">
+        <img src="https://cdn-icons-png.flaticon.com/512/16989/16989698.png" alt="Borrow" onclick="window.location.href='/Home/borrow'">
+      </div>
+      <div class="nav-btn active-nav">
+        <img src="https://cdn-icons-png.flaticon.com/512/16633/16633705.png " alt="Import" onclick="window.location.href='/Home/import'">
+      </div>
+    </nav>
+    </div>
+    <!-- ── END SIDEBAR ────────────────────────────────────────────────────── -->
+
+    <!-- ── MAIN CONTENT ───────────────────────────────────────────────────── -->
+    <div id="gap">
+      <div class="content">
+        <div class="table-wrap">
+          <table class="units">
+            <thead>
+              <tr>
+                <th>Tag</th>
+                <th>Type</th>
+                <th>Serial No.</th>
+                <th>Status</th>
+                <th>Building</th>
+                <th>Room</th>
+                <th>From</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <!-- ── END MAIN CONTENT ───────────────────────────────────────────────── -->
+
+  </div>
+
+  </body>
+</html>

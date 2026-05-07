@@ -3,11 +3,9 @@ const COLUMNS     = ['pcSet', 'monitor', 'keyboard', 'mouse', 'lan', 'avr', 'hdm
 const LOCKED_COLS = ['pcSet', 'room', 'building', 'status'];
 
 // ── Runtime state ─────────────────────────────────────────────────────────────
-let units         = [];   // populated by loadUnits()
-let editMode      = false;
-let pulloutMode   = false;
-let activeCell    = null;
-const pulledOut   = {};   // key: "rowIdx:col"  value: original tag string
+let units       = [];
+let editMode    = false;
+let pulloutMode = false;
 
 // ── DOM refs ──────────────────────────────────────────────────────────────────
 const tbody       = document.querySelector('table.units tbody');
@@ -15,53 +13,33 @@ const editGridBtn = document.getElementById('edit-grid-btn');
 const pullOutBtn  = document.getElementById('pull-out-btn');
 const searchInput = document.getElementById('searchInput');
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
-function isPulledOut(rowIdx, col) {
-  return Object.prototype.hasOwnProperty.call(pulledOut, `${rowIdx}:${col}`);
-}
-
-// Build cell text + status dot
-function makeCellContent(val, status) {
-  const frag = document.createDocumentFragment();
-  frag.appendChild(document.createTextNode(val));
-  const dot = document.createElement('span');
-  dot.className = `status-dot ${status ? status.toLowerCase() : 'missing'}`;
-  frag.appendChild(dot);
-  return frag;
-}
-
-function makePlusIcon(rowIdx, col) {
-  const span = document.createElement('span');
-  span.className = 'plus-icon';
-  span.textContent = '+';
-  if (!editMode && !pulloutMode) {
-    span.classList.add('clickable');
-    span.addEventListener('click', e => {
-      e.stopPropagation();
-      openEditCell(span.closest('td'), rowIdx, col);
-    });
-  }
-  return span;
-}
-
 // ── Map API row → local unit object ───────────────────────────────────────────
 function apiRowToUnit(u) {
   return {
     id:               u.id,
-    pcSet:            u.pc_set            ?? '',
+    locId:            u.loc_id            ?? null,
+    periId:           u.peri_id           ?? null,
+    pcSet:            u.tag               ?? '',
     monitor:          u.monitor           ?? '',
+    monitorId:        u.monitor_id        ?? null,
     monitorStatus:    u.monitor_status    ?? '',
     keyboard:         u.keyboard          ?? '',
+    keyboardId:       u.keyboard_id       ?? null,
     keyboardStatus:   u.keyboard_status   ?? '',
     mouse:            u.mouse             ?? '',
+    mouseId:          u.mouse_id          ?? null,
     mouseStatus:      u.mouse_status      ?? '',
     lan:              u.lan               ?? '',
+    lanId:            u.lan_id            ?? null,
     lanStatus:        u.lan_status        ?? '',
     avr:              u.avr               ?? '',
+    avrId:            u.avr_id            ?? null,
     avrStatus:        u.avr_status        ?? '',
     hdmi:             u.hdmi              ?? '',
+    hdmiId:           u.hdmi_id           ?? null,
     hdmiStatus:       u.hdmi_status       ?? '',
     powercord:        u.powercord         ?? '',
+    powercordId:      u.powercord_id      ?? null,
     powercordStatus:  u.powercord_status  ?? '',
     room:             u.room              ?? '',
     building:         u.building          ?? '',
@@ -69,7 +47,6 @@ function apiRowToUnit(u) {
   };
 }
 
-// Return the status field for a given column
 function colStatus(unit, col) {
   const map = {
     monitor:   unit.monitorStatus,
@@ -83,138 +60,413 @@ function colStatus(unit, col) {
   return map[col] ?? '';
 }
 
-// ── Status dropdown ───────────────────────────────────────────────────────────
-const STATUS_OPTIONS = ['Active', 'Inactive', 'Defect'];
-
-function applyStatusColor(select) {
-  // Remove all status classes first
-  select.classList.remove('status--active', 'status--inactive', 'status--defect', 'status--borrowed');
-  if (select.value) {
-    select.classList.add(`status--${select.value.toLowerCase()}`);
-  }
+function colItemId(unit, col) {
+  const map = {
+    monitor:   unit.monitorId,
+    keyboard:  unit.keyboardId,
+    mouse:     unit.mouseId,
+    lan:       unit.lanId,
+    avr:       unit.avrId,
+    hdmi:      unit.hdmiId,
+    powercord: unit.powercordId,
+  };
+  return map[col] ?? null;
 }
 
-function makeStatusDropdown(rowIdx, currentValue) {
+// ── Defect detection ──────────────────────────────────────────────────────────
+function rowHasDefect(unit) {
+  return ['monitorStatus','keyboardStatus','mouseStatus',
+          'lanStatus','avrStatus','hdmiStatus','powercordStatus']
+    .some(k => (unit[k] || '').toLowerCase() === 'defect');
+}
+
+// ── Color map ─────────────────────────────────────────────────────────────────
+const colorMap = {
+  Active:   { bg: '#E3FED7', color: '#639922', hoverBg: '#d1fabd' },
+  Inactive: { bg: '#E9ECFF', color: '#313552', hoverBg: '#d6daff' },
+  Defect:   { bg: '#FFEFED', color: '#B03020', hoverBg: '#ffd9d5' },
+};
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function makeCellContent(val, status) {
+  const frag = document.createDocumentFragment();
+  frag.appendChild(document.createTextNode(val));
+  const dot = document.createElement('span');
+  dot.className = `status-dot ${status ? status.toLowerCase() : 'missing'}`;
+  frag.appendChild(dot);
+  return frag;
+}
+
+function makePlusIcon() {
+  const span = document.createElement('span');
+  span.className = 'plus-icon clickable';
+  span.textContent = '+';
+  return span;
+}
+
+// ── Status cell ───────────────────────────────────────────────────────────────
+// Normal mode  → read-only colored badge
+// Edit mode    → dropdown (Active/Inactive), unless defect (read-only)
+// Defect auto  → always shows Defect badge regardless of stored status
+function makeStatusCell(rowIdx) {
+  const unit     = units[rowIdx];
+  const isDefect = rowHasDefect(unit);
+  const display  = isDefect ? 'Defect' : (unit.status || 'Inactive');
+  const c        = colorMap[display] || colorMap['Inactive'];
+
+  // Read-only badge (normal mode OR defect)
+  if (!editMode || isDefect) {
+    const badge = document.createElement('div');
+    badge.style.cssText = `
+      display:inline-flex; align-items:center; gap:5px;
+      border-radius:999px; padding:5px 12px;
+      font-size:11px; font-weight:600;
+      background:${c.bg}; color:${c.color};
+      white-space:nowrap; user-select:none;
+    `;
+    if (isDefect) {
+      const dot = document.createElement('span');
+      dot.style.cssText = 'width:7px;height:7px;border-radius:50%;background:#B03020;display:inline-block;flex-shrink:0;';
+      badge.appendChild(dot);
+    }
+    badge.appendChild(document.createTextNode(display));
+    return badge;
+  }
+
+  // Edit mode dropdown (Active / Inactive only)
   const wrapper = document.createElement('div');
   wrapper.style.cssText = 'position:relative; display:inline-block;';
 
   const selected = document.createElement('div');
   selected.style.cssText = `
-    border: 1.5px solid #e5e7eb;
-    border-radius: 999px;
-    padding: 9px 12px;
-    font-size: 11px;
-    font-weight: 600;
-    cursor: pointer;
-    user-select: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+    border-radius:999px; padding:5px 12px;
+    font-size:11px; font-weight:600;
+    background:${c.bg}; color:${c.color};
+    cursor:pointer; user-select:none;
+    display:inline-flex; align-items:center; gap:5px; white-space:nowrap;
   `;
-
-  const dropdown = document.createElement('div');
-  dropdown.style.cssText = `
-    display: none;
-    position: fixed;
-    background: white;
-    border: 1px solid #e5e7eb;
-    border-radius: 10px;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.12);
-    z-index: 9999;
-    overflow: hidden;
-    min-width: 120px;
-  `;
-
-  // color map — edit these freely
-  const colorMap = {
-    Active:   { bg: '#E3FED7', color: '#639922', hoverBg: '#d1fabd' },
-    Inactive: { bg: '#E9ECFF', color: '#313552', hoverBg: '#d6daff' },
-    Defect:   { bg: '#FFEFED', color: '#B03020', hoverBg: '#ffd9d5' },
-  };
-
-  function applyStyle(val) {
-  const c = colorMap[val] || { bg: '#f3f4f6', color: '#6b7280' };
-  selected.style.background = c.bg;
-  selected.style.color = c.color;
-  selected.style.borderColor = c.bg;
-  if (selected.firstChild && selected.firstChild.nodeType === 3) {
-    selected.firstChild.textContent = val;
-  } else {
-    selected.insertBefore(document.createTextNode(val), selected.firstChild);
-  }
-}
-
+  selected.appendChild(document.createTextNode(display));
   const arrow = document.createElement('span');
-  arrow.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
-  arrow.style.cssText = 'display:inline-flex; align-items:center;';
+  arrow.innerHTML = `<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
   selected.appendChild(arrow);
 
-  applyStyle(currentValue || 'Inactive');
+  const dropdown = document.createElement('div');
+  dropdown.classList.add('custom-status-dropdown');
+  dropdown.style.cssText = `
+    display:none; position:fixed; background:white;
+    border:1px solid #e5e7eb; border-radius:10px;
+    box-shadow:0 4px 16px rgba(0,0,0,0.12);
+    z-index:9999; overflow:hidden; min-width:110px;
+  `;
+  document.body.appendChild(dropdown);
 
-  STATUS_OPTIONS.forEach(opt => {
+  ['Active', 'Inactive'].forEach(opt => {
+    const oc   = colorMap[opt];
     const item = document.createElement('div');
-    const c = colorMap[opt] || {};
     item.textContent = opt;
     item.style.cssText = `
-      padding: 9px 16px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      color: ${c.color || '#333'};
-      background: white;
-      transition: background 0.15s;
+      padding:9px 16px; font-size:12px; font-weight:600;
+      cursor:pointer; color:${oc.color}; background:white; transition:background 0.15s;
     `;
-
-    // hover style — edit these
-    item.addEventListener('mouseenter', () => {
-      item.style.background = c.hoverBg || '#f5f5f5';
-    });
-    item.addEventListener('mouseleave', () => {
-      item.style.background = 'white';
-    });
-
-    item.addEventListener('mousedown', async (e) => {
+    item.addEventListener('mouseenter', () => item.style.background = oc.hoverBg);
+    item.addEventListener('mouseleave', () => item.style.background = 'white');
+    item.addEventListener('mousedown', async e => {
       e.stopPropagation();
       units[rowIdx].status = opt;
-      applyStyle(opt);
+      const nc = colorMap[opt];
+      selected.style.background = nc.bg;
+      selected.style.color      = nc.color;
+      selected.firstChild.textContent = opt;
       dropdown.style.display = 'none';
-
       await fetch('/api/unit/update', {
-        method: 'POST',
+        method:  'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          unitId: units[rowIdx].id,
-          column: 'status',
-          value: opt,
-        }),
+        body:    JSON.stringify({ unitId: units[rowIdx].id, column: 'status', value: opt }),
       });
     });
-
     dropdown.appendChild(item);
   });
 
-  document.body.appendChild(dropdown);
-
-  selected.addEventListener('click', (e) => {
+  selected.addEventListener('click', e => {
     e.stopPropagation();
     const isOpen = dropdown.style.display === 'block';
     document.querySelectorAll('.custom-status-dropdown').forEach(d => d.style.display = 'none');
     if (!isOpen) {
       const rect = selected.getBoundingClientRect();
-      dropdown.style.top = (rect.bottom + 4) + 'px';
+      dropdown.style.top  = (rect.bottom + 4) + 'px';
       dropdown.style.left = rect.left + 'px';
       dropdown.style.display = 'block';
     }
   });
-
-  dropdown.classList.add('custom-status-dropdown');
-
-  document.addEventListener('click', () => {
-    dropdown.style.display = 'none';
-  });
+  document.addEventListener('click', () => dropdown.style.display = 'none');
 
   wrapper.appendChild(selected);
   return wrapper;
+}
+
+// ── Trash icon (pull-out mode only) ──────────────────────────────────────────
+function makeTrashCell(rowIdx) {
+  const td = document.createElement('td');
+  td.style.cssText = 'width:32px; padding:0 4px; text-align:center; vertical-align:middle;';
+
+  if (pulloutMode) {
+    const btn = document.createElement('button');
+    btn.title = 'Delete unit row';
+    btn.style.cssText = `
+      background:none; border:none; cursor:pointer; padding:4px;
+      color:#dc2626; display:inline-flex; align-items:center; justify-content:center;
+      border-radius:6px; transition:background 0.15s;
+    `;
+    btn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="3 6 5 6 21 6"/>
+      <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
+      <path d="M10 11v6M14 11v6"/>
+      <path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/>
+    </svg>`;
+    btn.addEventListener('mouseenter', () => btn.style.background = '#fee2e2');
+    btn.addEventListener('mouseleave', () => btn.style.background = 'none');
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      showConfirm('Delete this unit? This will also remove its location and peripherals.', async () => {
+        const res = await fetch(`/api/unit/delete/${units[rowIdx].id}`, { method: 'DELETE' });
+        if (!res.ok) { alert('Failed to delete unit.'); return; }
+        await loadUnits();
+      });
+    });
+    td.appendChild(btn);
+  }
+
+  return td;
+}
+
+// ── Inline grid search (add / replace in cell) ────────────────────────────────
+function openInlineSearch(td, rowIdx, col, isReplace) {
+  td.innerHTML  = '';
+  td.style.overflow = 'visible';
+  td.style.padding  = '0 4px';
+  td.classList.add('editing');
+
+  const input = document.createElement('input');
+  input.type  = 'text';
+  input.style.cssText = `
+    width:100%; padding:4px 7px;
+    border:1.5px solid #4285f4; border-radius:6px;
+    font-size:12px; font-family:inherit; outline:none;
+    box-sizing:border-box; background:#fff; display:block;
+  `;
+
+  const list = document.createElement('div');
+  list.style.cssText = `
+    position:fixed; background:#fff; border:1px solid #ddd; border-radius:8px;
+    box-shadow:0 4px 12px rgba(0,0,0,.12); z-index:10000;
+    display:none; overflow:hidden; max-height:160px; overflow-y:auto;
+  `;
+  document.body.appendChild(list);
+
+  function positionList() {
+    const r = input.getBoundingClientRect();
+    list.style.top   = (r.bottom + 2) + 'px';
+    list.style.left  = r.left + 'px';
+    list.style.width = Math.max(r.width, 140) + 'px';
+  }
+
+  async function fetchAndRender(q) {
+    try {
+      const res   = await fetch(`/api/unitsearch/available/${col}?q=${encodeURIComponent(q)}`);
+      const items = await res.json();
+      list.innerHTML = '';
+      if (items.length === 0) {
+        list.innerHTML = '<div style="padding:8px 10px;font-size:11px;color:#bbb;">No inactive items</div>';
+      } else {
+        items.forEach(item => {
+          const opt = document.createElement('div');
+          opt.textContent   = item.tag;
+          opt.style.cssText = 'padding:7px 10px;font-size:12px;cursor:pointer;color:#222;transition:background .1s;';
+          opt.addEventListener('mouseenter', () => opt.style.background = '#f0f5ff');
+          opt.addEventListener('mouseleave', () => opt.style.background = '');
+          opt.addEventListener('mousedown', async e => {
+            e.preventDefault();
+            list.remove();
+            const url     = isReplace ? '/api/unit/replaceitem' : '/api/unit/assignitem';
+            const payload = isReplace
+              ? { unitId: units[rowIdx].id, column: col, oldItemId: colItemId(units[rowIdx], col), newItemId: item.id }
+              : { unitId: units[rowIdx].id, column: col, itemId: item.id };
+            const res2 = await fetch(url, {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+            });
+            if (!res2.ok) alert(isReplace ? 'Failed to replace item.' : 'Failed to assign item.');
+            await loadUnits();
+          });
+          list.appendChild(opt);
+        });
+      }
+      positionList(); list.style.display = 'block';
+    } catch { list.style.display = 'none'; }
+  }
+
+  input.addEventListener('focus',   () => fetchAndRender(input.value));
+  input.addEventListener('input',   () => fetchAndRender(input.value));
+  input.addEventListener('blur',    () => setTimeout(() => { list.remove(); renderTable(searchInput.value); }, 160));
+  input.addEventListener('keydown', e => { if (e.key === 'Escape') { list.remove(); renderTable(searchInput.value); } });
+
+  td.appendChild(input);
+  input.focus();
+  fetchAndRender('');
+}
+
+// ── Inline tag edit (PC Set) ──────────────────────────────────────────────────
+function openEditTag(rowIdx, td) {
+  const current = units[rowIdx].pcSet || '';
+  td.innerHTML  = '';
+  td.style.overflow = 'visible';
+  td.style.padding  = '0 6px';
+
+  const input = document.createElement('input');
+  input.type  = 'text';
+  input.value = current;
+  input.style.cssText = `
+    width:100%; padding:4px 7px;
+    border:1.5px solid #4285f4; border-radius:6px;
+    font-size:12px; font-family:inherit; outline:none;
+    box-sizing:border-box; background:#fff;
+  `;
+
+  async function commit() {
+    const val = input.value.trim();
+    if (val === current) { renderTable(searchInput.value); return; }
+    units[rowIdx].pcSet = val;
+    renderTable(searchInput.value);
+    await fetch('/api/unit/updatetag', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ unitId: units[rowIdx].id, tag: val }),
+    });
+  }
+
+  input.addEventListener('blur',    () => setTimeout(commit, 100));
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter')  input.blur();
+    if (e.key === 'Escape') renderTable(searchInput.value);
+  });
+
+  td.appendChild(input);
+  input.focus(); input.select();
+}
+
+// ── Inline location edit (building / room) ────────────────────────────────────
+function openInlineLocation(td, rowIdx, col) {
+  td.innerHTML  = '';
+  td.style.overflow = 'visible';
+  td.style.padding  = '0 4px';
+  td.classList.add('editing');
+
+  const input = document.createElement('input');
+  input.type        = 'text';
+  input.value       = units[rowIdx][col] || '';
+  input.placeholder = 'Search or create...';
+  input.style.cssText = `
+    width:100%; padding:4px 7px;
+    border:1.5px solid #4285f4; border-radius:6px;
+    font-size:12px; font-family:inherit; outline:none;
+    box-sizing:border-box; background:#fff; display:block;
+  `;
+
+  const hint = document.createElement('div');
+  hint.style.cssText = 'font-size:10px;color:#4285f4;padding:2px 4px;display:none;';
+  hint.textContent   = `Will be created as new ${col}`;
+
+  const list = document.createElement('div');
+  list.style.cssText = `
+    position:fixed; background:#fff; border:1px solid #ddd; border-radius:8px;
+    box-shadow:0 4px 12px rgba(0,0,0,.12); z-index:10000;
+    display:none; overflow:hidden; max-height:160px; overflow-y:auto;
+  `;
+  document.body.appendChild(list);
+
+  let chosen   = null;
+  let debounce = null;
+
+  function positionList() {
+    const r = input.getBoundingClientRect();
+    list.style.top   = (r.bottom + 2) + 'px';
+    list.style.left  = r.left + 'px';
+    list.style.width = Math.max(r.width, 140) + 'px';
+  }
+
+  async function fetchAndRender(q) {
+    try {
+      const res   = await fetch(`/api/unitsearch/available/${col}?q=${encodeURIComponent(q)}`);
+      const items = await res.json();
+      list.innerHTML = '';
+      if (items.length === 0) {
+        list.style.display = 'none';
+        hint.style.display = q ? 'block' : 'none';
+      } else {
+        hint.style.display = 'none';
+        items.forEach(item => {
+          const opt = document.createElement('div');
+          opt.textContent   = item.tag;
+          opt.style.cssText = 'padding:7px 10px;font-size:12px;cursor:pointer;color:#222;transition:background .1s;';
+          opt.addEventListener('mouseenter', () => opt.style.background = '#f0f5ff');
+          opt.addEventListener('mouseleave', () => opt.style.background = '');
+          opt.addEventListener('mousedown', e => {
+            e.preventDefault();
+            chosen = item; input.value = item.tag;
+            hint.style.display = 'none'; list.style.display = 'none';
+          });
+          list.appendChild(opt);
+        });
+        positionList(); list.style.display = 'block';
+      }
+    } catch { list.style.display = 'none'; }
+  }
+
+  async function commit() {
+    const typed = input.value.trim();
+    list.remove();
+    if (!typed) { renderTable(searchInput.value); return; }
+    const res = await fetch('/api/unit/updatelocation', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        unitId: units[rowIdx].id, column: col,
+        existingId: chosen ? chosen.id : null,
+        newName:    chosen ? null       : typed,
+      }),
+    });
+    if (!res.ok) alert(`Failed to update ${col}.`);
+    await loadUnits();
+  }
+
+  input.addEventListener('focus',   () => fetchAndRender(input.value));
+  input.addEventListener('input',   () => {
+    chosen = null;
+    clearTimeout(debounce);
+    debounce = setTimeout(() => fetchAndRender(input.value), 200);
+  });
+  input.addEventListener('blur',    () => setTimeout(commit, 160));
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter')  input.blur();
+    if (e.key === 'Escape') { list.remove(); renderTable(searchInput.value); }
+  });
+
+  td.appendChild(input);
+  td.appendChild(hint);
+  input.focus(); input.select();
+  fetchAndRender(input.value);
+}
+
+// ── Pull out ──────────────────────────────────────────────────────────────────
+function doPullOut(rowIdx, col) {
+  showConfirm('Pull out this item?', async () => {
+    const itemId = colItemId(units[rowIdx], col);
+    const res = await fetch('/api/unit/pullout', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ unitId: units[rowIdx].id, column: col, itemId }),
+    });
+    if (!res.ok) { alert('Failed to pull out item.'); return; }
+    await loadUnits();
+  });
 }
 
 // ── Render ────────────────────────────────────────────────────────────────────
@@ -227,49 +479,67 @@ function renderTable(filter = '') {
     if (q && !matches) return;
 
     const tr = document.createElement('tr');
-    tr.dataset.unitId  = row.id;
-    tr.dataset.rowIdx  = rowIdx;
+    tr.dataset.unitId = row.id;
+    tr.dataset.rowIdx = rowIdx;
+    if (rowHasDefect(row)) tr.style.background = '#fff8f8';
 
+    // ── Trash cell (always first, visible only in pull-out mode) ─────────────
+    tr.appendChild(makeTrashCell(rowIdx));
+
+    // ── Data columns ─────────────────────────────────────────────────────────
     COLUMNS.forEach(col => {
       const td = document.createElement('td');
       td.dataset.col    = col;
       td.dataset.rowIdx = rowIdx;
 
       const locked = LOCKED_COLS.includes(col);
-      const pulled  = !locked && isPulledOut(rowIdx, col);
-      const hasVal  = !!(row[col]);
+      const hasVal = !!(row[col]);
 
-      // Status column — always render dropdown regardless of value
       if (col === 'status') {
         td.style.overflow = 'visible';
-        td.appendChild(makeStatusDropdown(rowIdx, row[col]));
+        td.appendChild(makeStatusCell(rowIdx));
 
-      } else if (!locked && (pulled || !hasVal)) {
-        td.classList.add('empty-cell');
-        if (pulled) td.classList.add('pulled-out');
-        td.appendChild(makePlusIcon(rowIdx, col));
-
-      } else {
-        if (col === 'pcSet') {
-          td.textContent      = row[col];
-          td.style.fontWeight = '500';
-        } else if (col === 'room' || col === 'building') {
-          td.textContent = row[col];
-        } else {
-          td.appendChild(makeCellContent(row[col], colStatus(row, col)));
+      } else if (col === 'pcSet') {
+        td.textContent      = row[col] || '–';
+        td.style.fontWeight = '500';
+        if (!row[col]) td.style.color = '#ccc';
+        if (editMode) {
+          td.classList.add('draggable'); td.style.cursor = 'pointer';
+          td.addEventListener('click', () => openEditTag(rowIdx, td));
         }
 
-        if (!locked) {
-          if (editMode) {
-            td.setAttribute('draggable', 'true');
-            td.classList.add('draggable');
-            td.addEventListener('click', () => openEditCell(td, rowIdx, col));
-            td.addEventListener('mousedown', () => { td.style.cursor = ''; });
-            td.addEventListener('mouseup',   () => { td.style.cursor = ''; });
-          } else if (pulloutMode) {
-            td.classList.add('pullout-mode');
-            td.addEventListener('click', () => doPullOut(rowIdx, col));
-          }
+      } else if (col === 'room' || col === 'building') {
+        td.textContent = row[col] || '–';
+        if (!row[col]) td.style.color = '#ccc';
+        if (editMode) {
+          td.classList.add('draggable'); td.style.cursor = 'pointer';
+          td.addEventListener('click', () => openInlineLocation(td, rowIdx, col));
+        }
+
+      } else if (!locked && !hasVal) {
+        // Empty peripheral cell
+        td.classList.add('empty-cell');
+        td.textContent = '–';
+        td.style.color = '#ccc';
+        if (pulloutMode) {
+          td.textContent = '';
+          const plus = makePlusIcon();
+          plus.addEventListener('click', e => {
+            e.stopPropagation();
+            openInlineSearch(td, rowIdx, col, false);
+          });
+          td.appendChild(plus);
+        }
+
+      } else if (!locked) {
+        // Filled peripheral cell
+        td.appendChild(makeCellContent(row[col], colStatus(row, col)));
+        if (editMode) {
+          td.classList.add('draggable'); td.style.cursor = 'pointer';
+          td.addEventListener('click', () => openInlineSearch(td, rowIdx, col, true));
+        } else if (pulloutMode) {
+          td.classList.add('pullout-mode');
+          td.addEventListener('click', () => doPullOut(rowIdx, col));
         }
       }
 
@@ -280,252 +550,23 @@ function renderTable(filter = '') {
   });
 }
 
-// ── Inline edit ───────────────────────────────────────────────────────────────
-function openEditCell(td, rowIdx, col) {
-  if (activeCell && activeCell.td !== td) closeEditCell(false);
-
-  activeCell = { td, rowIdx, col, dropdown: null };
-  const currentVal = units[rowIdx][col] || '';
-
-  td.classList.add('editing');
-  td.classList.remove('draggable', 'empty-cell', 'pulled-out');
-  td.innerHTML = '';
-  td.style.color = '';
-
-  const wrapper = document.createElement('div');
-  wrapper.style.cssText = 'position:relative; width:100%;';
-
-  const input = document.createElement('input');
-  input.type  = 'text';
-  input.value = currentVal;
-  input.style.cssText = `
-    width:100%; padding:4px 7px;
-    border:1.5px solid #4285f4; border-radius:6px;
-    font-size:12px; font-family:inherit; outline:none;
-    box-sizing:border-box; background:#fff; display:block;
-  `;
-
-  const dropdown = document.createElement('div');
-  dropdown.style.cssText = `
-    position:fixed; min-width:160px; background:#fff;
-    border:1px solid #ddd; border-radius:8px;
-    box-shadow:0 4px 12px rgba(0,0,0,.12);
-    z-index:9999; display:none; overflow:hidden;
-  `;
-  document.body.appendChild(dropdown);
-  activeCell.dropdown = dropdown;
-
-  function positionDropdown() {
-    const r = input.getBoundingClientRect();
-    dropdown.style.top   = (r.bottom + 4) + 'px';
-    dropdown.style.left  = r.left + 'px';
-    dropdown.style.width = r.width + 'px';
-  }
-
-  const dropLabel = document.createElement('div');
-  dropLabel.textContent = 'Unused items';
-  dropLabel.style.cssText =
-    'font-size:10px;color:#888;padding:6px 10px 4px;border-bottom:1px solid #f0f0f0;white-space:nowrap;';
-  dropdown.appendChild(dropLabel);
-
-  function getUnusedPool(col) {
-    const assigned = new Set(units.map(u => u[col]).filter(Boolean));
-    const pool = [];
-    Object.entries(pulledOut).forEach(([key, val]) => {
-      const [, c] = key.split(':');
-      if (c === col && val && !assigned.has(val)) pool.push(val);
-    });
-    return pool;
-  }
-
-  function updateSuggestions(query) {
-    dropdown.querySelectorAll('.sugg-item').forEach(el => el.remove());
-    const pool = getUnusedPool(col).filter(item =>
-      item.toLowerCase().includes(query.toLowerCase())
-    );
-
-    if (pool.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'sugg-item';
-      empty.textContent = 'No unused items';
-      empty.style.cssText = 'font-size:11px;color:#bbb;padding:8px 10px;white-space:nowrap;';
-      dropdown.appendChild(empty);
-    } else {
-      pool.forEach(item => {
-        const opt = document.createElement('div');
-        opt.className   = 'sugg-item';
-        opt.textContent = item;
-        opt.style.cssText =
-          'font-size:12px;padding:7px 10px;cursor:pointer;color:#222;white-space:nowrap;transition:background .1s;';
-        opt.addEventListener('mouseenter', () => opt.style.background = '#f0f5ff');
-        opt.addEventListener('mouseleave', () => opt.style.background = '');
-        opt.addEventListener('mousedown', e => {
-          e.preventDefault();
-          commitValue(item, rowIdx, col);
-        });
-        dropdown.appendChild(opt);
-      });
-    }
-    positionDropdown();
-    dropdown.style.display = 'block';
-  }
-
-  input.addEventListener('input',   () => updateSuggestions(input.value));
-  input.addEventListener('focus',   () => updateSuggestions(input.value));
-  input.addEventListener('blur',    () => setTimeout(() => closeEditCell(false), 150));
-  input.addEventListener('keydown', e => {
-    if (e.key === 'Escape') closeEditCell(false);
-    if (e.key === 'Enter')  closeEditCell(false);
-  });
-
-  wrapper.appendChild(input);
-  td.appendChild(wrapper);
-  input.focus();
-  input.select();
-  updateSuggestions(currentVal);
-}
-
-function commitValue(value, rowIdx, col) {
-  const trimmed = value.trim();
-  units[rowIdx][col] = trimmed;
-  if (trimmed) delete pulledOut[`${rowIdx}:${col}`];
-  if (activeCell && activeCell.dropdown) activeCell.dropdown.remove();
-  activeCell = null;
-  renderTable(searchInput.value);
-}
-
-function closeEditCell(save) {
-  if (!activeCell) return;
-  const { td, rowIdx, col, dropdown: dd } = activeCell;
-  if (save) {
-    const input = td.querySelector('input');
-    if (input) {
-      const trimmed = input.value.trim();
-      units[rowIdx][col] = trimmed;
-      if (trimmed) delete pulledOut[`${rowIdx}:${col}`];
-    }
-  }
-  if (dd) dd.remove();
-  activeCell = null;
-  renderTable(searchInput.value);
-}
-
-// ── Pull out ──────────────────────────────────────────────────────────────────
-function doPullOut(rowIdx, col) {
-  showConfirm('Pull out?', async () => {
-    pulledOut[`${rowIdx}:${col}`] = units[rowIdx][col];
-    units[rowIdx][col] = '';
-    renderTable(searchInput.value);
-
-    const unitId = units[rowIdx].id;
-    await fetch('/api/unit/pullout', {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ unitId, column: col }),
-    });
-  });
-}
-
-// ── Drag-and-drop swap ────────────────────────────────────────────────────────
-let dragSrc      = null;
-let dragSrcIdx   = null;
-let dragColName  = null;
-
-const table = document.querySelector('table.units');
-
-table.addEventListener('dragstart', e => {
-  const td = e.target.closest('td');
-  if (!td || !editMode) return;
-  dragSrc     = td;
-  dragSrcIdx  = parseInt(td.dataset.rowIdx);
-  dragColName = td.dataset.col;
-  td.classList.add('dragging');
-  document.body.style.cursor = 'grabbing';
-});
-
-table.addEventListener('dragend', e => {
-  const td = e.target.closest('td');
-  if (td) td.classList.remove('dragging');
-  table.querySelectorAll('td').forEach(c => c.classList.remove('drag-over'));
-  document.body.style.cursor = '';
-});
-
-table.addEventListener('dragover', e => {
-  e.preventDefault();
-  const td = e.target.closest('td');
-  if (!td || !editMode || td === dragSrc) return;
-  if (td.dataset.col !== dragColName) return;
-  table.querySelectorAll('td').forEach(c => c.classList.remove('drag-over'));
-  td.classList.add('drag-over');
-});
-
-table.addEventListener('drop', e => {
-  e.preventDefault();
-  const td = e.target.closest('td');
-  if (!td || !editMode || td === dragSrc) return;
-  if (td.dataset.col !== dragColName) return;
-
-  const destIdx = parseInt(td.dataset.rowIdx);
-  const col     = dragColName;
-
-  showConfirm('Swap these values?', async () => {
-    const tmp              = units[dragSrcIdx][col];
-    units[dragSrcIdx][col] = units[destIdx][col];
-    units[destIdx][col]    = tmp;
-
-    const statusKey = col + 'Status';
-    const tmpS                   = units[dragSrcIdx][statusKey];
-    units[dragSrcIdx][statusKey] = units[destIdx][statusKey];
-    units[destIdx][statusKey]    = tmpS;
-
-    table.querySelectorAll('td').forEach(c => c.classList.remove('drag-over'));
-    renderTable(searchInput.value);
-
-    await fetch('/api/unit/swap', {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({
-        unitAId: units[dragSrcIdx].id,
-        unitBId: units[destIdx].id,
-        column:  col,
-      }),
-    });
-  });
-});
-
 // ── Mode toggles ──────────────────────────────────────────────────────────────
 editGridBtn.addEventListener('click', () => {
   editMode = !editMode;
-  if (editMode) {
-    pulloutMode = false;
-    pullOutBtn.classList.remove('active-edit');
-  }
+  if (editMode) { pulloutMode = false; pullOutBtn.classList.remove('active-edit'); }
   editGridBtn.classList.toggle('active-edit', editMode);
-  if (!editMode && activeCell) closeEditCell(false);
   renderTable(searchInput.value);
 });
 
 pullOutBtn.addEventListener('click', () => {
   pulloutMode = !pulloutMode;
-  if (pulloutMode) {
-    editMode = false;
-    editGridBtn.classList.remove('active-edit');
-    if (activeCell) closeEditCell(false);
-  }
+  if (pulloutMode) { editMode = false; editGridBtn.classList.remove('active-edit'); }
   pullOutBtn.classList.toggle('active-edit', pulloutMode);
   renderTable(searchInput.value);
 });
 
 // ── Search ────────────────────────────────────────────────────────────────────
-searchInput.addEventListener('input', () => {
-  if (activeCell) closeEditCell(false);
-  renderTable(searchInput.value);
-});
-
-// ── Click outside ─────────────────────────────────────────────────────────────
-document.addEventListener('click', e => {
-  if (activeCell && !activeCell.td.contains(e.target)) closeEditCell(false);
-});
+searchInput.addEventListener('input', () => renderTable(searchInput.value));
 
 // ── Confirm dialog ────────────────────────────────────────────────────────────
 const confirmOverlay = document.getElementById('confirm-overlay');
@@ -534,31 +575,27 @@ const confirmYes     = document.getElementById('confirm-yes');
 
 function showConfirm(message, onConfirm) {
   document.getElementById('confirm-message').textContent = message;
-
   const cleanup = () => {
     confirmOverlay.classList.remove('active');
     confirmYes.removeEventListener('click', onYes);
     confirmNo.removeEventListener('click', onNo);
     confirmOverlay.removeEventListener('click', onOutside);
   };
-
   const onYes     = () => { cleanup(); onConfirm(); };
   const onNo      = () => cleanup();
   const onOutside = e => { if (e.target === confirmOverlay) cleanup(); };
-
   confirmYes.addEventListener('click', onYes);
   confirmNo.addEventListener('click', onNo);
   confirmOverlay.addEventListener('click', onOutside);
   confirmOverlay.classList.add('active');
 }
 
-// ── Load units from API ───────────────────────────────────────────────────────
+// ── Load ──────────────────────────────────────────────────────────────────────
 async function loadUnits() {
   const response = await fetch('/api/unit/list');
   const data     = await response.json();
   units          = data.map(apiRowToUnit);
-  renderTable();
+  renderTable(searchInput.value);
 }
 
-// ── Init ──────────────────────────────────────────────────────────────────────
 loadUnits();

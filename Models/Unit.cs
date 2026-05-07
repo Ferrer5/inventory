@@ -7,7 +7,7 @@ public partial class Unit
 {
     public int Id { get; set; }
 
-    public string? Tags { get; set; }
+    public string? Tag { get; set; }
 
     public int? MonitorId { get; set; }
 

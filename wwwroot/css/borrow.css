@@ -11,26 +11,45 @@ body {
   font-family: sans-serif;
 }
 
-header {
-  height: 53px;
-  width: 100%;
+#header .left img {
+  height: 50px;
+  width: 50px;
+  padding: 2px;
+}
+
+
+#header {
   display: flex;
-  background: #282828;
-  color: white;
-  align-items: center;
   justify-content: space-between;
-  padding: 5px 14px;
+  background-image: url("/Img/waves_bw.png");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  width: 100%;
+  margin: 0px;
+  position: fixed;
+  overflow: hidden;
+  z-index: 1000;
 }
 
-.left {
+#header .left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  padding: 2px 24px;
+  margin: 0;
+  gap: 16px;
 }
-
-h1 {
-  font-size: clamp(13px, 2vw, 22px);
-  font-family: sans-serif;
+#header p {
+  font-family: var(--font);
+  letter-spacing: .8px;
+  font-size: 32px;
+  color: white;
+  text-shadow:
+    -1px -1px 0 black,
+     1px -1px 0 black,
+    -1px  1px 0 black,
+     1px  1px 0 black;
+     margin:0;
 }
 
 .main {
@@ -82,7 +101,7 @@ h1 {
   min-width: 0;
   border: 1px solid #DFDFDF;
   border-radius: 16px;
-  margin: 16px;
+  margin: 43px 16px 0 8px;
 }
 
 .tab-bar {

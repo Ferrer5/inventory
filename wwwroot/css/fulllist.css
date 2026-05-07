@@ -9,7 +9,7 @@
   --gap3:32px;
   --gap4:128px;
   --select:none;
-}
+}  
 
 *::-webkit-scrollbar {
   width: 0;
@@ -181,7 +181,7 @@ p {
 .search-icon{
 height:18px; 
 width:18px; 
-padding-left:14px;
+padding-left:8px;
 }
 
 
@@ -214,6 +214,17 @@ padding-left:14px;
   font-weight:100;
   color:white;
   height:38px;
+}
+
+.MCHleft .search-wrapper {
+  border:1px solid #E3E3E3;
+  border-radius:18px;
+  margin:16px;
+  height:38px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  gap: 8px; 
 }
 
 

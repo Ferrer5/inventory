@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace inventoryweb.Models;
 
-public partial class Monitor
+public partial class Monitor : IHasStatus
 {
     public int Id { get; set; }
 
