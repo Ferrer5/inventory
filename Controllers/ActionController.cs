@@ -39,19 +39,25 @@ public class ActionController : ControllerBase
         string? periColumn = null;
 
         using (var colCmd = new MySqlCommand($@"
-            SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'units'
+            SELECT COLUMN_NAME
+            FROM INFORMATION_SCHEMA.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE()
+            AND TABLE_NAME = 'units'
             AND COLUMN_NAME IN ({inList})
-            LIMIT 1", connection))
+            LIMIT 1
+        ", connection))
         {
             directColumn = (await colCmd.ExecuteScalarAsync())?.ToString();
         }
 
         using (var colCmd = new MySqlCommand($@"
-            SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'peripernalia'
+            SELECT COLUMN_NAME
+            FROM INFORMATION_SCHEMA.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE()
+            AND TABLE_NAME = 'peripernalia'
             AND COLUMN_NAME IN ({inList})
-            LIMIT 1", connection))
+            LIMIT 1
+        ", connection))
         {
             periColumn = (await colCmd.ExecuteScalarAsync())?.ToString();
         }
@@ -121,8 +127,11 @@ public class ActionController : ControllerBase
         await connection.OpenAsync();
 
         var typeCheck = new MySqlCommand(
-            "SELECT COUNT(*) FROM type_peri WHERE type = @type", connection);
+            "SELECT COUNT(*) FROM type_peri WHERE type = @type",
+            connection);
+
         typeCheck.Parameters.AddWithValue("@type", normalizedType);
+
         var exists = Convert.ToInt32(await typeCheck.ExecuteScalarAsync());
 
         if (exists == 0) return BadRequest("Unknown type");
@@ -139,6 +148,7 @@ public class ActionController : ControllerBase
                     $"UPDATE units SET `{EscapeIdentifier(directColumn)}` = NULL WHERE `{EscapeIdentifier(directColumn)}` = @id",
                     connection, (MySqlTransaction)transaction);
                 detachCmd.Parameters.AddWithValue("@id", id);
+
                 await detachCmd.ExecuteNonQueryAsync();
 
                 await LogActivity(connection, (MySqlTransaction)transaction,
@@ -151,6 +161,7 @@ public class ActionController : ControllerBase
                     $"UPDATE peripernalia SET `{EscapeIdentifier(periColumn)}` = NULL WHERE `{EscapeIdentifier(periColumn)}` = @id",
                     connection, (MySqlTransaction)transaction);
                 detachCmd.Parameters.AddWithValue("@id", id);
+
                 await detachCmd.ExecuteNonQueryAsync();
 
                 await LogActivity(connection, (MySqlTransaction)transaction,
@@ -188,7 +199,10 @@ public class ActionController : ControllerBase
     // ─────────────────────────────
 
     [HttpPut("edit/{type}/{id}")]
-    public async Task<IActionResult> EditItem(string type, int id, [FromBody] EditItemDto dto)
+    public async Task<IActionResult> EditItem(
+        string type,
+        int id,
+        [FromBody] EditItemDto dto)
     {
         var normalizedType = type.ToLower();
 

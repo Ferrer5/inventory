@@ -56,6 +56,8 @@ app.UseExceptionHandler(errorApp =>
     });
 });
 
+
+
 app.UseAuthorization();
 
 app.MapStaticAssets();

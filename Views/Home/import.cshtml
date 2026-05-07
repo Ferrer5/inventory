@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="icon" type="png" src="~/img/logo1.png">
+
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="~/css/import.css">
+
+  <title>Import CSV</title>
+</head>
+
+<body>
+
+  <!-- HEADER -->
+  <div id="header">
+    <div class="left">
+      <img src="~/img/logo1.png" alt="School Logo">
+      <p>Grid-Optimized Asset Tracking & Equipment Distribution</p>
+    </div>
+
+    <div class="right">
+      <img src="https://cdn-icons-png.flaticon.com/512/3239/3239948.png"
+           alt="calendar">
+    </div>
+  </div>
+
+  <div id="container">
+
+    <!-- SIDEBAR -->
+    <div id="background-sidebar">
+
+      <nav class="sidebar">
+
+        <div class="nav-btn">
+          <img src="https://cdn-icons-png.flaticon.com/512/1828/1828765.png"
+               onclick="window.location.href='/Home/dashboard'">
+        </div>
+
+        <div class="nav-btn">
+          <img src="https://cdn-icons-png.flaticon.com/512/9741/9741124.png"
+               onclick="window.location.href='/Home/fulllist'">
+        </div>
+
+        <div class="nav-btn">
+          <img src="https://cdn-icons-png.flaticon.com/512/3576/3576777.png"
+               onclick="window.location.href='/Home/unit'">
+        </div>
+
+        <div class="nav-btn">
+          <img src="https://cdn-icons-png.flaticon.com/512/16989/16989698.png"
+               onclick="window.location.href='/Home/borrow'">
+        </div>
+
+        <div class="nav-btn active-nav">
+          <img src="https://cdn-icons-png.flaticon.com/512/16633/16633705.png"
+               onclick="window.location.href='/Home/import'">
+        </div>
+
+      </nav>
+
+    </div>
+
+    <!-- MAIN -->
+    <div id="gap">
+
+      <div class="content">
+
+        <!-- TOP BAR -->
+        <div class="top-bar">
+
+          <input type="file"
+                 id="csvFile"
+                 accept=".csv"
+                 hidden>
+
+          <button id="uploadBtn">
+            Upload CSV
+          </button>
+
+        </div>
+
+        <!-- TABLE -->
+        <div class="table-wrap">
+
+          <table class="units">
+
+            <thead>
+              <tr>
+                <th>Tag</th>
+                <th>Type</th>
+                <th>Serial No.</th>
+                <th>Status</th>
+                <th>Building</th>
+                <th>Room</th>
+                <th>From</th>
+              </tr>
+            </thead>
+
+            <tbody id="tableBody">
+            </tbody>
+
+          </table>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+  <script>
+
+    document.getElementById("uploadBtn").addEventListener("click", () => {
+
+      document.getElementById("csvFile").click();
+
+    });
+
+    document.getElementById("csvFile").addEventListener("change", async function () {
+
+      const file = this.files[0];
+
+      if (!file)
+        return;
+
+      // DISPLAY CSV
+      const reader = new FileReader();
+
+      reader.onload = function (e) {
+
+        const text = e.target.result;
+
+        const rows = text.split("\n");
+
+        const tbody = document.getElementById("tableBody");
+
+        tbody.innerHTML = "";
+
+        for (let i = 1; i < rows.length; i++) {
+
+          if (!rows[i].trim())
+            continue;
+
+          const cols = rows[i].split(",");
+
+          const tr = document.createElement("tr");
+
+          tr.innerHTML = `
+            <td>${cols[0] || ""}</td>
+            <td>${cols[1] || ""}</td>
+            <td>${cols[2] || ""}</td>
+            <td>${cols[3] || ""}</td>
+            <td>${cols[4] || ""}</td>
+            <td>${cols[5] || ""}</td>
+            <td>${cols[6] || ""}</td>
+          `;
+
+          tbody.appendChild(tr);
+        }
+
+      };
+
+      reader.readAsText(file);
+
+      // SEND TO API
+      const formData = new FormData();
+
+      formData.append("file", file);
+
+      try {
+
+        const response = await fetch("/api/import/upload", {
+          method: "POST",
+          body: formData
+        });
+
+        const result = await response.json();
+
+        console.log(result);
+
+        alert("CSV uploaded successfully!");
+
+      } catch (error) {
+
+        console.error(error);
+
+        alert("Upload failed.");
+
+      }
+
+    });
+
+  </script>
+
+</body>
+</html>

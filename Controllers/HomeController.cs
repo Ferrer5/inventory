@@ -24,5 +24,10 @@ namespace inventoryweb.Controllers
         {
             return View("borrow");
         }
+
+        public IActionResult import()
+        {
+            return View("import");
+        }
     }
 }

@@ -20,7 +20,7 @@ select:focus {
   outline: none;
 }
 
-*/*::-webkit-scrollbar {
+/*::-webkit-scrollbar {
   width: 0;
   height: 0;
 }/*
@@ -61,11 +61,7 @@ p {
   gap: 16px;
 }
 
-#header .right {
-  display: flex;
-  align-items: center;
-  padding: 6.5px 24px;
-}
+
 
 #header p {
   font-family: var(--font);

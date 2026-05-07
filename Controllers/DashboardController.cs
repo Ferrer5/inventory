@@ -376,5 +376,29 @@ public IActionResult TestBorrowList()
     while (reader.Read()) cols.Add(reader["Field"].ToString() ?? "");
     return Json(cols);
 }
+
+[HttpGet]
+public IActionResult TestActivityLog()
+{
+    var results = new Dictionary<string, object>();
+
+    using var conn = new MySqlConnection(_connectionString);
+    conn.Open();
+
+    try
+    {
+        using var cmd = new MySqlCommand("DESCRIBE activity_log", conn);
+        var cols = new List<string>();
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read()) cols.Add(reader["Field"].ToString() ?? "");
+        results["columns"] = cols;
+    }
+    catch (Exception ex)
+    {
+        results["error"] = ex.Message;
+    }
+
+    return Json(results);
+}
     }
 }
