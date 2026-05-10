@@ -38,11 +38,10 @@ namespace inventoryweb.Controllers
                 new MySqlConnection(connectionString);
 
             await connection.OpenAsync();
-
-            while (!reader.EndOfStream)
+            
+            string? line;
+            while ((line = await reader.ReadLineAsync()) != null)
             {
-                var line = await reader.ReadLineAsync();
-
                 if (string.IsNullOrWhiteSpace(line))
                     continue;
 

@@ -118,53 +118,51 @@ namespace inventoryweb.Controllers
             }
         }
 
-        [HttpGet("borrowed/{studentId}")]
-        public async Task<IActionResult> GetBorrowed(int studentId)
+         [HttpGet("borrowed/{studentId}")]
+public async Task<IActionResult> GetBorrowed(int studentId)
+{
+    try
+    {
+        using var connection = new MySqlConnection(_connStr);
+        await connection.OpenAsync();
+
+        var query = new MySqlCommand(@"
+            SELECT b.id, bl.display_name, b.quantity, b.datecreated, b.duedate, bs.sts as status, bl.pic 
+            FROM borrow b 
+            LEFT JOIN borrowlist bl ON b.item_id = bl.id 
+            LEFT JOIN bstatus bs ON b.borrowstatus = bs.id 
+            WHERE b.studentid = @sid AND b.borrowstatus IN (1, 5)
+            ORDER BY b.datecreated DESC", connection);
+        query.Parameters.AddWithValue("@sid", studentId);
+
+        var items = new List<object>();
+        using var reader = await query.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
         {
-            try
+            string? picBase64 = null;
+            if (!reader.IsDBNull(reader.GetOrdinal("pic")))
             {
-                using var connection = new MySqlConnection(_connStr);
-                await connection.OpenAsync();
-
-                var query = new MySqlCommand(@"
-                    SELECT b.id, COALESCE(bl.display_name, bl.name) AS name, b.quantity, 
-                           b.datecreated, b.duedate, r.id as record_id, bs.sts AS status, bl.pic 
-                    FROM borrow b 
-                    LEFT JOIN borrowlist bl ON b.item_id = bl.id 
-                    LEFT JOIN bstatus bs ON b.borrowstatus = bs.id 
-                    WHERE b.studentid = @sid AND b.borrowstatus = 1 
-                    ORDER BY b.datecreated DESC", connection);
-                query.Parameters.AddWithValue("@sid", studentId);
-
-                var items = new List<object>();
-                using var reader = await query.ExecuteReaderAsync();
-                while (await reader.ReadAsync())
-                {
-                    string? picBase64 = null;
-                    if (!reader.IsDBNull(reader.GetOrdinal("pic")))
-                    {
-                        byte[] picBytes = (byte[])reader["pic"];
-                        picBase64 = Convert.ToBase64String(picBytes);
-                    }
-                    items.Add(new
-                    {
-                        id       = reader["id"],
-                        name     = reader["display_name"],
-                        quantity = reader["quantity"],
-                        date     = reader["datecreated"],
-                        status   = reader["status"],
-                        deadline = reader["duedate"],
-                        record_id = reader["record_id"] == DBNull.Value ? null : (object)reader["record_id"],
-                        pic      = picBase64
-                    });
-                }
-                return Ok(items);
+                byte[] picBytes = (byte[])reader["pic"];
+                picBase64 = Convert.ToBase64String(picBytes);
             }
-            catch (Exception ex)
+            items.Add(new
             {
-                return StatusCode(500, new { message = "Error: " + ex.Message });
-            }
+                id = reader["id"],
+                name = reader["display_name"],
+                quantity = reader["quantity"],
+                date = reader["datecreated"],
+                status = reader["status"],
+                deadline = reader["duedate"],
+                pic = picBase64
+            });
         }
+        return Ok(items);
+    }
+    catch (Exception ex)
+    {
+        return StatusCode(500, new { message = "Error: " + ex.Message });
+    }
+}
 
         [HttpGet("reserved/{studentId}")]
         public async Task<IActionResult> GetReserved(int studentId)
@@ -214,53 +212,60 @@ namespace inventoryweb.Controllers
             }
         }
 
-        [HttpGet("returned/{studentId}")]
-        public async Task<IActionResult> GetReturned(int studentId)
+         [HttpGet("returned/{studentId}")]
+public async Task<IActionResult> GetReturned(int studentId)
+{
+    try
+    {
+        using var connection = new MySqlConnection(_connStr);
+        await connection.OpenAsync();
+
+        // Join record to get actual return date
+        var query = new MySqlCommand(@"
+            SELECT b.id, bl.display_name, b.quantity, b.datecreated, b.duedate, 
+                   bs.sts as status, bl.pic, r.datereturned
+            FROM borrow b 
+            LEFT JOIN borrowlist bl ON b.item_id = bl.id 
+            LEFT JOIN bstatus bs ON b.borrowstatus = bs.id 
+            LEFT JOIN record r ON r.borrowid = b.id
+            WHERE b.studentid = @sid AND b.borrowstatus = 2
+            ORDER BY b.datecreated DESC", connection);
+        query.Parameters.AddWithValue("@sid", studentId);
+
+        var items = new List<object>();
+        using var reader = await query.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
         {
-            try
+            string? picBase64 = null;
+            if (!reader.IsDBNull(reader.GetOrdinal("pic")))
             {
-                using var connection = new MySqlConnection(_connStr);
-                await connection.OpenAsync();
-
-                var query = new MySqlCommand(@"
-                    SELECT b.id, COALESCE(bl.display_name, bl.name) AS name, b.quantity, 
-                           b.datecreated, b.duedate, r.id as record_id, bs.sts AS status, bl.pic 
-                    FROM borrow b 
-                    LEFT JOIN borrowlist bl ON b.item_id = bl.id 
-                    LEFT JOIN bstatus bs ON b.borrowstatus = bs.id 
-                    WHERE b.studentid = @sid AND b.borrowstatus = 2 
-                    ORDER BY b.datecreated DESC", connection);
-                query.Parameters.AddWithValue("@sid", studentId);
-
-                var items = new List<object>();
-                using var reader = await query.ExecuteReaderAsync();
-                while (await reader.ReadAsync())
-                {
-                    string? picBase64 = null;
-                    if (!reader.IsDBNull(reader.GetOrdinal("pic")))
-                    {
-                        byte[] picBytes = (byte[])reader["pic"];
-                        picBase64 = Convert.ToBase64String(picBytes);
-                    }
-                    items.Add(new
-                    {
-                        id       = reader["id"],
-                        name     = reader["display_name"],
-                        quantity = reader["quantity"],
-                        date     = reader["datecreated"],
-                        status   = reader["status"],
-                        deadline = reader["duedate"],
-                        record_id = reader["record_id"] == DBNull.Value ? null : (object)reader["record_id"],
-                        pic      = picBase64
-                    });
-                }
-                return Ok(items);
+                byte[] picBytes = (byte[])reader["pic"];
+                picBase64 = Convert.ToBase64String(picBytes);
             }
-            catch (Exception ex)
+
+            string? dateReturned = null;
+            if (!reader.IsDBNull(reader.GetOrdinal("datereturned")))
+                dateReturned = reader["datereturned"].ToString();
+
+            items.Add(new
             {
-                return StatusCode(500, new { message = "Error: " + ex.Message });
-            }
+                id = reader["id"],
+                name = reader["display_name"],
+                quantity = reader["quantity"],
+                date = reader["datecreated"],
+                status = reader["status"],
+                deadline = reader["duedate"],
+                datereturned = dateReturned,
+                pic = picBase64
+            });
         }
+        return Ok(items);
+    }
+    catch (Exception ex)
+    {
+        return StatusCode(500, new { message = "Error: " + ex.Message });
+    }
+}
 
         [HttpPost("borrow")]
         public async Task<IActionResult> CreateBorrow([FromBody] BorrowRequest request)

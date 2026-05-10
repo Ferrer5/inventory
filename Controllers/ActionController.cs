@@ -362,6 +362,32 @@ public class ActionController : ControllerBase
                 cmd.Parameters.AddWithValue("@locid", locId);
             }
 
+            // ── resolve locid from buildingId + roomId ──
+            if (dto.BuildingId.HasValue && dto.RoomId.HasValue)
+            {
+                var locCmd = new MySqlCommand(
+                    "SELECT id FROM loc WHERE buildingid = @bid AND roomid = @rid LIMIT 1",
+                    connection, (MySqlTransaction)transaction);
+                locCmd.Parameters.AddWithValue("@bid", dto.BuildingId.Value);
+                locCmd.Parameters.AddWithValue("@rid", dto.RoomId.Value);
+
+                var locId = await locCmd.ExecuteScalarAsync();
+
+                if (locId == null)
+                {
+                    var insertLoc = new MySqlCommand(
+                        "INSERT INTO loc (buildingid, roomid) VALUES (@bid, @rid)",
+                        connection, (MySqlTransaction)transaction);
+                    insertLoc.Parameters.AddWithValue("@bid", dto.BuildingId.Value);
+                    insertLoc.Parameters.AddWithValue("@rid", dto.RoomId.Value);
+                    await insertLoc.ExecuteNonQueryAsync();
+                    locId = insertLoc.LastInsertedId;
+                }
+
+                setClauses.Add("locid = @locid");
+                cmd.Parameters.AddWithValue("@locid", locId);
+            }
+
             if (setClauses.Count == 0)
                 return BadRequest("No fields to update");
 
