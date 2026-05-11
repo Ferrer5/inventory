@@ -75,13 +75,13 @@ namespace inventoryweb.Controllers
                 using var cmd =
                     new MySqlCommand(query, connection);
 
-                cmd.Parameters.AddWithValue("@tag", values[0].Trim());
-                cmd.Parameters.AddWithValue("@type", values[1].Trim());
-                cmd.Parameters.AddWithValue("@serial_no", values[2].Trim());
-                cmd.Parameters.AddWithValue("@status", values[3].Trim());
-                cmd.Parameters.AddWithValue("@building", values[4].Trim());
-                cmd.Parameters.AddWithValue("@room", values[5].Trim());
-                cmd.Parameters.AddWithValue("@from", values[6].Trim());
+                 cmd.Parameters.AddWithValue("@tag", values[0].Trim().Replace("\"", ""));
+cmd.Parameters.AddWithValue("@type", values[1].Trim().Replace("\"", ""));
+cmd.Parameters.AddWithValue("@serial_no", values[2].Trim().Replace("\"", ""));
+cmd.Parameters.AddWithValue("@status", values[3].Trim().Replace("\"", ""));
+cmd.Parameters.AddWithValue("@building", values[4].Trim().Replace("\"", ""));
+cmd.Parameters.AddWithValue("@room", values[5].Trim().Replace("\"", ""));
+cmd.Parameters.AddWithValue("@from", values[6].Trim().Replace("\"", ""));
 
                 await cmd.ExecuteNonQueryAsync();
             }
