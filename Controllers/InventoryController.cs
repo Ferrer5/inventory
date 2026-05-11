@@ -268,10 +268,9 @@ public class InventoryController : ControllerBase
                     id        INT(11)      NOT NULL AUTO_INCREMENT,
                     tag       VARCHAR(255) NULL DEFAULT NULL,
                     status_id INT(11)      NULL DEFAULT NULL,
-                    name      VARCHAR(255) NULL DEFAULT NULL,
+                    serialno  VARCHAR(255) NULL DEFAULT NULL,
                     locid     INT(11)      NULL DEFAULT NULL,
                     `from`    INT(11)      NULL DEFAULT NULL,
-                    serialno  VARCHAR(255) NULL DEFAULT NULL,
                     PRIMARY KEY (id),
                     CONSTRAINT `fk_{newType}_status`
                         FOREIGN KEY (status_id) REFERENCES status(id),

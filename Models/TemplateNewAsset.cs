@@ -11,7 +11,7 @@ public partial class TemplateNewAsset
 
     public int? StatusId { get; set; }
 
-    public string? Name { get; set; }
+    public string? Serialno { get; set; }
 
     public int? Locid { get; set; }
 

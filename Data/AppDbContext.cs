@@ -787,9 +787,9 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.Locid)
                 .HasColumnType("int(11)")
                 .HasColumnName("locid");
-            entity.Property(e => e.Name)
+            entity.Property(e => e.Serialno)
                 .HasMaxLength(255)
-                .HasColumnName("name");
+                .HasColumnName("serialno");
             entity.Property(e => e.StatusId)
                 .HasColumnType("int(11)")
                 .HasColumnName("status_id");

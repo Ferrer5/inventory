@@ -184,7 +184,7 @@ const select_item_box = document.getElementById("add-asset-select");
     let currentPage = 1;
     const rowsPerPage = 20;
     let activeSearch = "";
-    // Wire up the search input
+
     const searchInput = document.querySelector(".MCHleft input[name='find']");
     searchInput.addEventListener("input", () => {
         activeSearch = searchInput.value.trim().toLowerCase();
@@ -195,7 +195,7 @@ const select_item_box = document.getElementById("add-asset-select");
         const tbody = document.getElementById("table-body");
         tbody.innerHTML = "";
 
-        let filtered = allData;// ─── search state ─────────────────────────────────────────────────────────────
+        let filtered = allData;
 
         if (activeCategory !== "All") {
             filtered = filtered.filter(entry =>
@@ -209,17 +209,17 @@ const select_item_box = document.getElementById("add-asset-select");
             );
         }
 
-            if (activeSearch) {
-                filtered = filtered.filter(entry =>
-                    (entry.tag      ?? "").toLowerCase().includes(activeSearch) ||
-                    (entry.category ?? "").toLowerCase().includes(activeSearch) ||
-                    (entry.serial   ?? "").toLowerCase().includes(activeSearch) ||
-                    (entry.building ?? "").toLowerCase().includes(activeSearch) ||
-                    (entry.room     ?? "").toLowerCase().includes(activeSearch) ||
-                    (entry.from     ?? "").toLowerCase().includes(activeSearch) ||
-                    (entry.status   ?? "").toLowerCase().includes(activeSearch)
-                );
-            }
+        if (activeSearch) {
+            filtered = filtered.filter(entry =>
+                (entry.tag      ?? "").toLowerCase().includes(activeSearch) ||
+                (entry.category ?? "").toLowerCase().includes(activeSearch) ||
+                (entry.serial   ?? "").toLowerCase().includes(activeSearch) ||
+                (entry.building ?? "").toLowerCase().includes(activeSearch) ||
+                (entry.room     ?? "").toLowerCase().includes(activeSearch) ||
+                (entry.from     ?? "").toLowerCase().includes(activeSearch) ||
+                (entry.status   ?? "").toLowerCase().includes(activeSearch)
+            );
+        }
 
         const start = 0;
 
@@ -303,12 +303,15 @@ const select_item_box = document.getElementById("add-asset-select");
             .replace(/'/g, "&#039;");
     }
 
+    // ── FIX 1: blur revert bug fixed with mousedown flag
+    // ── FIX 2: allowNew support for "from" dropdown
     function initEditDropdown(modal, config) {
         const dropdown = modal.querySelector(`#${config.id}`);
         const input = dropdown.querySelector(".edit-dropdown-search");
         const hidden = dropdown.querySelector(".edit-dropdown-id");
         const options = dropdown.querySelector(".edit-dropdown-options");
         let selectedName = config.initialName ?? "";
+        let mouseDownOnOption = false;
 
         hidden.value = config.initialId ?? "";
         input.value = selectedName;
@@ -321,18 +324,31 @@ const select_item_box = document.getElementById("add-asset-select");
             );
 
             if (filtered.length === 0) {
-                options.innerHTML = '<div class="edit-dropdown-empty">No results</div>';
+                if (config.allowNew && filter.trim()) {
+                    // show "will be created" notice and set __new__ value
+                    const notice = document.createElement("div");
+                    notice.classList.add("edit-dropdown-empty");
+                    notice.textContent = `"${filter.trim()}" not found — will be created as new entry.`;
+                    options.appendChild(notice);
+                    hidden.value = `__new__${filter.trim()}`;
+                } else {
+                    options.innerHTML = '<div class="edit-dropdown-empty">No results</div>';
+                }
             }
 
             filtered.forEach(item => {
                 const option = document.createElement("div");
                 option.classList.add("edit-dropdown-option");
                 option.textContent = item.name;
+                option.addEventListener("mousedown", () => {
+                    mouseDownOnOption = true;
+                });
                 option.addEventListener("click", () => {
                     input.value = item.name;
                     selectedName = item.name;
                     hidden.value = item.id;
                     options.style.display = "none";
+                    mouseDownOnOption = false;
                 });
                 options.appendChild(option);
             });
@@ -347,86 +363,93 @@ const select_item_box = document.getElementById("add-asset-select");
         });
         input.addEventListener("blur", () => {
             setTimeout(() => {
-                if (!hidden.value) input.value = selectedName;
-                options.style.display = "none";
+                if (!mouseDownOnOption) {
+                    // only revert if no __new__ value was set
+                    if (!hidden.value || (!hidden.value.startsWith("__new__") && !parseInt(hidden.value))) {
+                        input.value = selectedName;
+                        hidden.value = config.initialId ?? "";
+                    }
+                    options.style.display = "none";
+                }
+                mouseDownOnOption = false;
             }, 150);
         });
     }
 
     async function openEditOverlay(entry) {
-    const existing = document.getElementById("edit-overlay");
-    if (existing) existing.remove();
+        const existing = document.getElementById("edit-overlay");
+        if (existing) existing.remove();
 
-    const optionsResponse = await fetch("/api/action/edit-options");
-    const editOptions = await optionsResponse.json();
+        const optionsResponse = await fetch("/api/action/edit-options");
+        const editOptions = await optionsResponse.json();
 
-    const modal = document.createElement("div");
-    modal.id = "edit-overlay";
-    modal.style.cssText = `
-        position:fixed; top:0; left:0; width:100%; height:100%;
-        background:rgba(0,0,0,0.3); display:flex;
-        justify-content:center; align-items:center; z-index:99;
-    `;
+        const modal = document.createElement("div");
+        modal.id = "edit-overlay";
+        modal.style.cssText = `
+            position:fixed; top:0; left:0; width:100%; height:100%;
+            background:rgba(0,0,0,0.3); display:flex;
+            justify-content:center; align-items:center; z-index:99;
+        `;
 
-    const isInUnit = entry.unit_no != null;
+        const isInUnit = entry.unit_no != null;
 
-    modal.innerHTML = `
-        <div style="background:white; border-radius:12px; width:420px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.15);">
-            <div style="background:#282828; padding:14px 16px; display:flex; justify-content:space-between; align-items:center;">
-                <span style="color:white; font-size:14px; font-weight:500;">Edit Item</span>
-                <button id="edit-close-btn" style="background:none; border:none; color:white; font-size:18px; cursor:pointer;">✕</button>
-            </div>
-            <div style="padding:20px; display:flex; flex-direction:column; gap:14px;">
-                <div>
-                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">Tag</p>
-                    <input id="edit-tag" class="add-asset-input" style="margin:0;" value="${escapeHtml(entry.tag)}">
+        modal.innerHTML = `
+            <div style="background:white; border-radius:12px; width:420px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.15);">
+                <div style="background:#282828; padding:14px 16px; display:flex; justify-content:space-between; align-items:center;">
+                    <span style="color:white; font-size:14px; font-weight:500;">Edit Item</span>
+                    <button id="edit-close-btn" style="background:none; border:none; color:white; font-size:18px; cursor:pointer;">✕</button>
                 </div>
-                <div>
-                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">Serial Number</p>
-                    <input id="edit-serial" class="add-asset-input" style="margin:0;" value="${escapeHtml(entry.serial)}">
-                </div>
-                <div>
-                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">Building</p>
-                    <div id="edit-building-dropdown" class="edit-dropdown">
-                        <input class="add-asset-input edit-dropdown-search" style="margin:0;" placeholder="Search building...">
-                        <div class="edit-dropdown-options" style="display:none;"></div>
-                        <input type="hidden" class="edit-dropdown-id">
+                <div style="padding:20px; display:flex; flex-direction:column; gap:14px;">
+                    <div>
+                        <p style="font-size:12px; color:#686868; margin-bottom:6px;">Tag</p>
+                        <input id="edit-tag" class="add-asset-input" style="margin:0;" value="${escapeHtml(entry.tag)}">
+                    </div>
+                    <div>
+                        <p style="font-size:12px; color:#686868; margin-bottom:6px;">Serial Number</p>
+                        <input id="edit-serial" class="add-asset-input" style="margin:0;" value="${escapeHtml(entry.serial)}">
+                    </div>
+                    <div>
+                        <p style="font-size:12px; color:#686868; margin-bottom:6px;">Building</p>
+                        <div id="edit-building-dropdown" class="edit-dropdown">
+                            <input class="add-asset-input edit-dropdown-search" style="margin:0;" placeholder="Search building...">
+                            <div class="edit-dropdown-options" style="display:none;"></div>
+                            <input type="hidden" class="edit-dropdown-id">
+                        </div>
+                    </div>
+                    <div>
+                        <p style="font-size:12px; color:#686868; margin-bottom:6px;">Room</p>
+                        <div id="edit-room-dropdown" class="edit-dropdown">
+                            <input class="add-asset-input edit-dropdown-search" style="margin:0;" placeholder="Search room...">
+                            <div class="edit-dropdown-options" style="display:none;"></div>
+                            <input type="hidden" class="edit-dropdown-id">
+                        </div>
+                    </div>
+                    <div>
+                        <p style="font-size:12px; color:#686868; margin-bottom:6px;">From</p>
+                        <div id="edit-from-dropdown" class="edit-dropdown">
+                            <input class="add-asset-input edit-dropdown-search" style="margin:0;" placeholder="Search source...">
+                            <div class="edit-dropdown-options" style="display:none;"></div>
+                            <input type="hidden" class="edit-dropdown-id">
+                        </div>
+                    </div>
+                    <div>
+                        <p style="font-size:12px; color:#686868; margin-bottom:6px;">Status</p>
+                        <select id="edit-status" class="add-asset-input" style="margin:0; font-size:14px;">
+                            <option value="active"   ${(entry.status ?? '').toLowerCase() === 'active'   ? 'selected' : ''}>Active</option>
+                            ${!isInUnit ? `
+                            <option value="inactive" ${(entry.status ?? '').toLowerCase() === 'inactive' ? 'selected' : ''}>Inactive</option>
+                            ` : ''}
+                            <option value="defect"   ${(entry.status ?? '').toLowerCase() === 'defect'   ? 'selected' : ''}>Defect</option>
+                        </select>
+                        ${isInUnit ? `<p style="font-size:11px; color:#888; margin-top:4px;">This item is part of a unit — Inactive is not available.</p>` : ''}
                     </div>
                 </div>
-                <div>
-                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">Room</p>
-                    <div id="edit-room-dropdown" class="edit-dropdown">
-                        <input class="add-asset-input edit-dropdown-search" style="margin:0;" placeholder="Search room...">
-                        <div class="edit-dropdown-options" style="display:none;"></div>
-                        <input type="hidden" class="edit-dropdown-id">
-                    </div>
-                </div>
-                <div>
-                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">From</p>
-                    <div id="edit-from-dropdown" class="edit-dropdown">
-                        <input class="add-asset-input edit-dropdown-search" style="margin:0;" placeholder="Search source...">
-                        <div class="edit-dropdown-options" style="display:none;"></div>
-                        <input type="hidden" class="edit-dropdown-id">
-                    </div>
-                </div>
-                <div>
-                    <p style="font-size:12px; color:#686868; margin-bottom:6px;">Status</p>
-                    <select id="edit-status" class="add-asset-input" style="margin:0; font-size:14px;">
-                        <option value="active"   ${(entry.status ?? '').toLowerCase() === 'active'   ? 'selected' : ''}>Active</option>
-                        ${!isInUnit ? `
-                        <option value="inactive" ${(entry.status ?? '').toLowerCase() === 'inactive' ? 'selected' : ''}>Inactive</option>
-                        ` : ''}
-                        <option value="defect"   ${(entry.status ?? '').toLowerCase() === 'defect'   ? 'selected' : ''}>Defect</option>
-                    </select>
-                    ${isInUnit ? `<p style="font-size:11px; color:#888; margin-top:4px;">This item is part of a unit — Inactive is not available.</p>` : ''}
+                <div style="padding:0 20px 20px; display:flex; gap:10px; justify-content:flex-end;">
+                    <button id="edit-cancel-btn" style="padding:9px 20px; border-radius:8px; border:1px solid #ddd; background:white; font-size:13px; cursor:pointer;">Cancel</button>
+                    <button id="edit-save-btn"   style="padding:9px 20px; border-radius:8px; border:none; background:#282828; color:white; font-size:13px; cursor:pointer;">Save</button>
                 </div>
             </div>
-            <div style="padding:0 20px 20px; display:flex; gap:10px; justify-content:flex-end;">
-                <button id="edit-cancel-btn" style="padding:9px 20px; border-radius:8px; border:1px solid #ddd; background:white; font-size:13px; cursor:pointer;">Cancel</button>
-                <button id="edit-save-btn"   style="padding:9px 20px; border-radius:8px; border:none; background:#282828; color:white; font-size:13px; cursor:pointer;">Save</button>
-            </div>
-        </div>
-    `;
+        `;
 
         document.body.appendChild(modal);
 
@@ -446,7 +469,8 @@ const select_item_box = document.getElementById("add-asset-select");
             id: "edit-from-dropdown",
             items: editOptions.froms ?? [],
             initialId: entry.from_id,
-            initialName: entry.from
+            initialName: entry.from,
+            allowNew: true  // ── from allows creating new entries
         });
 
         document.getElementById("edit-close-btn").addEventListener("click", () => modal.remove());
@@ -562,13 +586,17 @@ const select_item_box = document.getElementById("add-asset-select");
         });
     }
 
+    // ── FIX 3: handle __new__ from value in saveEdit
     async function saveEdit(entry, modal) {
+        const rawFromId = modal.querySelector("#edit-from-dropdown .edit-dropdown-id").value;
+
         const payload = {
             tag:        document.getElementById("edit-tag").value,
             serial:     document.getElementById("edit-serial").value,
             buildingId: parseInt(modal.querySelector("#edit-building-dropdown .edit-dropdown-id").value) || null,
             roomId:     parseInt(modal.querySelector("#edit-room-dropdown .edit-dropdown-id").value) || null,
-            fromId:     parseInt(modal.querySelector("#edit-from-dropdown .edit-dropdown-id").value) || null,
+            fromId:     rawFromId.startsWith("__new__") ? null : (parseInt(rawFromId) || null),
+            newFrom:    rawFromId.startsWith("__new__") ? rawFromId.replace("__new__", "") : null,
             status:     document.getElementById("edit-status").value
         };
 
@@ -670,7 +698,6 @@ const select_item_box = document.getElementById("add-asset-select");
         showSaveLoading(false);
 
         if (response.ok) {
-            // clear item form
             if (pendingType === "item") {
                 document.querySelector("#add-asset-box input[name='tag']").value = "";
                 document.querySelector("#add-asset-box input[name='serial']").value = "";
@@ -678,7 +705,6 @@ const select_item_box = document.getElementById("add-asset-select");
                 status_inputi.value = "inactive";
             }
 
-            // clear all dropdowns
             document.querySelectorAll('#add-unit-box .unit-dropdown, #add-asset-box .unit-dropdown').forEach(d => {
                 d.querySelector('.unit-search').value = '';
                 d.querySelector('.unit-selected-id').value = '';
@@ -813,13 +839,8 @@ const select_item_box = document.getElementById("add-asset-select");
                         const notice = document.createElement('div');
                         notice.classList.add('unit-option-empty');
                         notice.textContent = `"${trimmed}" not found — will be created as new ${column}.`;
-                        if (column === 'type') {
-                            hiddenInput.value           = `__new__${trimmed}`;
-                            dropdown.dataset.selectedId = `__new__${trimmed}`;
-                        } else {
-                            hiddenInput.value           = `__new__${trimmed}`;
-                            dropdown.dataset.selectedId = `__new__${trimmed}`;
-                        }
+                        hiddenInput.value           = `__new__${trimmed}`;
+                        dropdown.dataset.selectedId = `__new__${trimmed}`;
                         optionsDiv.appendChild(notice);
                     } else {
                         const notice = document.createElement('div');
