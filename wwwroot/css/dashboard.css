@@ -323,6 +323,7 @@ p {
   font-weight: 100;
 }
 
+
 #item_mapping_header {
   display: flex;
   padding: 10px 0 14px 0;
@@ -681,7 +682,7 @@ p {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  height: 100%;
+  height: 370px;
 }
 
 #yand-header {
@@ -764,6 +765,7 @@ p {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
+  height:10px;
 }
 
 #yand-table th {
@@ -786,6 +788,8 @@ p {
   color: #333;
   vertical-align: middle;
 }
+
+
 
 #yand-table tr:hover td { background: #fafafa; }
 
