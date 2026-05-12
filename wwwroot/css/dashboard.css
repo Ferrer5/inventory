@@ -66,6 +66,7 @@ p {
 #header p {
   font-family: var(--font);
   letter-spacing: .8px;
+  font-weight:500;
   font-size: 32px;
   color: white;
   text-shadow:
@@ -109,16 +110,21 @@ p {
 }
 
 .nav-btn.active-nav {
-  border: 2px solid #C5C3C3;
-  background: #fafafa;
+  border: 2px solid #747474;
+  background: #000000;
+}
+
+.nav-btn.active-nav img{
+  filter: invert(100%);
 }
 
 .nav-btn img {
-  height: 24px;
-  width: 24px;
+  height: 26px;
+  width: 26px;
   flex-shrink: 0;
   display: block;
 }
+
 
 #container {
   display: flex;
@@ -322,6 +328,7 @@ p {
   font-family: var(--fontp);
   font-weight: 100;
 }
+
 
 #item_mapping_header {
   display: flex;
@@ -669,3 +676,352 @@ p {
   text-align: left;
   border-bottom: 1px solid #e8e8e8;
 }
+
+
+
+
+/* ── Year & Section Panel ── */
+#yand-panel {
+  background: #fff;
+  border: 1px solid #e8e8e8;
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  height: 370px;
+}
+
+#yand-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+#yand-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: #333;
+}
+
+#yand-add-btn {
+  background: #222;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+#yand-add-btn:hover { background: #444; }
+
+#yand-form {
+  padding: 10px 14px;
+  border-bottom: 1px solid #f0f0f0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+#yand-input {
+  flex: 1;
+  min-width: 120px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 13px;
+  outline: none;
+}
+
+#yand-input:focus { border-color: #888; }
+
+#yand-form-actions { display: flex; gap: 6px; }
+
+#yand-save-btn {
+  background: #222;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 14px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+#yand-save-btn:hover { background: #444; }
+
+#yand-cancel-btn {
+  background: none;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  color: #555;
+}
+
+#yand-table-wrap {
+  overflow-y: auto;
+  flex: 1;
+}
+
+#yand-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  height:10px;
+}
+
+#yand-table th {
+  font-size: 11px;
+  font-weight: 500;
+  color: #888;
+  text-align: left;
+  padding: 8px 12px;
+  border-bottom: 1px solid #f0f0f0;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  position: sticky;
+  top: 0;
+  background: #fff;
+}
+
+#yand-table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid #f9f9f9;
+  color: #333;
+  vertical-align: middle;
+}
+
+
+
+#yand-table tr:hover td { background: #fafafa; }
+
+.yand-count {
+  display: inline-block;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #E6F1FB;
+  color: #185FA5;
+  font-weight: 500;
+}
+
+.yand-empty {
+  text-align: center;
+  color: #bbb;
+  padding: 24px !important;
+  font-size: 13px;
+}
+
+.yand-edit-btn, .yand-del-btn {
+  background: none;
+  border: 1px solid #e8e8e8;
+  border-radius: 5px;
+  padding: 3px 8px;
+  font-size: 11px;
+  cursor: pointer;
+  color: #555;
+}
+
+.yand-edit-btn:hover { background: #E8F0FE; color: #1A73E8; border-color: #c5d8fb; }
+.yand-del-btn:hover  { background: #FDECEA; color: #D93025; border-color: #f5c0bc; }
+
+.yand-row-actions { display: flex; gap: 5px; }
+
+/* ── Delete modal ── */
+#yand-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.35);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#yand-modal {
+  background: #fff;
+  border-radius: 10px;
+  padding: 24px;
+  width: 340px;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.12);
+}
+
+#yand-modal-title {
+  font-size: 15px;
+  font-weight: 500;
+  margin: 0 0 8px;
+  color: #222;
+}
+
+#yand-modal-msg {
+  font-size: 13px;
+  color: #555;
+  margin: 0 0 14px;
+  line-height: 1.5;
+}
+
+#yand-transfer-wrap {
+  margin-bottom: 16px;
+}
+
+#yand-transfer-wrap label {
+  font-size: 12px;
+  color: #555;
+  display: block;
+  margin-bottom: 6px;
+}
+
+#yand-transfer-select {
+  width: 100%;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+
+#yand-modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+#yand-confirm-delete {
+  background: #D93025;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 7px 16px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+#yand-confirm-delete:hover { background: #b52920; }
+
+#yand-cancel-delete {
+  background: none;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 7px 14px;
+  font-size: 13px;
+  cursor: pointer;
+  color: #444;
+}
+
+.yand-err { color: #D93025; font-size: 12px; margin: 4px 14px 0; }
+
+
+#yand-search-wrap {
+  position: relative;
+}
+
+#yand-search-input {
+  width: 100%;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 13px;
+  box-sizing: border-box;
+  outline: none;
+}
+
+#yand-search-input:focus { border-color: #888; }
+
+#yand-search-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0; right: 0;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  max-height: 160px;
+  overflow-y: auto;
+  z-index: 10;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+}
+
+.yand-dd-item {
+  padding: 8px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  color: #333;
+}
+
+.yand-dd-item:hover { background: #f5f5f5; }
+
+.yand-dd-new {
+  color: #185FA5;
+  font-style: italic;
+}
+
+.yand-dd-empty {
+  padding: 8px 12px;
+  font-size: 13px;
+  color: #aaa;
+}
+
+#yand-search-hint {
+  font-size: 11px;
+  color: #185FA5;
+  margin: 4px 0 0;
+  min-height: 16px;
+}
+/* ── Skeleton ────────────────────────────────────────────────────────────── */
+#skeleton-overlay {
+  position: fixed;
+  inset: 0;
+  background: #f4f5f7;
+  z-index: 500;
+  display: flex;
+  margin-top: 58px;
+  margin-left: 67px;
+  gap: 16px;
+  padding: 8px;
+}
+
+.skeleton {
+  background: linear-gradient(90deg, #e8e8e8 25%, #f5f5f5 50%, #e8e8e8 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+  border-radius: 8px;
+}
+
+@keyframes shimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* left column */
+#skeleton-left {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.sk-title        { height: 38px; width: 220px; border-radius: 8px; }
+.sk-subtitle     { height: 20px; width: 180px; border-radius: 6px; }
+.sk-label        { height: 18px; width: 130px; border-radius: 6px; }
+
+.sk-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 32px;
+  padding-right: 16px;
+}
+
+.sk-card         { height: 100px; border-radius: 19px; }
+
+.sk-panel        { flex: 1; border-radius: 16px; min-height: 400px; }
+
+/* right column */
+#skeleton-right {
+  width: 380px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sk-panel-sm     { height: 360px; border-radius: 12px; }
+.sk-panel-md     { height: 260px; border-radius: 12px; }

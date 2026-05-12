@@ -128,35 +128,6 @@ public IActionResult GetActivityLog()
             });
         }
 
-
-        
-
-        // ─────────────────────────────
-        // BUILDINGS
-        // ─────────────────────────────
-        [HttpGet]
-        public IActionResult GetBuildings()
-        {
-            var list = new List<object>();
-
-            using var conn = new MySqlConnection(_connectionString);
-            using var cmd = new MySqlCommand("SELECT id, building_name FROM building", conn);
-
-            conn.Open();
-            using var reader = cmd.ExecuteReader();
-
-            while (reader.Read())
-            {
-                list.Add(new
-                {
-                    id = Convert.ToInt32(reader["id"]),
-                    name = reader["building_name"].ToString()
-                });
-            }
-
-            return Json(list);
-        }
-
         // ─────────────────────────────
         // INVENTORY
         // ─────────────────────────────
