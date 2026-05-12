@@ -677,7 +677,6 @@ p {
   border-bottom: 1px solid #e8e8e8;
 }
 
-<<<<<<< HEAD
 
 
 
@@ -966,7 +965,6 @@ p {
   margin: 4px 0 0;
   min-height: 16px;
 }
-=======
 /* ── Skeleton ────────────────────────────────────────────────────────────── */
 #skeleton-overlay {
   position: fixed;
@@ -1027,4 +1025,3 @@ p {
 
 .sk-panel-sm     { height: 360px; border-radius: 12px; }
 .sk-panel-md     { height: 260px; border-radius: 12px; }
->>>>>>> smart
