@@ -598,4 +598,23 @@ async function loadUnits() {
   renderTable(searchInput.value);
 }
 
-loadUnits();
+function hideSkeleton() {
+  const skeleton = document.getElementById('skeleton-overlay');
+  if (skeleton) {
+    skeleton.style.opacity = '0';
+    skeleton.style.transition = 'opacity 0.3s ease';
+    setTimeout(() => {
+      skeleton.remove();
+      document.querySelector('.search-header').style.display = 'flex';
+      document.querySelector('.table-wrap').style.display = 'block';
+    }, 300);
+  }
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  Promise.all([
+    loadUnits(), 
+  ]).then(() => hideSkeleton())
+    .catch(() => hideSkeleton())
+    .finally(() => hideSkeleton());
+});
