@@ -168,80 +168,7 @@ function escapeHtml(str) {
 }
 
 // ─────────────────────────────────────────────
-// 4. ITEM MAPPING
-// ─────────────────────────────────────────────
-
-function renderInventoryTable(data) {
-  const tbody = document.getElementById("table-body");
-  tbody.innerHTML = "";
-
-  if (!data || data.length === 0) {
-    tbody.innerHTML = `
-      <tr><td colspan="5" style="text-align:center;color:#ccc;padding:20px;">
-        No items
-      </td></tr>`;
-    return;
-  }
-
-  data.forEach(item => {
-    const row = document.createElement("tr");
-
-    row.innerHTML = `
-      <td>${item.no}</td>
-      <td>${item.type}</td>
-      <td>${item.tag}</td>
-      <td>${item.serial}</td>
-    `;
-
-    tbody.appendChild(row);
-  });
-}
-
-async function loadInventory(buildingId, buildingName) {
-  document.getElementById("building-name").textContent = buildingName;
-
-  const data = await apiFetch(`/Dashboard/GetFullInventory?buildingId=${buildingId}`);
-  if (!data) return;
-
-  renderInventoryTable(data);
-}
-
-async function loadBuildings() {
-  const buildings = await apiFetch('/Dashboard/GetBuildings');
-  if (!buildings || buildings.length === 0) return;
-
-  const dropdown = document.getElementById("building-dropdown");
-  const arrowBtn = document.querySelector("#item_mapping img:last-child");
-  dropdown.innerHTML = "";
-
-  buildings.forEach(building => {
-    const option   = document.createElement("p");
-    option.textContent = building.name;
-    option.addEventListener("click", () => {
-      loadInventory(building.id, building.name);
-      dropdown.classList.remove("open");
-      arrowBtn.classList.remove("flipped");
-    });
-    dropdown.appendChild(option);
-  });
-
-  arrowBtn.addEventListener("click", () => {
-    dropdown.classList.toggle("open");
-    arrowBtn.classList.toggle("flipped");
-  });
-
-  document.addEventListener("click", (e) => {
-    if (!document.getElementById("item-mapping-panel").contains(e.target)) {
-      dropdown.classList.remove("open");
-      arrowBtn.classList.remove("flipped");
-    }
-  });
-
-  loadInventory(buildings[0].id, buildings[0].name);
-}
-
-// ─────────────────────────────────────────────
-// 5. BORROW SYSTEM
+// 4. BORROW SYSTEM
 // ─────────────────────────────────────────────
 
 function renderRequestTable(data) {
@@ -342,13 +269,261 @@ tabButtons.forEach(btn => {
 });
 
 // ─────────────────────────────────────────────
+// 5. YEAR & SECTION MANAGER
+// ─────────────────────────────────────────────
+
+let yandData        = [];
+let pendingDeleteId = null;
+let transferTarget  = null; // { id: number|null, name: string, isNew: boolean }
+
+async function loadYands() {
+  const data = await apiFetch('/Yand/GetAll');
+  yandData = data ?? [];
+  renderYandTable();
+}
+
+function renderYandTable() {
+  const tbody = document.getElementById('yand-tbody');
+  if (!yandData.length) {
+    tbody.innerHTML = `<tr><td colspan="4" class="yand-empty">No year &amp; sections found.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = yandData.map((row, i) => `
+    <tr>
+      <td>${i + 1}</td>
+      <td>${escapeHtml(row.yearandsection)}</td>
+      <td><span class="yand-count">${row.studentCount}</span></td>
+      <td>
+        <div class="yand-row-actions">
+          <button class="yand-edit-btn" onclick="openEditForm(${row.id}, '${escapeHtml(row.yearandsection).replace(/'/g, "\\'")}')">Edit</button>
+          <button class="yand-del-btn"  onclick="openDeleteModal(${row.id})">Delete</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+// ── Add / Edit form ──
+
+document.getElementById('yand-add-btn').addEventListener('click', () => {
+  document.getElementById('yand-edit-id').value = '';
+  document.getElementById('yand-input').value   = '';
+  document.getElementById('yand-form').style.display = 'flex';
+  document.getElementById('yand-input').focus();
+});
+
+function openEditForm(id, name) {
+  document.getElementById('yand-edit-id').value = id;
+  document.getElementById('yand-input').value   = name;
+  document.getElementById('yand-form').style.display = 'flex';
+  document.getElementById('yand-input').focus();
+}
+
+document.getElementById('yand-cancel-btn').addEventListener('click', closeYandForm);
+
+function closeYandForm() {
+  document.getElementById('yand-form').style.display = 'none';
+  removeYandErr();
+}
+
+document.getElementById('yand-save-btn').addEventListener('click', async () => {
+  const id    = document.getElementById('yand-edit-id').value;
+  const value = document.getElementById('yand-input').value.trim();
+
+  if (!value) { showYandErr('Please enter a name.'); return; }
+
+  const isEdit = !!id;
+  const url    = isEdit ? '/Yand/Edit' : '/Yand/Create';
+  const body   = isEdit ? { id: parseInt(id), yearandsection: value }
+                        : { yearandsection: value };
+
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+
+    if (res.status === 409) { showYandErr('Already exists.'); return; }
+    if (!res.ok)            { showYandErr('Error saving.'); return; }
+
+    closeYandForm();
+    await loadYands();
+  } catch {
+    showYandErr('Request failed.');
+  }
+});
+
+// ── Delete modal ──
+
+function openDeleteModal(id) {
+  pendingDeleteId = id;
+  transferTarget  = null;
+
+  const row = yandData.find(r => r.id === id);
+
+  document.getElementById('yand-modal-msg').textContent =
+    `You are about to delete "${row?.yearandsection}".` +
+    (row?.studentCount > 0
+      ? ` ${row.studentCount} student(s) must be transferred before deleting.`
+      : ' This section has no students.');
+
+  const transferWrap = document.getElementById('yand-transfer-wrap');
+
+  if (row?.studentCount > 0) {
+    document.getElementById('yand-search-input').value = '';
+    document.getElementById('yand-search-hint').textContent = '';
+    document.getElementById('yand-search-hint').style.color = '#185FA5';
+    document.getElementById('yand-search-dropdown').style.display = 'none';
+    transferWrap.style.display = 'block';
+  } else {
+    transferWrap.style.display = 'none';
+  }
+
+  document.getElementById('yand-modal-backdrop').style.display = 'flex';
+}
+
+function renderSearchDropdown(query) {
+  const others   = yandData.filter(r => r.id !== pendingDeleteId);
+  const q        = query.trim().toLowerCase();
+  const filtered = q ? others.filter(r => r.yearandsection.toLowerCase().includes(q)) : others;
+  const dd       = document.getElementById('yand-search-dropdown');
+
+  dd.innerHTML = '';
+
+  filtered.forEach(r => {
+    const item = document.createElement('div');
+    item.className   = 'yand-dd-item';
+    item.textContent = r.yearandsection;
+    item.addEventListener('click', () => selectTransferTarget(r.id, r.yearandsection, false));
+    dd.appendChild(item);
+  });
+
+  // "Create new" when typed text doesn't exactly match any existing
+  const exactMatch = others.some(r => r.yearandsection.toLowerCase() === q);
+  if (q && !exactMatch) {
+    const item = document.createElement('div');
+    item.className   = 'yand-dd-item yand-dd-new';
+    item.textContent = `+ Create "${query.trim()}"`;
+    item.addEventListener('click', () => selectTransferTarget(null, query.trim(), true));
+    dd.appendChild(item);
+  }
+
+  if (!dd.children.length) {
+    dd.innerHTML = `<div class="yand-dd-empty">No sections found.</div>`;
+  }
+
+  dd.style.display = 'block';
+}
+
+function selectTransferTarget(id, name, isNew) {
+  transferTarget = { id, name, isNew };
+  document.getElementById('yand-search-input').value      = name;
+  document.getElementById('yand-search-dropdown').style.display = 'none';
+  document.getElementById('yand-search-hint').style.color = '#185FA5';
+  document.getElementById('yand-search-hint').textContent = isNew
+    ? `Will create new section "${name}" and transfer students to it.`
+    : `Students will be transferred to "${name}".`;
+}
+
+document.getElementById('yand-search-input').addEventListener('input', function () {
+  transferTarget = null;
+  document.getElementById('yand-search-hint').textContent = '';
+  renderSearchDropdown(this.value);
+});
+
+document.getElementById('yand-search-input').addEventListener('focus', function () {
+  renderSearchDropdown(this.value);
+});
+
+document.addEventListener('click', function (e) {
+  const wrap = document.getElementById('yand-search-wrap');
+  if (wrap && !wrap.contains(e.target)) {
+    document.getElementById('yand-search-dropdown').style.display = 'none';
+  }
+});
+
+document.getElementById('yand-cancel-delete').addEventListener('click', () => {
+  document.getElementById('yand-modal-backdrop').style.display = 'none';
+  pendingDeleteId = null;
+  transferTarget  = null;
+});
+
+document.getElementById('yand-confirm-delete').addEventListener('click', async () => {
+  if (!pendingDeleteId) return;
+
+  const row = yandData.find(r => r.id === pendingDeleteId);
+
+  // students exist but no target chosen yet
+  if (row?.studentCount > 0 && !transferTarget) {
+    document.getElementById('yand-search-hint').textContent = 'Please select or create a transfer section.';
+    document.getElementById('yand-search-hint').style.color = '#D93025';
+    return;
+  }
+
+  let transferToId = null;
+
+  // create new section first if needed
+  if (transferTarget?.isNew) {
+    try {
+      const res = await fetch('/Yand/Create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ yearandsection: transferTarget.name })
+      });
+      if (!res.ok) { alert('Failed to create new section.'); return; }
+      const created = await res.json();
+      transferToId  = created.id;
+    } catch (err) {
+      console.error('Failed to create section:', err);
+      alert('Request failed.');
+      return;
+    }
+  } else if (transferTarget) {
+    transferToId = transferTarget.id;
+  }
+
+  try {
+    const res = await fetch('/Yand/Delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: pendingDeleteId, transferToId })
+    });
+
+    if (!res.ok) { alert('Delete failed.'); return; }
+
+    document.getElementById('yand-modal-backdrop').style.display = 'none';
+    pendingDeleteId = null;
+    transferTarget  = null;
+    await loadYands();
+  } catch (err) {
+    console.error('Failed to delete:', err);
+    alert('Request failed.');
+  }
+});
+
+// ── Form helpers ──
+
+function showYandErr(msg) {
+  removeYandErr();
+  const err = document.createElement('p');
+  err.className   = 'yand-err';
+  err.textContent = msg;
+  document.getElementById('yand-form').after(err);
+}
+
+function removeYandErr() {
+  document.querySelector('.yand-err')?.remove();
+}
+
+// ─────────────────────────────────────────────
 // INIT
 // ─────────────────────────────────────────────
 
 window.addEventListener("DOMContentLoaded", () => {
   loadStats();
   loadActivityLog();
-  loadBuildings();
   loadPendingRequests();
   loadPendingReturns();
+  loadYands();
 });
