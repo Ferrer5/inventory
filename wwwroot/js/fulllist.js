@@ -952,3 +952,39 @@ const select_item_box = document.getElementById("add-asset-select");
             if (loader) loader.style.display = "none";
         }
     }
+
+    
+window.addEventListener("DOMContentLoaded", () => {
+  Promise.all([
+    loadCategories(),
+    loadData()
+  ]).then(() => {
+    hideSkeleton();
+  }).catch(() => {
+    hideSkeleton(); // hide even if something fails
+  }).finally(() => {
+    hideSkeleton();
+  });
+});
+
+
+
+function hideSkeleton() {
+  const skeleton = document.getElementById('skeleton-overlay');
+  const maincontent = document.getElementById('main-content');
+  if (skeleton) {
+    skeleton.style.opacity = '0';
+    skeleton.style.transition = 'opacity 0.3s ease';
+    maincontent.style.backgroundColor = 'white';
+    maincontent.style.boxShadow = '0 3px 7px 0 rgba(0, 0, 0, .25)';
+    maincontent.style.border = '.6px solid #DCDCDD';
+    setTimeout(() => {
+      skeleton.remove();
+      document.getElementById('main-content-header').style.display = 'flex';
+      document.getElementById('main-content-categories').style.display = 'block';
+      document.getElementById('table').style.display = 'block';
+      document.getElementById('hr-top').style.display = 'block';
+      document.getElementById('hr-bottom').style.display = 'block';
+    }, 300);
+  }
+}

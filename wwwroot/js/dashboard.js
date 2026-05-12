@@ -344,11 +344,28 @@ tabButtons.forEach(btn => {
 // ─────────────────────────────────────────────
 // INIT
 // ─────────────────────────────────────────────
-
 window.addEventListener("DOMContentLoaded", () => {
-  loadStats();
-  loadActivityLog();
-  loadBuildings();
-  loadPendingRequests();
-  loadPendingReturns();
+  Promise.all([
+    loadStats(),
+    loadActivityLog(),
+    loadBuildings(),
+    loadPendingRequests(),
+    loadPendingReturns()
+  ]).then(() => {
+    hideSkeleton();
+  }).catch(() => {
+    hideSkeleton();
+  }).finally(() => {
+    hideSkeleton();
+  });
 });
+
+
+function hideSkeleton() {
+  const skeleton = document.getElementById('skeleton-overlay');
+  if (skeleton) {
+    skeleton.style.opacity = '0';
+    skeleton.style.transition = 'opacity 0.3s ease';
+    setTimeout(() => skeleton.remove(), 300);
+  }
+}
