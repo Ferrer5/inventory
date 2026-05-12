@@ -20,14 +20,10 @@ select:focus {
   outline: none;
 }
 
-/*::-webkit-scrollbar {
-  width: 0;
-  height: 0;
-}/*
 
-/** {
-  scrollbar-width: none;
-}*/
+*{
+  scrollbar-width: 4px;
+}
 
 p {
   margin: 0;
@@ -590,6 +586,7 @@ p {
   padding: 8px;
 }
 
+
 .activity-log-data-js-time {
   padding-left: 8px;
   color: #adadad;
@@ -644,6 +641,25 @@ p {
   overflow-y: auto;
 }
 
+#activity-log-data::-webkit-scrollbar {
+  width: 6px;
+  height:4px;
+}
+
+#activity-log-data::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 10px;
+}
+
+#activity-log-data::-webkit-scrollbar-thumb {
+  background: hsl(0, 0%, 25%);
+  border-radius: 10px;
+}
+
+#activity-log-data::-webkit-scrollbar-thumb:hover {
+  background: #555;
+}
+
 #activity-log-data {
   height: 566px;
   max-height: 566px;
@@ -689,6 +705,26 @@ p {
   display: flex;
   flex-direction: column;
   height: 370px;
+  
+}
+
+#yand-table-wrap::-webkit-scrollbar {
+  width: 6px;
+  height:4px;
+}
+
+#yand-table-wrap::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 10px;
+}
+
+#yand-table-wrap::-webkit-scrollbar-thumb {
+  background: hsl(0, 0%, 25%);
+  border-radius: 10px;
+}
+
+#yand-table-wrap::-webkit-scrollbar-thumb:hover {
+  background: #555;
 }
 
 #yand-header {
