@@ -2655,31 +2655,24 @@
     ]
   },
   "packageFolders": {
-    "C:\\Users\\jayvince.singco\\.nuget\\packages\\": {},
-    "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages": {}
+    "C:\\Users\\nicol\\.nuget\\packages\\": {}
   },
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\Users\\jayvince.singco\\Newinventory\\inventoryweb.csproj",
+      "projectUniqueName": "C:\\Users\\nicol\\VScode\\inventoryweb\\inventoryweb.csproj",
       "projectName": "inventoryweb",
-      "projectPath": "C:\\Users\\jayvince.singco\\Newinventory\\inventoryweb.csproj",
-      "packagesPath": "C:\\Users\\jayvince.singco\\.nuget\\packages\\",
-      "outputPath": "C:\\Users\\jayvince.singco\\Newinventory\\obj\\",
+      "projectPath": "C:\\Users\\nicol\\VScode\\inventoryweb\\inventoryweb.csproj",
+      "packagesPath": "C:\\Users\\nicol\\.nuget\\packages\\",
+      "outputPath": "C:\\Users\\nicol\\VScode\\inventoryweb\\obj\\",
       "projectStyle": "PackageReference",
-      "fallbackFolders": [
-        "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
-      ],
       "configFilePaths": [
-        "C:\\Users\\jayvince.singco\\AppData\\Roaming\\NuGet\\NuGet.Config",
-        "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.FallbackLocation.config",
-        "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.Offline.config"
+        "C:\\Users\\nicol\\AppData\\Roaming\\NuGet\\NuGet.Config"
       ],
       "originalTargetFrameworks": [
         "net10.0"
       ],
       "sources": {
-        "C:\\Program Files (x86)\\Microsoft SDKs\\NuGetPackages\\": {},
         "C:\\Program Files\\dotnet\\library-packs": {},
         "https://api.nuget.org/v3/index.json": {}
       },

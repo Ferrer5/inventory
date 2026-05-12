@@ -6,7 +6,6 @@
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link href="https://fonts.googleapis.com/css2?family=Roboto&display=swap" rel="stylesheet">
-  <!-- <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet"> -->
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="~/css/dashboard.css">
   <title>Document</title>
@@ -19,14 +18,12 @@
       <img src="~/img/logo1.png" alt="School Logo">
       <p>Simplified Monitoring and Resource Tracking</p>
     </div>
-    
   </div>
 
   <div id="container">
 
     <!-- SIDEBAR -->
     <div id="background-sidebar">
-
       <nav class="sidebar">
       <div class="nav-btn active-nav" onclick="window.location.href='/Home/dashboard'">
         <img src="https://cdn-icons-png.flaticon.com/512/1828/1828765.png" alt="Dashboard">
@@ -89,7 +86,7 @@
           <div id="operational" class="card">
             <p>Active</p>
             <p id="operational_value">~</p>
-            <p> <span id="percentage">0%</span> uptime</p>
+            <p><span id="percentage">0%</span> utilized</p>
           </div>
           <div id="nonoperational" class="card">
             <p>Inactive</p>
@@ -108,7 +105,6 @@
           <div id="main-content-category">
             <button class="active">Activity log</button>
             <button>Defect report</button>
-
           </div>
 
           <div id="main-content-data">
@@ -134,6 +130,7 @@
                     <th>Date</th>
                     <th>Time</th>
                     <th>Status</th>
+                  </tr>
                 </thead>
                 <tbody id="defect-report-table"></tbody>
               </table>
@@ -149,29 +146,63 @@
       <!-- RIGHT COLUMN -->
       <div id="right-column">
 
-        <!-- item mapping -->
-        <div id="item-mapping-panel">
-          <div id="item_mapping">
-            <img src="https://cdn-icons-png.flaticon.com/512/916/916771.png" alt="building">
-            <p id="building-name"></p>
-            <img src="https://cdn-icons-png.flaticon.com/512/271/271228.png" alt="arrow">
+        <!-- Year & Section Manager -->
+        <div id="yand-panel">
+          <div id="yand-header">
+            <span id="yand-title">
+              <img src="https://cdn-icons-png.flaticon.com/512/1048/1048953.png"
+                   alt="year" style="width:18px;vertical-align:middle;margin-right:6px;">
+              Year &amp; Section
+            </span>
+            <button id="yand-add-btn">+ Add</button>
           </div>
-          <div id="building-dropdown"></div>
-          <div id="item_mapping_header">
-            <p class="room_label"></p>
+
+          <div id="yand-form" style="display:none;">
+            <input type="hidden" id="yand-edit-id">
+            <input type="text" id="yand-input" placeholder="e.g. BSIT 3-A" maxlength="60">
+            <div id="yand-form-actions">
+              <button id="yand-save-btn">Save</button>
+              <button id="yand-cancel-btn">Cancel</button>
+            </div>
           </div>
-          <div id="item_mapping_content">
-            <table>
+
+          <div id="yand-table-wrap">
+            <table id="yand-table">
               <thead>
                 <tr>
-                  <th>No.</th>
-                  <th>Type</th>
-                  <th>Tag</th>
-                  <th>Serial Number</th>
+                  <th>#</th>
+                  <th>Year &amp; Section</th>
+                  <th>Students</th>
+                  <th></th>
                 </tr>
               </thead>
-              <tbody id="table-body"></tbody>
+              <tbody id="yand-tbody">
+                <tr><td colspan="4" class="yand-empty">Loading...</td></tr>
+              </tbody>
             </table>
+          </div>
+        </div>
+
+        <!-- Delete modal -->
+        <div id="yand-modal-backdrop" style="display:none;">
+          <div id="yand-modal">
+            <p id="yand-modal-title">Delete Year &amp; Section</p>
+            <p id="yand-modal-msg"></p>
+
+            <div id="yand-transfer-wrap" style="display:none;">
+              <label>Transfer students to:</label>
+              <div id="yand-search-wrap">
+                <input type="text" id="yand-search-input"
+                       placeholder="Search or type new section…" autocomplete="off">
+                <div id="yand-search-dropdown" style="display:none;"></div>
+              </div>
+              <p id="yand-search-hint"></p>
+            </div>
+
+            <div id="yand-modal-actions">
+              <button id="yand-confirm-delete">Delete</button>
+              <button id="yand-cancel-delete">Cancel</button>
+            </div>
           </div>
         </div>
 
