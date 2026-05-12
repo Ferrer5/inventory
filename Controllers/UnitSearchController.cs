@@ -59,7 +59,7 @@ public class UnitSearchController : ControllerBase
         }
         else if (safeCol == "type")
         {
-            sql = @"SELECT id, type AS tag FROM type_peri
+            sql = @"SELECT id, display_name AS tag FROM type_peri
                     WHERE (@q = '' OR type LIKE @qlike OR display_name LIKE @qlike)
                     ORDER BY display_name LIMIT 20";
         }
