@@ -141,8 +141,8 @@ async function loadDefectReport() {
 
     tbody.innerHTML = data.map(row => `
       <tr>
-        <td style="text-align:center">${row.unit_no ?? dash}</td>
         <td>${escapeHtml(row.type)}</td>
+        <td style="text-align:center">${row.unit_no ?? dash}</td>
         <td>${row.tag ? escapeHtml(row.tag) : dash}</td>
         <td>${escapeHtml(row.issue)}</td>
         <td>${row.building ? escapeHtml(row.building) : dash}</td>
