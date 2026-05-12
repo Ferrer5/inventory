@@ -1,5 +1,5 @@
 // ── Column order ──────────────────────────────────────────────────────────────
-const COLUMNS     = ['pcSet', 'monitor', 'keyboard', 'mouse', 'lan', 'avr', 'hdmi', 'powercord', 'room', 'building', 'status'];
+const COLUMNS     = ['pcSet', 'sysunit', 'monitor', 'keyboard', 'mouse', 'lan', 'avr', 'hdmi', 'powercord', 'room', 'building', 'status'];
 const LOCKED_COLS = ['pcSet', 'room', 'building', 'status'];
 
 // ── Runtime state ─────────────────────────────────────────────────────────────
@@ -20,6 +20,8 @@ function apiRowToUnit(u) {
     locId:            u.loc_id            ?? null,
     periId:           u.peri_id           ?? null,
     pcSet:            u.tag               ?? '',
+    sysunitId:        u.sysunit_id        ?? null, 
+    sysunit:          u.sysunit           ?? '',  
     monitor:          u.monitor           ?? '',
     monitorId:        u.monitor_id        ?? null,
     monitorStatus:    u.monitor_status    ?? '',
@@ -49,6 +51,7 @@ function apiRowToUnit(u) {
 
 function colStatus(unit, col) {
   const map = {
+    sysunit:   unit.sysunitStatus,
     monitor:   unit.monitorStatus,
     keyboard:  unit.keyboardStatus,
     mouse:     unit.mouseStatus,
@@ -62,6 +65,7 @@ function colStatus(unit, col) {
 
 function colItemId(unit, col) {
   const map = {
+    sysunit:   unit.sysunitId,
     monitor:   unit.monitorId,
     keyboard:  unit.keyboardId,
     mouse:     unit.mouseId,
@@ -76,7 +80,7 @@ function colItemId(unit, col) {
 // ── Defect detection ──────────────────────────────────────────────────────────
 function rowHasDefect(unit) {
   return ['monitorStatus','keyboardStatus','mouseStatus',
-          'lanStatus','avrStatus','hdmiStatus','powercordStatus']
+          'lanStatus','avrStatus','hdmiStatus','powercordStatus', 'sysunitStatus']
     .some(k => (unit[k] || '').toLowerCase() === 'defect');
 }
 
@@ -171,19 +175,17 @@ function makeStatusCell(rowIdx) {
     item.addEventListener('mouseenter', () => item.style.background = oc.hoverBg);
     item.addEventListener('mouseleave', () => item.style.background = 'white');
     item.addEventListener('mousedown', async e => {
-      e.stopPropagation();
-      units[rowIdx].status = opt;
-      const nc = colorMap[opt];
-      selected.style.background = nc.bg;
-      selected.style.color      = nc.color;
-      selected.firstChild.textContent = opt;
-      dropdown.style.display = 'none';
-      await fetch('/api/unit/update', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ unitId: units[rowIdx].id, column: 'status', value: opt }),
-      });
+    e.stopPropagation();
+    units[rowIdx].status = opt;
+    dropdown.style.display = 'none';
+    // ← replace the manual style updates with a full re-render
+    await fetch('/api/unit/update', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ unitId: units[rowIdx].id, column: 'status', value: opt }),
     });
+    await loadUnits();  // ← this re-renders the whole table with fresh data
+  });
     dropdown.appendChild(item);
   });
 
@@ -508,6 +510,33 @@ function renderTable(filter = '') {
           td.addEventListener('click', () => openEditTag(rowIdx, td));
         }
 
+      } else if (col === 'sysunit') {
+        td.textContent = row[col] || '–';
+        if (!row[col]) td.style.color = '#ccc';
+        
+        if (!row[col]) {
+          if (pulloutMode) {
+            td.textContent = '';
+            td.classList.add('empty-cell');
+            const plus = makePlusIcon();
+            plus.addEventListener('click', e => {
+              e.stopPropagation();
+              openInlineSearch(td, rowIdx, col, false);
+            });
+            td.appendChild(plus);
+          }
+        } else {
+          if (editMode) {
+            td.classList.add('draggable');
+            td.style.cursor = 'pointer';
+            td.addEventListener('click', () => openInlineSearch(td, rowIdx, col, true));
+          } else if (pulloutMode) {
+            td.classList.add('pullout-mode');
+            td.addEventListener('click', () => doPullOut(rowIdx, col));
+          }
+        }
+      
+      
       } else if (col === 'room' || col === 'building') {
         td.textContent = row[col] || '–';
         if (!row[col]) td.style.color = '#ccc';
@@ -597,7 +626,7 @@ async function loadUnits() {
   units          = data.map(apiRowToUnit);
   renderTable(searchInput.value);
 }
-
+ 
 function hideSkeleton() {
   const skeleton = document.getElementById('skeleton-overlay');
   if (skeleton) {

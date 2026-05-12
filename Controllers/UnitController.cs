@@ -22,6 +22,7 @@ public class UnitController : ControllerBase
     public async Task<IActionResult> GetUnits()
     {
         var units = await _context.Units
+            .Include(u => u.Sysunit)
             .Include(u => u.Monitor).ThenInclude(m => m!.Status)
             .Include(u => u.Keyboard).ThenInclude(k => k!.Status)
             .Include(u => u.Mouse).ThenInclude(m => m!.Status)
@@ -31,11 +32,15 @@ public class UnitController : ControllerBase
             .Include(u => u.Peri).ThenInclude(p => p!.Powercord).ThenInclude(pc => pc!.Status)
             .Include(u => u.Loc).ThenInclude(l => l!.Room)
             .Include(u => u.Loc).ThenInclude(l => l!.Building)
+            .Include(u => u.Status)
             .ToListAsync();
 
         var result = units.Select(u => new {
             id               = u.Id,
             tag              = u.Tag,
+            status           = u.Status?.Status1,
+            sysunit_id       = u.Sysunitid,
+            sysunit          = u.Sysunit?.Tag,
             room             = u.Loc?.Room?.Name,
             building         = u.Loc?.Building?.Name,
             monitor_id       = u.MonitorId,
@@ -77,6 +82,11 @@ public class UnitController : ControllerBase
 
         switch (dto.Column.ToLower())
         {
+            case "sysunit":
+                if (dto.ItemId.HasValue)
+                    await SetItemStatus(_context.Sysunits, dto.ItemId.Value, 2);
+                unit.Sysunitid = null;
+                break;
             case "monitor":
                 if (dto.ItemId.HasValue)
                     await SetItemStatus(_context.Monitors, dto.ItemId.Value, 2);
@@ -144,6 +154,10 @@ public class UnitController : ControllerBase
 
         switch (dto.Column.ToLower())
         {
+            case "sysunit":
+                await SetItemStatus(_context.Sysunits, dto.ItemId, 1);
+                unit.Sysunitid = dto.ItemId;
+                break;
             case "monitor":
                 await SetItemStatus(_context.Monitors, dto.ItemId, 1);
                 unit.MonitorId = dto.ItemId;
@@ -204,6 +218,12 @@ public class UnitController : ControllerBase
 
         switch (dto.Column.ToLower())
         {
+            case "sysunit":
+                if (dto.OldItemId.HasValue)
+                    await SetItemStatus(_context.Sysunits, dto.OldItemId.Value, 2);
+                await SetItemStatus(_context.Sysunits, dto.NewItemId, 1);
+                unit.Sysunitid = dto.NewItemId;
+                break;
             case "monitor":
                 if (dto.OldItemId.HasValue)
                     await SetItemStatus(_context.Monitors, dto.OldItemId.Value, 2);

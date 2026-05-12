@@ -38,6 +38,7 @@ public partial class AppDbContext : DbContext
     public virtual DbSet<inventoryweb.Models.Monitor> Monitors { get; set; }
 
     public virtual DbSet<Mouse> Mice { get; set; }
+    public virtual DbSet<Sysunit> Sysunits { get; set; }
 
     public virtual DbSet<Notification> Notifications { get; set; }
 
@@ -495,6 +496,50 @@ public partial class AppDbContext : DbContext
                 .HasConstraintName("mouse_ibfk_1");
         });
 
+        modelBuilder.Entity<Sysunit>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("sysunit");
+
+            entity.HasIndex(e => e.From, "from");
+
+            entity.HasIndex(e => e.Locid, "locid");
+
+            entity.HasIndex(e => e.StatusId, "status_id");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(11)")
+                .HasColumnName("id");
+            entity.Property(e => e.From)
+                .HasColumnType("int(11)")
+                .HasColumnName("from");
+            entity.Property(e => e.Locid)
+                .HasColumnType("int(11)")
+                .HasColumnName("locid");
+            entity.Property(e => e.Serialno)
+                .HasMaxLength(255)
+                .HasColumnName("serialno");
+            entity.Property(e => e.StatusId)
+                .HasColumnType("int(11)")
+                .HasColumnName("status_id");
+            entity.Property(e => e.Tag)
+                .HasMaxLength(255)
+                .HasColumnName("tag");
+
+            entity.HasOne(d => d.FromNavigation).WithMany(p => p.Sysunits)
+                .HasForeignKey(d => d.From)
+                .HasConstraintName("sysunit_ibfk_3");
+
+            entity.HasOne(d => d.Loc).WithMany(p => p.Sysunits)
+                .HasForeignKey(d => d.Locid)
+                .HasConstraintName("sysunit_ibfk_2");
+
+            entity.HasOne(d => d.Status).WithMany(p => p.Sysunits)
+                .HasForeignKey(d => d.StatusId)
+                .HasConstraintName("sysunit_ibfk_1");
+        });
+
         modelBuilder.Entity<Notification>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("PRIMARY");
@@ -822,6 +867,8 @@ public partial class AppDbContext : DbContext
 
             entity.ToTable("units");
 
+            entity.HasIndex(e => e.Sysunitid, "sysunit_id");
+
             entity.HasIndex(e => e.From, "from");
 
             entity.HasIndex(e => e.KeyboardId, "keyboard_id");
@@ -842,6 +889,9 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.From)
                 .HasColumnType("int(11)")
                 .HasColumnName("from");
+            entity.Property(e => e.Sysunitid)     
+                .HasColumnType("int(11)")
+                .HasColumnName("sysunit_id");
             entity.Property(e => e.KeyboardId)
                 .HasColumnType("int(11)")
                 .HasColumnName("keyboard_id");
@@ -863,7 +913,6 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.Tag)
                 .HasMaxLength(255)
                 .HasColumnName("tag");
-
             entity.HasOne(d => d.FromNavigation).WithMany(p => p.Units)
                 .HasForeignKey(d => d.From)
                 .HasConstraintName("units_ibfk_7");
@@ -871,7 +920,9 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.Keyboard).WithMany(p => p.Units)
                 .HasForeignKey(d => d.KeyboardId)
                 .HasConstraintName("units_ibfk_2");
-
+            entity.HasOne(d => d.Status).WithMany(p => p.Units)
+                .HasForeignKey(d => d.StatusId)
+                .HasConstraintName("units_ibfk_status");
             entity.HasOne(d => d.Loc).WithMany(p => p.Units)
                 .HasForeignKey(d => d.Locid)
                 .HasConstraintName("units_ibfk_6");
@@ -887,6 +938,9 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.Peri).WithMany(p => p.Units)
                 .HasForeignKey(d => d.PeriId)
                 .HasConstraintName("units_ibfk_5");
+            entity.HasOne(d => d.Sysunit).WithMany(p => p.Units)
+                .HasForeignKey(d => d.Sysunitid)
+                .HasConstraintName("units_ibfk_sysunit");
         });
 
         modelBuilder.Entity<Yand>(entity =>

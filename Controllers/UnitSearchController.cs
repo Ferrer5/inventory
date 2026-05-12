@@ -39,6 +39,12 @@ public class UnitSearchController : ControllerBase
                     WHERE (@q = '' OR name LIKE @qlike)
                     ORDER BY name LIMIT 20";
         }
+        else if (safeCol == "sysunit")
+        {
+            sql = @"SELECT id, tag FROM sysunit
+                    WHERE (@q = '' OR tag LIKE @qlike)
+                    ORDER BY tag LIMIT 20";
+        }
         else if (safeCol == "room")
         {
             sql = @"SELECT id, name AS tag FROM room

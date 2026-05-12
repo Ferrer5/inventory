@@ -19,7 +19,8 @@ public partial class Status
     public virtual ICollection<Lan> Lans { get; set; } = new List<Lan>();
 
     public virtual ICollection<Mouse> Mice { get; set; } = new List<Mouse>();
-
+    public virtual ICollection<Sysunit> Sysunits { get; set; } = new List<Sysunit>();
+    public virtual ICollection<Unit> Units { get; set; } = new List<Unit>();
     public virtual ICollection<Monitor> Monitors { get; set; } = new List<Monitor>();
 
     public virtual ICollection<Powercord> Powercords { get; set; } = new List<Powercord>();
