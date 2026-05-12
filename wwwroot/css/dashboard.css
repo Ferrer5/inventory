@@ -15,6 +15,25 @@ body {
   background: #f4f5f7;
 }
 
+
+
+body::-webkit-scrollbar {
+  width: 10px;
+  height:4px;
+}
+
+body::-webkit-scrollbar-track {
+  background: #f1f1f1;
+}
+
+body::-webkit-scrollbar-thumb {
+  background: hsl(0, 0%, 25%);
+}
+
+body::-webkit-scrollbar-thumb:hover {
+  background: #555;
+}
+
 input:focus,
 select:focus {
   outline: none;
@@ -673,7 +692,7 @@ p {
 }
 
 #main-content-data th {
-  text-align: left;
+  text-align: center;
   font-weight: 100;
   color: #434343;
   font-size: 13px;
@@ -689,7 +708,7 @@ p {
 #main-content-data td {
   padding: 14px 0 14px 8px;
   font-size: 16px;
-  text-align: left;
+  text-align: center;
   border-bottom: 1px solid #e8e8e8;
 }
 
