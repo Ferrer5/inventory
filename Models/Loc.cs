@@ -22,6 +22,7 @@ public partial class Loc
     public virtual ICollection<Lan> Lans { get; set; } = new List<Lan>();
 
     public virtual ICollection<Mouse> Mice { get; set; } = new List<Mouse>();
+    public virtual ICollection<Sysunit> Sysunits { get; set; } = new List<Sysunit>();
 
     public virtual ICollection<Monitor> Monitors { get; set; } = new List<Monitor>();
 

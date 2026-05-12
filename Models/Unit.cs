@@ -8,6 +8,7 @@ public partial class Unit
     public int Id { get; set; }
 
     public string? Tag { get; set; }
+    public int? Sysunitid { get; set; }
 
     public int? MonitorId { get; set; }
 
@@ -32,6 +33,9 @@ public partial class Unit
     public virtual Monitor? Monitor { get; set; }
 
     public virtual Mouse? Mouse { get; set; }
+    public virtual Status? Status { get; set; }
 
     public virtual Peripernalium? Peri { get; set; }
+
+    public virtual Sysunit? Sysunit { get; set; }
 }
