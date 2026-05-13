@@ -750,7 +750,6 @@ const select_item_box = document.getElementById("add-asset-select");
             categories.appendChild(div);
         });
     }
-    loadCategories();
 
     // ─── load data ───────────────────────────────────────────────────────────────
     async function loadData() {
@@ -758,7 +757,6 @@ const select_item_box = document.getElementById("add-asset-select");
         allData = await response.json();
         renderTable();
     }
-    loadData();
 
     // ─── status filter buttons ───────────────────────────────────────────────────
     document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect, .MCHleft .borrow").forEach(btn => {
