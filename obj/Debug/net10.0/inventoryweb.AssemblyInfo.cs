@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("inventoryweb")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+2a252e287adcbf94985822589584bb0977c074a9")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+feaa39fd9c2a1e19db98f012db45d4f4fbc1827e")]
 [assembly: System.Reflection.AssemblyProductAttribute("inventoryweb")]
 [assembly: System.Reflection.AssemblyTitleAttribute("inventoryweb")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
