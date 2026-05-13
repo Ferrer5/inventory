@@ -86,30 +86,31 @@ namespace inventoryweb.Controllers
             {
                 using var connection = new MySqlConnection(_connStr);
                 await connection.OpenAsync();
-                await SyncBorrowList(connection);
 
-                var query = new MySqlCommand(
-                    "SELECT id, COALESCE(display_name, name) AS name, quantity, pic FROM borrowlist WHERE quantity > 0 AND availability = 1",
-                    connection);
+                var query = new MySqlCommand("SELECT id, display_name, quantity, pic FROM borrowlist WHERE quantity > 0 AND availability = 1 ", connection);
 
                 var items = new List<object>();
                 using var reader = await query.ExecuteReaderAsync();
+
                 while (await reader.ReadAsync())
                 {
                     string? picBase64 = null;
+
                     if (!reader.IsDBNull(reader.GetOrdinal("pic")))
                     {
                         byte[] picBytes = (byte[])reader["pic"];
                         picBase64 = Convert.ToBase64String(picBytes);
                     }
+
                     items.Add(new
                     {
-                        id       = reader["id"],
-                        name     = reader["display_name"],
+                        id = reader["id"],
+                        name = reader["display_name"],
                         quantity = reader["quantity"],
-                        pic      = picBase64
+                        pic = picBase64
                     });
                 }
+
                 return Ok(items);
             }
             catch (Exception ex)
