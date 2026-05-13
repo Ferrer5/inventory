@@ -165,6 +165,7 @@ public class RegisterUnitController : ControllerBase
         {
             Tag = dto.Tag,
             Locid = locId,
+            Sysunitid  = dto.SysunitId,
             MonitorId = dto.MonitorId,
             KeyboardId = dto.KeyboardId,
             MouseId = dto.MouseId,
@@ -205,6 +206,7 @@ public class RegisterUnitController : ControllerBase
 public class AddUnitDto
 {
     public string? Tag { get; set; }
+    public int? SysunitId { get; set; }   
 
     public int? BuildingId { get; set; }
     public string? NewBuilding { get; set; }

@@ -127,9 +127,6 @@
                         </div>
                       </div>
                     </div>
-                    
-                    
-
 
                     <div id="item-button">
                       <button type="button" class="discard-changes" style="background:#E2E0E0;">Cancel</button>
@@ -138,11 +135,25 @@
                   </form>
 
                   <form id="add-unit-box">
+
+                    <!-- Row 1: No. + Unit -->
                     <div class="row">
                       <div class="field">
                         <p>No.</p>
                         <input class="add-unit-input" type="text" id="unit-no" readonly>
                       </div>
+                      <div class="field">
+                        <p>Unit</p>
+                        <div class="unit-dropdown" data-column="sysunit" data-selected-id="">
+                          <input class="add-unit-input unit-search" type="text" placeholder="Search unit...">
+                          <div class="unit-dropdown-options" style="display:none;"></div>
+                          <input type="hidden" class="unit-selected-id">
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Row 2: Building + Room -->
+                    <div class="row">
                       <div class="field">
                         <p>Building</p>
                         <div class="unit-dropdown" data-column="building" data-selected-id="">
@@ -151,9 +162,6 @@
                           <input type="hidden" class="unit-selected-id">
                         </div>
                       </div>
-                    </div>
-
-                    <div class="row">
                       <div class="field">
                         <p>Room</p>
                         <div class="unit-dropdown" data-column="room" data-selected-id="">
@@ -162,6 +170,10 @@
                           <input type="hidden" class="unit-selected-id">
                         </div>
                       </div>
+                    </div>
+
+                    <!-- Row 3: Monitor + Keyboard -->
+                    <div class="row">
                       <div class="field">
                         <p>Monitor</p>
                         <div class="unit-dropdown" data-column="monitor" data-selected-id="">
@@ -170,11 +182,6 @@
                           <input type="hidden" class="unit-selected-id">
                         </div>
                       </div>
-                  
-                    </div>
-
-                    <div class="row">
-
                       <div class="field">
                         <p>Keyboard</p>
                         <div class="unit-dropdown" data-column="keyboard" data-selected-id="">
@@ -183,7 +190,10 @@
                           <input type="hidden" class="unit-selected-id">
                         </div>
                       </div>
+                    </div>
 
+                    <!-- Row 4: Mouse + LAN -->
+                    <div class="row">
                       <div class="field">
                         <p>Mouse</p>
                         <div class="unit-dropdown" data-column="mouse" data-selected-id="">
@@ -192,11 +202,6 @@
                           <input type="hidden" class="unit-selected-id">
                         </div>
                       </div>
-                  
-                    </div>
-
-                    <div class="row">
-
                       <div class="field">
                         <p>LAN</p>
                         <div class="unit-dropdown" data-column="lan" data-selected-id="">
@@ -205,6 +210,10 @@
                           <input type="hidden" class="unit-selected-id">
                         </div>
                       </div>
+                    </div>
+
+                    <!-- Row 5: AVR + HDMI -->
+                    <div class="row">
                       <div class="field">
                         <p>AVR</p>
                         <div class="unit-dropdown" data-column="avrs" data-selected-id="">
@@ -213,11 +222,6 @@
                           <input type="hidden" class="unit-selected-id">
                         </div>
                       </div>
-                  
-                    </div>
-
-                    <div class="row">
-
                       <div class="field">
                         <p>HDMI</p>
                         <div class="unit-dropdown" data-column="hdmi" data-selected-id="">
@@ -226,6 +230,10 @@
                           <input type="hidden" class="unit-selected-id">
                         </div>
                       </div>
+                    </div>
+
+                    <!-- Row 6: Powercord -->
+                    <div class="row">
                       <div class="field">
                         <p>Powercord</p>
                         <div class="unit-dropdown" data-column="powercord" data-selected-id="">

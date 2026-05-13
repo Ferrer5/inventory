@@ -41,9 +41,11 @@ public class UnitSearchController : ControllerBase
         }
         else if (safeCol == "sysunit")
         {
-            sql = @"SELECT id, tag FROM sysunit
-                    WHERE (@q = '' OR tag LIKE @qlike)
-                    ORDER BY tag LIMIT 20";
+            sql = @"SELECT s.id, s.tag FROM sysunit s
+                    JOIN status st ON s.status_id = st.id
+                    WHERE LOWER(st.status) = 'inactive'
+                    AND (@q = '' OR s.tag LIKE @qlike)
+                    ORDER BY s.tag LIMIT 20";
         }
         else if (safeCol == "room")
         {

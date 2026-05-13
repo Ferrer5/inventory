@@ -303,8 +303,6 @@ const select_item_box = document.getElementById("add-asset-select");
             .replace(/'/g, "&#039;");
     }
 
-    // ── FIX 1: blur revert bug fixed with mousedown flag
-    // ── FIX 2: allowNew support for "from" dropdown
     function initEditDropdown(modal, config) {
         const dropdown = modal.querySelector(`#${config.id}`);
         const input = dropdown.querySelector(".edit-dropdown-search");
@@ -325,7 +323,6 @@ const select_item_box = document.getElementById("add-asset-select");
 
             if (filtered.length === 0) {
                 if (config.allowNew && filter.trim()) {
-                    // show "will be created" notice and set __new__ value
                     const notice = document.createElement("div");
                     notice.classList.add("edit-dropdown-empty");
                     notice.textContent = `"${filter.trim()}" not found — will be created as new entry.`;
@@ -364,7 +361,6 @@ const select_item_box = document.getElementById("add-asset-select");
         input.addEventListener("blur", () => {
             setTimeout(() => {
                 if (!mouseDownOnOption) {
-                    // only revert if no __new__ value was set
                     if (!hidden.value || (!hidden.value.startsWith("__new__") && !parseInt(hidden.value))) {
                         input.value = selectedName;
                         hidden.value = config.initialId ?? "";
@@ -470,7 +466,7 @@ const select_item_box = document.getElementById("add-asset-select");
             items: editOptions.froms ?? [],
             initialId: entry.from_id,
             initialName: entry.from,
-            allowNew: true  // ── from allows creating new entries
+            allowNew: true
         });
 
         document.getElementById("edit-close-btn").addEventListener("click", () => modal.remove());
@@ -586,7 +582,6 @@ const select_item_box = document.getElementById("add-asset-select");
         });
     }
 
-    // ── FIX 3: handle __new__ from value in saveEdit
     async function saveEdit(entry, modal) {
         const rawFromId = modal.querySelector("#edit-from-dropdown .edit-dropdown-id").value;
 
@@ -648,6 +643,7 @@ const select_item_box = document.getElementById("add-asset-select");
 
             const payload = {
                 tag:         document.getElementById("unit-no").value,
+                sysunitId:   parseInt(document.querySelector('#add-unit-box .unit-dropdown[data-column="sysunit"] .unit-selected-id').value) || null,
                 buildingId:  building.id,
                 newBuilding: building.newName,
                 roomId:      room.id,
@@ -661,7 +657,8 @@ const select_item_box = document.getElementById("add-asset-select");
                 powercordId: parseInt(document.querySelector('#add-unit-box .unit-dropdown[data-column="powercord"] .unit-selected-id').value) || null,
             };
 
-            const hasAnyValue = payload.buildingId || payload.newBuilding ||
+            const hasAnyValue = payload.sysunitId ||
+                payload.buildingId || payload.newBuilding ||
                 payload.roomId || payload.newRoom ||
                 payload.monitorId || payload.keyboardId ||
                 payload.mouseId || payload.lanId ||
@@ -845,7 +842,7 @@ const select_item_box = document.getElementById("add-asset-select");
                     } else {
                         const notice = document.createElement('div');
                         notice.classList.add('unit-option-empty');
-                        notice.textContent = 'No inactive items found';
+                        notice.textContent = 'No items found';
                         hiddenInput.value           = '';
                         dropdown.dataset.selectedId = '';
                         optionsDiv.appendChild(notice);
@@ -953,7 +950,6 @@ const select_item_box = document.getElementById("add-asset-select");
         }
     }
 
-    
 window.addEventListener("DOMContentLoaded", () => {
   Promise.all([
     loadCategories(),
@@ -961,13 +957,11 @@ window.addEventListener("DOMContentLoaded", () => {
   ]).then(() => {
     hideSkeleton();
   }).catch(() => {
-    hideSkeleton(); // hide even if something fails
+    hideSkeleton();
   }).finally(() => {
     hideSkeleton();
   });
 });
-
-
 
 function hideSkeleton() {
   const skeleton = document.getElementById('skeleton-overlay');
