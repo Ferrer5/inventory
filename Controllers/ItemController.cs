@@ -139,6 +139,8 @@ public class ItemsController : ControllerBase
 
         var coreTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
+            "units",
+            "sysunit",
             "monitor",
             "keyboard",
             "mouse",

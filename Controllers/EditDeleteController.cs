@@ -48,12 +48,17 @@ public class EditDeleteController : ControllerBase
 
     private async Task<bool> IsCoreType(string typeName, MySqlConnection conn)
     {
-        if (typeName.Equals("units", StringComparison.OrdinalIgnoreCase))
+        // units = PC-Set (parent table), sysunit = Units (referenced by units.sysunit_id)
+        var coreTypes = new[] { "units", "sysunit" };
+    
+        if (coreTypes.Any(c => typeName.Equals(c, StringComparison.OrdinalIgnoreCase)))
             return true;
-
+    
         var candidates = typeName.Length > 1
             ? new[] { $"{typeName}_id", $"{typeName[..^1]}_id" }
             : new[] { $"{typeName}_id" };
+
+
 
         var inList = string.Join(",",
             candidates.Select(c => $"'{c.Replace("'", "''")}'"));
@@ -156,7 +161,7 @@ public class EditDeleteController : ControllerBase
             $"DROP TABLE IF EXISTS `{typeName.Replace("`", "``")}`",
             conn)
             .ExecuteNonQueryAsync();
-
+ 
         // DELETE FROM type_peri
         var delTypePeri = new MySqlCommand(
             @"DELETE FROM type_peri 
