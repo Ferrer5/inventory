@@ -381,13 +381,17 @@ body {
 }
 
 .status-badge.pending-return {
-  background: #fef3c7;
-  color: #92400e;
+  background: #dcfce7;
+  color: #115E59;
+  border:none;
+  padding:8px;
 }
 
 .status-badge.returned {
-  background: #dcfce7;
-  color: #166534;
+  background: #E6F4EA;
+  color: #188038;
+  border:none;
+  padding:8px;
 }
 
 .status-badge.request {
@@ -395,3 +399,42 @@ body {
   color: #075985;
 }
 
+.action-btn {
+  padding: 5px 12px;
+  border-radius: 8px;
+  border: none;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.accept-btn {
+  background: #E3FED7;
+  color: #639922;
+}
+.accept-btn:hover { background: #d1fabd; }
+
+.decline-btn {
+  background: #FFEFED;
+  color: #B03020;
+}
+.decline-btn:hover { background: #ffd9d5; }
+
+.release-btn {
+  background: #E9ECFF;
+  color: #313552;
+}
+.release-btn:hover { background: #d6daff; }
+
+.cancel-btn {
+  background: #f3f4f6;
+  color: #6b7280;
+}
+.cancel-btn:hover { background: #e5e7eb; }
+
+.return-btn {
+  background: #DFF7F4;
+  color: #115E59;
+}
+.return-btn:hover { background: #c8f0ec; }

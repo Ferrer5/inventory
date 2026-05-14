@@ -22,7 +22,10 @@ const statusColors = {
   delete: { bg: "#FDECEA", text: "#D93025" },
   update: { bg: "#E8F0FE", text: "#1A73E8" },
   insert: { bg: "#E6F4EA", text: "#188038" },
-  edit:   { bg: "#E8F0FE", text: "#1A73E8" }
+  edit:   { bg: "#E8F0FE", text: "#1A73E8" },
+  approve: { bg: "#DFF7F4", text: "#115E59" },
+  return:{ bg: "#DFF7F4", text: "#115E59" },
+  release: { bg: "#DFF7F4", text: "#115E59" }
 };
 
 function getStatusColor(status) {
@@ -83,39 +86,55 @@ async function loadStats() {
 // 2. ACTIVITY LOG
 // ─────────────────────────────────────────────
 
+function formatDescription(description) {
+  if (!description) return '';
+  // Bold the first word (the tag/name), gray out the rest
+  const spaceIndex = description.indexOf(' ');
+  if (spaceIndex === -1) return `<strong style="color:#282828;">${description}</strong>`;
+  
+  const first = description.substring(0, spaceIndex);
+  const rest  = description.substring(spaceIndex);
+  
+  return `<span style="color:#282828;">${first}</span><span style="color:#9ca3af;">${rest}</span>`;
+}
+
 async function loadActivityLog() {
   const data = await apiFetch('/Dashboard/GetActivityLog');
   if (!data || data.length === 0) return;
 
-  document.getElementById("activity-log-day").textContent  = data[0].day;
-  document.getElementById("activity-log-date").textContent = data[0].date;
-
   const container = document.getElementById("activity-log-data");
   container.innerHTML = "";
 
+  let lastDate = null;
+
   data.forEach(item => {
+    // ── Date separator whenever date changes ─────────────────────────────
+    if (item.date !== lastDate) {
+      lastDate = item.date;
+      const sep = document.createElement("div");
+      sep.id = "activity-log-header";
+      sep.style.cssText = "display:flex; justify-content:center; background:#fafafa; padding:5px; font-family:var(--fontp); font-size:13px; color:#d4d4d4; border-bottom:1px solid #e8e8e8;";
+      sep.innerHTML = `<span>${item.day}</span><span style="margin:0 4px;">-</span><span>${item.date}</span>`;
+      container.appendChild(sep);
+    }
+
+    // ── Activity row ──────────────────────────────────────────────────────
     const color = getStatusColor(item.action);
-
-    const row = document.createElement("div");
+    const row   = document.createElement("div");
     row.className = "activity-log-data";
-
     row.innerHTML = `
       <div id="table-hr">
         <div class="activity-log-data-js">
           <span class="activity-log-data-js-time">${item.time}</span>
-          <span class="activity-log-data-js-dot"></span>
-          <span class="activity-log-data-js-tagunit">
-            ${item.description}
-          </span>
+          <span class="activity-log-data-js-dot" style="background:${color.text};"></span>
+          <span class="activity-log-data-js-tagunit">${formatDescription(item.description)}</span>
         </div>
-
         <span class="activity-log-data-js-status"
               style="background:${color.bg}; color:${color.text};">
           ${item.action}
         </span>
       </div>
     `;
-
     container.appendChild(row);
   });
 }
