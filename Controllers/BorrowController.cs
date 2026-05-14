@@ -119,7 +119,7 @@ namespace inventoryweb.Controllers
             }
         }
 
-         [HttpGet("borrowed/{studentId}")]
+          [HttpGet("borrowed/{studentId}")]
 public async Task<IActionResult> GetBorrowed(int studentId)
 {
     try
@@ -165,7 +165,7 @@ public async Task<IActionResult> GetBorrowed(int studentId)
     }
 }
 
-        [HttpGet("reserved/{studentId}")]
+       [HttpGet("reserved/{studentId}")]
         public async Task<IActionResult> GetReserved(int studentId)
         {
             try
@@ -174,12 +174,13 @@ public async Task<IActionResult> GetBorrowed(int studentId)
                 await connection.OpenAsync();
 
                 var query = new MySqlCommand(@"
-                    SELECT b.id, COALESCE(bl.display_name, bl.name) AS name, b.quantity, 
-                           b.datecreated, b.duedate, r.id as record_id, bs.sts AS status, bl.pic 
+                    SELECT b.id, bl.display_name, b.quantity, b.datecreated, b.duedate, 
+                           r.id as record_id, bs.sts as status, bl.pic 
                     FROM borrow b 
                     LEFT JOIN borrowlist bl ON b.item_id = bl.id 
                     LEFT JOIN bstatus bs ON b.borrowstatus = bs.id 
-                    WHERE b.studentid = @sid AND b.borrowstatus = 3 
+                    LEFT JOIN record r ON r.borrowid = b.id
+                    WHERE b.studentid = @sid AND b.borrowstatus = 3 OR b.borrowstatus = 6
                     ORDER BY b.datecreated DESC", connection);
                 query.Parameters.AddWithValue("@sid", studentId);
 
@@ -195,14 +196,14 @@ public async Task<IActionResult> GetBorrowed(int studentId)
                     }
                     items.Add(new
                     {
-                        id       = reader["id"],
-                        name     = reader["display_name"],
+                        id = reader["id"],
+                        name = reader["display_name"],
                         quantity = reader["quantity"],
-                        date     = reader["datecreated"],
-                        status   = reader["status"],
+                        date = reader["datecreated"],
+                        status = reader["status"],
                         deadline = reader["duedate"],
                         record_id = reader["record_id"] == DBNull.Value ? null : (object)reader["record_id"],
-                        pic      = picBase64
+                        pic = picBase64
                     });
                 }
                 return Ok(items);
@@ -212,7 +213,6 @@ public async Task<IActionResult> GetBorrowed(int studentId)
                 return StatusCode(500, new { message = "Error: " + ex.Message });
             }
         }
-
          [HttpGet("returned/{studentId}")]
 public async Task<IActionResult> GetReturned(int studentId)
 {
@@ -286,9 +286,7 @@ public async Task<IActionResult> GetReturned(int studentId)
                 if (request.Quantity > available)
                     return BadRequest(new { message = $"Only {available} available" });
 
-                // use display_name for notification message
-                var nameCmd = new MySqlCommand(
-                    "SELECT COALESCE(display_name, name) FROM borrowlist WHERE id = @id", connection);
+                var nameCmd = new MySqlCommand("SELECT name FROM borrowlist WHERE id = @id", connection);
                 nameCmd.Parameters.AddWithValue("@id", request.ItemId);
                 var itemName = await nameCmd.ExecuteScalarAsync() as string;
 
@@ -297,9 +295,8 @@ public async Task<IActionResult> GetReturned(int studentId)
                 studentCmd.Parameters.AddWithValue("@sid", request.StudentId);
                 var studentName = await studentCmd.ExecuteScalarAsync() as string;
 
-                var borrow = new MySqlCommand(@"
-                    INSERT INTO borrow (studentid, item_id, quantity, datecreated, duedate, borrowstatus) 
-                    VALUES (@studentid, @itemid, @quantity, NOW(), @duedate, @status)", connection);
+                var borrow = new MySqlCommand(@"INSERT INTO borrow (studentid, item_id, quantity, datecreated, duedate, borrowstatus) VALUES (@studentid, @itemid, @quantity, NOW(), @duedate, @status)", connection);
+
                 borrow.Parameters.AddWithValue("@studentid", request.StudentId);
                 borrow.Parameters.AddWithValue("@itemid", request.ItemId);
                 borrow.Parameters.AddWithValue("@quantity", request.Quantity);
@@ -308,15 +305,13 @@ public async Task<IActionResult> GetReturned(int studentId)
                 borrow.Parameters.AddWithValue("@status", 3);
                 await borrow.ExecuteNonQueryAsync();
 
-                var update = new MySqlCommand(
-                    "UPDATE borrowlist SET quantity = quantity - @quantity WHERE id = @id", connection);
+                var update = new MySqlCommand("UPDATE borrowlist SET quantity = quantity - @quantity WHERE id = @id", connection);
                 update.Parameters.AddWithValue("@quantity", request.Quantity);
                 update.Parameters.AddWithValue("@id", request.ItemId);
                 await update.ExecuteNonQueryAsync();
 
                 var notifMsg = $"{studentName} requested to borrow {request.Quantity}x {itemName}.";
-                var notifCmd = new MySqlCommand(
-                    "INSERT INTO notifications (notif, `read`, studentid) VALUES (@msg, 0, -1)", connection);
+                var notifCmd = new MySqlCommand("INSERT INTO notifications (notif, `read`, studentid) VALUES (@msg, 0, -1)", connection);
                 notifCmd.Parameters.AddWithValue("@msg", notifMsg);
                 await notifCmd.ExecuteNonQueryAsync();
 
@@ -328,7 +323,8 @@ public async Task<IActionResult> GetReturned(int studentId)
             }
         }
 
-        [HttpPost("return/{borrowId}")]
+
+       [HttpPost("return/{borrowId}")]
         public async Task<IActionResult> ReturnItem(int borrowId)
         {
             try
@@ -336,15 +332,14 @@ public async Task<IActionResult> GetReturned(int studentId)
                 using var connection = new MySqlConnection(_connStr);
                 await connection.OpenAsync();
 
-                var getCmd = new MySqlCommand(
-                    "SELECT item_id, quantity FROM borrow WHERE id = @id", connection);
+                var getCmd = new MySqlCommand("SELECT item_id, quantity FROM borrow WHERE id = @id", connection);
                 getCmd.Parameters.AddWithValue("@id", borrowId);
 
                 int itemId = 0, quantity = 0;
                 using var reader = await getCmd.ExecuteReaderAsync();
                 if (await reader.ReadAsync())
                 {
-                    itemId   = Convert.ToInt32(reader["item_id"]);
+                    itemId = Convert.ToInt32(reader["item_id"]);
                     quantity = Convert.ToInt32(reader["quantity"]);
                 }
                 reader.Close();
@@ -352,16 +347,9 @@ public async Task<IActionResult> GetReturned(int studentId)
                 if (itemId == 0)
                     return NotFound(new { message = "Borrow record not found" });
 
-                var updateBorrow = new MySqlCommand(
-                    "UPDATE borrow SET borrowstatus = 4 WHERE id = @id", connection);
+                var updateBorrow = new MySqlCommand("UPDATE borrow SET borrowstatus = 4 WHERE id = @id", connection);
                 updateBorrow.Parameters.AddWithValue("@id", borrowId);
                 await updateBorrow.ExecuteNonQueryAsync();
-
-                /*var restoreQty = new MySqlCommand(
-                    "UPDATE borrowlist SET quantity = quantity + @quantity WHERE id = @id", connection);
-                restoreQty.Parameters.AddWithValue("@quantity", quantity);
-                restoreQty.Parameters.AddWithValue("@id", itemId);
-                await restoreQty.ExecuteNonQueryAsync();*/
 
                 return Ok(new { message = "Returned successfully!" });
             }
@@ -370,7 +358,6 @@ public async Task<IActionResult> GetReturned(int studentId)
                 return StatusCode(500, new { message = "Error: " + ex.Message });
             }
         }
-
         [HttpGet("item/{id}")]
         public async Task<IActionResult> GetItem([FromRoute] int id)
         {
@@ -379,9 +366,7 @@ public async Task<IActionResult> GetReturned(int studentId)
                 using var connection = new MySqlConnection(_connStr);
                 await connection.OpenAsync();
 
-                var query = new MySqlCommand(
-                    "SELECT id, COALESCE(display_name, name) AS name, quantity, pic FROM borrowlist WHERE id = @id",
-                    connection);
+                var query = new MySqlCommand("SELECT id, display_name, quantity, pic FROM borrowlist WHERE id = @id", connection);
                 query.Parameters.AddWithValue("@id", id);
 
                 using var reader = await query.ExecuteReaderAsync();
@@ -394,14 +379,12 @@ public async Task<IActionResult> GetReturned(int studentId)
                         picBase64 = Convert.ToBase64String(picBytes);
                     }
 
-                    var itemId   = reader["id"];
-                    var name     = reader["display_name"];
+                    var itemId = reader["id"];
+                    var name = reader["display_name"];
                     var quantity = reader["quantity"];
                     reader.Close();
 
-                    var reservedCmd = new MySqlCommand(
-                        "SELECT COALESCE(SUM(quantity), 0) FROM borrow WHERE item_id = @id AND borrowstatus = 3",
-                        connection);
+                    var reservedCmd = new MySqlCommand("SELECT COALESCE(SUM(quantity), 0) FROM borrow WHERE item_id = @id AND borrowstatus = 3", connection);
                     reservedCmd.Parameters.AddWithValue("@id", itemId);
                     var reserved = await reservedCmd.ExecuteScalarAsync();
 
