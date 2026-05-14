@@ -633,13 +633,14 @@ p {
 
 .activity-log-data-js-status,
 .status-badge {
-  padding: 8px 14px;
-  font-size: 14px;
+  padding: 11px 11px;
+  font-size: 11px;
   font-family: var(--fontp);
   border-radius: 16px;
   margin-right: 8px;
   white-space: nowrap;
 }
+
 
 #table-hr {
   padding: 10px;

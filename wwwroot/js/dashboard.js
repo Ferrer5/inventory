@@ -103,7 +103,7 @@ async function loadActivityLog() {
       <div id="table-hr">
         <div class="activity-log-data-js">
           <span class="activity-log-data-js-time">${item.time}</span>
-          <span class="activity-log-data-js-dot"></span>
+          <span class="activity-log-data-js-dot" style="background:${color.text};"></span>
           <span class="activity-log-data-js-tagunit">
             ${item.description}
           </span>
