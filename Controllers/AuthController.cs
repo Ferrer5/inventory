@@ -142,6 +142,58 @@ namespace inventoryweb.Controllers
             }
         }
 
+        [HttpPost("update")]
+public async Task<IActionResult> UpdateProfile([FromBody] UpdateProfileRequest request)
+{
+    if (request == null)
+        return BadRequest(new { message = "Invalid request" });
+
+    try
+    {
+        using var conn = new MySqlConnection(_connStr);
+        await conn.OpenAsync();
+
+        // Get section id from yands
+        var secCmd = new MySqlCommand(
+            "SELECT id FROM yands WHERE yearandsection = @sec", conn);
+        secCmd.Parameters.AddWithValue("@sec", request.Section);
+        var secId = await secCmd.ExecuteScalarAsync();
+
+        if (secId == null || secId == DBNull.Value)
+            return BadRequest(new { message = "Invalid section selected" });
+
+        // Update studentinfo
+        var updateCmd = new MySqlCommand(@"
+            UPDATE studentinfo SET
+                email = @email,
+                mobilenum = @phone,
+                yearandsection = @sec
+            WHERE studentid = @id", conn);
+        updateCmd.Parameters.AddWithValue("@email", request.Email);
+        updateCmd.Parameters.AddWithValue("@phone", request.Phone ?? "");
+        updateCmd.Parameters.AddWithValue("@sec", secId);
+        updateCmd.Parameters.AddWithValue("@id", request.StudentId);
+        await updateCmd.ExecuteNonQueryAsync();
+
+        // Update password only if provided
+        if (!string.IsNullOrEmpty(request.Password))
+        {
+            var hash = BCrypt.Net.BCrypt.HashPassword(request.Password);
+            var passCmd = new MySqlCommand(
+                "UPDATE accounts SET password = @pass WHERE userid = @id", conn);
+            passCmd.Parameters.AddWithValue("@pass", hash);
+            passCmd.Parameters.AddWithValue("@id", request.StudentId);
+            await passCmd.ExecuteNonQueryAsync();
+        }
+
+        return Ok(new { message = "Profile updated successfully." });
+    }
+    catch (Exception ex)
+    {
+        return StatusCode(500, new { message = "Error: " + ex.Message });
+    }
+}
+
 
         [HttpGet("sections")]
         public async Task<IActionResult> GetSections()
