@@ -1,4 +1,4 @@
-namespace INVENTORYAPP.API.Models
+namespace inventoryweb.API.Models
 {
     public class UpdateProfileRequest
     {
