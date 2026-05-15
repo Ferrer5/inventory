@@ -323,41 +323,51 @@ public async Task<IActionResult> GetReturned(int studentId)
             }
         }
 
+    [HttpPost("return/{borrowId}")]
+public async Task<IActionResult> ReturnItem(int borrowId, [FromBody] ReturnRequest request)
+{
+    try
+    {
+        using var connection = new MySqlConnection(_connStr);
+        await connection.OpenAsync();
 
-       [HttpPost("return/{borrowId}")]
-        public async Task<IActionResult> ReturnItem(int borrowId)
+        var getCmd = new MySqlCommand("SELECT item_id, quantity FROM borrow WHERE id = @id", connection);
+        getCmd.Parameters.AddWithValue("@id", borrowId);
+
+        int itemId = 0, quantity = 0;
+        using var reader = await getCmd.ExecuteReaderAsync();
+        if (await reader.ReadAsync())
         {
-            try
-            {
-                using var connection = new MySqlConnection(_connStr);
-                await connection.OpenAsync();
-
-                var getCmd = new MySqlCommand("SELECT item_id, quantity FROM borrow WHERE id = @id", connection);
-                getCmd.Parameters.AddWithValue("@id", borrowId);
-
-                int itemId = 0, quantity = 0;
-                using var reader = await getCmd.ExecuteReaderAsync();
-                if (await reader.ReadAsync())
-                {
-                    itemId = Convert.ToInt32(reader["item_id"]);
-                    quantity = Convert.ToInt32(reader["quantity"]);
-                }
-                reader.Close();
-
-                if (itemId == 0)
-                    return NotFound(new { message = "Borrow record not found" });
-
-                var updateBorrow = new MySqlCommand("UPDATE borrow SET borrowstatus = 4 WHERE id = @id", connection);
-                updateBorrow.Parameters.AddWithValue("@id", borrowId);
-                await updateBorrow.ExecuteNonQueryAsync();
-
-                return Ok(new { message = "Returned successfully!" });
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, new { message = "Error: " + ex.Message });
-            }
+            itemId   = Convert.ToInt32(reader["item_id"]);
+            quantity = Convert.ToInt32(reader["quantity"]);
         }
+        reader.Close();
+
+        if (itemId == 0)
+            return NotFound(new { message = "Borrow record not found" });
+
+        var updateBorrow = new MySqlCommand(@"
+            UPDATE borrow 
+            SET borrowstatus = 4, 
+                returnReason = @reason, 
+                defectReason = @defect 
+            WHERE id = @id", connection);
+        updateBorrow.Parameters.AddWithValue("@id", borrowId);
+        updateBorrow.Parameters.AddWithValue("@reason", request?.ReturnReason ?? "Finished Using");
+        updateBorrow.Parameters.AddWithValue("@defect", 
+            string.IsNullOrEmpty(request?.DefectReason) ? DBNull.Value : request.DefectReason);
+        await updateBorrow.ExecuteNonQueryAsync();
+
+        return Ok(new { message = "Returned successfully!" });
+    }
+    catch (Exception ex)
+    {
+        return StatusCode(500, new { message = "Error: " + ex.Message });
+    }
+}
+
+       
+
         [HttpGet("item/{id}")]
         public async Task<IActionResult> GetItem([FromRoute] int id)
         {
