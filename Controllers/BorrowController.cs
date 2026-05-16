@@ -323,7 +323,8 @@ public async Task<IActionResult> GetReturned(int studentId)
             }
         }
 
-    [HttpPost("return/{borrowId}")]
+    
+        [HttpPost("return/{borrowId}")]
 public async Task<IActionResult> ReturnItem(int borrowId, [FromBody] ReturnRequest request)
 {
     try
@@ -331,7 +332,8 @@ public async Task<IActionResult> ReturnItem(int borrowId, [FromBody] ReturnReque
         using var connection = new MySqlConnection(_connStr);
         await connection.OpenAsync();
 
-        var getCmd = new MySqlCommand("SELECT item_id, quantity FROM borrow WHERE id = @id", connection);
+        var getCmd = new MySqlCommand(
+            "SELECT item_id, quantity FROM borrow WHERE id = @id", connection);
         getCmd.Parameters.AddWithValue("@id", borrowId);
 
         int itemId = 0, quantity = 0;
@@ -346,17 +348,32 @@ public async Task<IActionResult> ReturnItem(int borrowId, [FromBody] ReturnReque
         if (itemId == 0)
             return NotFound(new { message = "Borrow record not found" });
 
-        var updateBorrow = new MySqlCommand(@"
+        int? defectInfoId = null;
+
+        // If defect — insert into defective_info first
+        if (request.ReturnReasonId == 3 && !string.IsNullOrEmpty(request.DefectDescription))
+        {
+            var defectCmd = new MySqlCommand(@"
+                INSERT INTO defective_info (date, text, type, itemid)
+                VALUES (NOW(), @text, 'Borrow Return', @itemid);
+                SELECT LAST_INSERT_ID();", connection);
+            defectCmd.Parameters.AddWithValue("@text", request.DefectDescription);
+            defectCmd.Parameters.AddWithValue("@itemid", itemId);
+            defectInfoId = Convert.ToInt32(await defectCmd.ExecuteScalarAsync());
+        }
+
+        // Update borrow — set status to 4 (returned), returnReason, defectReason
+        var updateCmd = new MySqlCommand(@"
             UPDATE borrow 
-            SET borrowstatus = 4, 
-                returnReason = @reason, 
-                defectReason = @defect 
+            SET borrowstatus = 4,
+                returnReason = @reason,
+                defectReason = @defect
             WHERE id = @id", connection);
-        updateBorrow.Parameters.AddWithValue("@id", borrowId);
-        updateBorrow.Parameters.AddWithValue("@reason", request?.ReturnReason ?? "Finished Using");
-        updateBorrow.Parameters.AddWithValue("@defect", 
-            string.IsNullOrEmpty(request?.DefectReason) ? DBNull.Value : request.DefectReason);
-        await updateBorrow.ExecuteNonQueryAsync();
+        updateCmd.Parameters.AddWithValue("@id", borrowId);
+        updateCmd.Parameters.AddWithValue("@reason", request.ReturnReasonId);
+        updateCmd.Parameters.AddWithValue("@defect", 
+            defectInfoId.HasValue ? defectInfoId.Value : DBNull.Value);
+        await updateCmd.ExecuteNonQueryAsync();
 
         return Ok(new { message = "Returned successfully!" });
     }
@@ -365,7 +382,6 @@ public async Task<IActionResult> ReturnItem(int borrowId, [FromBody] ReturnReque
         return StatusCode(500, new { message = "Error: " + ex.Message });
     }
 }
-
        
 
         [HttpGet("item/{id}")]
