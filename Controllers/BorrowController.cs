@@ -180,7 +180,7 @@ public async Task<IActionResult> GetBorrowed(int studentId)
                     LEFT JOIN borrowlist bl ON b.item_id = bl.id 
                     LEFT JOIN bstatus bs ON b.borrowstatus = bs.id 
                     LEFT JOIN record r ON r.borrowid = b.id
-                    WHERE b.studentid = @sid AND b.borrowstatus = 3 OR b.borrowstatus = 6
+                    WHERE b.studentid = @sid AND (b.borrowstatus = 3 OR b.borrowstatus = 6)
                     ORDER BY b.datecreated DESC", connection);
                 query.Parameters.AddWithValue("@sid", studentId);
 
