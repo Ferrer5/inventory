@@ -22,7 +22,7 @@ public class UnitController : ControllerBase
     public async Task<IActionResult> GetUnits()
     {
         var units = await _context.Units
-            .Include(u => u.Sysunit)
+            .Include(u => u.Sysunit).ThenInclude(s => s!.Status)   // ← FIX: include Sysunit Status
             .Include(u => u.Monitor).ThenInclude(m => m!.Status)
             .Include(u => u.Keyboard).ThenInclude(k => k!.Status)
             .Include(u => u.Mouse).ThenInclude(m => m!.Status)
@@ -41,6 +41,7 @@ public class UnitController : ControllerBase
             status           = u.Status?.Status1,
             sysunit_id       = u.Sysunitid,
             sysunit          = u.Sysunit?.Tag,
+            sysunit_status   = u.Sysunit?.Status?.Status1,   // ← FIX: was missing
             room             = u.Loc?.Room?.Name,
             building         = u.Loc?.Building?.Name,
             monitor_id       = u.MonitorId,
@@ -324,10 +325,10 @@ public class UnitController : ControllerBase
             .Include(u => u.Loc)
             .FirstOrDefaultAsync(u => u.Id == dto.UnitId);
         if (unit == null) return BadRequest("Unit not found");
-    
-        int buildingId = unit.Loc?.Buildingid ?? 6;  // fallback to placeholder
-        int roomId     = unit.Loc?.Roomid     ?? 11;  // fallback to placeholder
-    
+
+        int buildingId = unit.Loc?.Buildingid ?? 6;
+        int roomId     = unit.Loc?.Roomid     ?? 11;
+
         if (dto.Column.ToLower() == "building")
         {
             if (dto.ExistingId.HasValue)
@@ -352,8 +353,7 @@ public class UnitController : ControllerBase
                 roomId = r.Id;
             }
         }
-    
-        // Always find or create Loc — both sides guaranteed non-null now
+
         var loc = await _context.Locs
             .FirstOrDefaultAsync(l => l.Buildingid == buildingId && l.Roomid == roomId);
         if (loc == null)
@@ -363,7 +363,7 @@ public class UnitController : ControllerBase
             await _context.SaveChangesAsync();
         }
         unit.Locid = loc.Id;
-    
+
         await _context.SaveChangesAsync();
         return Ok();
     }
@@ -400,9 +400,9 @@ public class UnitController : ControllerBase
 // ── DTOs ──────────────────────────────────────────────────────────────────────
 public class PullOutDto
 {
-    public int  UnitId  { get; set; }
+    public int    UnitId { get; set; }
     public string Column { get; set; } = "";
-    public int? ItemId  { get; set; }   
+    public int?   ItemId { get; set; }
 }
 
 public class AssignDto
@@ -416,7 +416,7 @@ public class ReplaceDto
 {
     public int    UnitId    { get; set; }
     public string Column    { get; set; } = "";
-    public int?   OldItemId { get; set; }   // nullable — cell may have been empty
+    public int?   OldItemId { get; set; }
     public int    NewItemId { get; set; }
 }
 
@@ -432,7 +432,6 @@ public class UpdateTagDto
     public int    UnitId { get; set; }
     public string Tag    { get; set; } = "";
 }
-
 
 public class UpdateLocationDto
 {

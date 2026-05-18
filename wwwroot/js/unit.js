@@ -20,8 +20,9 @@ function apiRowToUnit(u) {
     locId:            u.loc_id            ?? null,
     periId:           u.peri_id           ?? null,
     pcSet:            u.tag               ?? '',
-    sysunitId:        u.sysunit_id        ?? null, 
-    sysunit:          u.sysunit           ?? '',  
+    sysunitId:        u.sysunit_id        ?? null,
+    sysunit:          u.sysunit           ?? '',
+    sysunitStatus:    u.sysunit_status    ?? '',   // ← FIX: was missing, caused white dot
     monitor:          u.monitor           ?? '',
     monitorId:        u.monitor_id        ?? null,
     monitorStatus:    u.monitor_status    ?? '',
@@ -78,9 +79,10 @@ function colItemId(unit, col) {
 }
 
 // ── Defect detection ──────────────────────────────────────────────────────────
+// Checks all component statuses including sysunit — now works because sysunitStatus is populated
 function rowHasDefect(unit) {
-  return ['monitorStatus','keyboardStatus','mouseStatus',
-          'lanStatus','avrStatus','hdmiStatus','powercordStatus', 'sysunitStatus']
+  return ['sysunitStatus', 'monitorStatus', 'keyboardStatus', 'mouseStatus',
+          'lanStatus', 'avrStatus', 'hdmiStatus', 'powercordStatus']
     .some(k => (unit[k] || '').toLowerCase() === 'defect');
 }
 
@@ -110,9 +112,6 @@ function makePlusIcon() {
 }
 
 // ── Status cell ───────────────────────────────────────────────────────────────
-// Normal mode  → read-only colored badge
-// Edit mode    → dropdown (Active/Inactive), unless defect (read-only)
-// Defect auto  → always shows Defect badge regardless of stored status
 function makeStatusCell(rowIdx) {
   const unit     = units[rowIdx];
   const isDefect = rowHasDefect(unit);
@@ -176,17 +175,16 @@ function makeStatusCell(rowIdx) {
     item.addEventListener('mouseenter', () => item.style.background = oc.hoverBg);
     item.addEventListener('mouseleave', () => item.style.background = 'white');
     item.addEventListener('mousedown', async e => {
-    e.stopPropagation();
-    units[rowIdx].status = opt;
-    dropdown.style.display = 'none';
-    // ← replace the manual style updates with a full re-render
-    await fetch('/api/unit/update', {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ unitId: units[rowIdx].id, column: 'status', value: opt }),
+      e.stopPropagation();
+      units[rowIdx].status = opt;
+      dropdown.style.display = 'none';
+      await fetch('/api/unit/update', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ unitId: units[rowIdx].id, column: 'status', value: opt }),
+      });
+      await loadUnits();
     });
-    await loadUnits();  // ← this re-renders the whole table with fresh data
-  });
     dropdown.appendChild(item);
   });
 
@@ -486,9 +484,6 @@ function renderTable(filter = '') {
     tr.dataset.rowIdx = rowIdx;
     if (rowHasDefect(row)) tr.style.background = '#fff8f8';
 
-    // ── Trash cell (always first, visible only in pull-out mode) ─────────────
-
-    // ── Data columns ─────────────────────────────────────────────────────────
     COLUMNS.forEach(col => {
       const td = document.createElement('td');
       td.dataset.col    = col;
@@ -511,13 +506,13 @@ function renderTable(filter = '') {
         }
 
       } else if (col === 'sysunit') {
-          if (row[col]) {
-            td.appendChild(makeCellContent(row[col], colStatus(row, col)));
-          } else {
-            td.textContent = '–';
-            td.style.color = '#ccc';
-          }
-        
+        if (row[col]) {
+          td.appendChild(makeCellContent(row[col], colStatus(row, col)));
+        } else {
+          td.textContent = '–';
+          td.style.color = '#ccc';
+        }
+
         if (!row[col]) {
           if (pulloutMode) {
             td.textContent = '';
@@ -539,8 +534,7 @@ function renderTable(filter = '') {
             td.addEventListener('click', () => doPullOut(rowIdx, col));
           }
         }
-      
-      
+
       } else if (col === 'room' || col === 'building') {
         td.textContent = row[col] || '–';
         if (!row[col]) td.style.color = '#ccc';
@@ -550,7 +544,6 @@ function renderTable(filter = '') {
         }
 
       } else if (!locked && !hasVal) {
-        // Empty peripheral cell
         td.classList.add('empty-cell');
         td.textContent = '–';
         td.style.color = '#ccc';
@@ -565,7 +558,6 @@ function renderTable(filter = '') {
         }
 
       } else if (!locked) {
-        // Filled peripheral cell
         td.appendChild(makeCellContent(row[col], colStatus(row, col)));
         if (editMode) {
           td.classList.add('draggable'); td.style.cursor = 'pointer';
@@ -630,7 +622,7 @@ async function loadUnits() {
   units          = data.map(apiRowToUnit);
   renderTable(searchInput.value);
 }
- 
+
 function hideSkeleton() {
   const skeleton = document.getElementById('skeleton-overlay');
   if (skeleton) {
@@ -646,7 +638,7 @@ function hideSkeleton() {
 
 window.addEventListener("DOMContentLoaded", () => {
   Promise.all([
-    loadUnits(), 
+    loadUnits(),
   ]).then(() => hideSkeleton())
     .catch(() => hideSkeleton())
     .finally(() => hideSkeleton());
