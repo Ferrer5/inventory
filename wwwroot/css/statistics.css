@@ -1,0 +1,177 @@
+            /* ── Main content area ─────────────────────────────────────── */
+        #stats-content {
+            flex: 1;
+            padding: 28px 32px;
+            overflow-y: auto;
+            background: #f1f5f9;
+            min-height: 100vh;
+        }
+
+        .stats-heading {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #1e293b;
+            margin: 0 0 20px 0;
+        }
+
+        /* ── Cards grid ────────────────────────────────────────────── */
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 18px;
+        }
+
+        /* ── Skeleton ──────────────────────────────────────────────── */
+        .skeleton {
+            background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.4s infinite;
+            border-radius: 8px;
+        }
+        @keyframes shimmer {
+            0%   { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+        .sk-card {
+            height: 185px;
+            border-radius: 14px;
+        }
+
+        /* ── Stat card ─────────────────────────────────────────────── */
+        .stat-card {
+            background: #fff;
+            border-radius: 14px;
+            box-shadow: 0 2px 10px rgba(0,0,0,.06);
+            padding: 18px 20px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            transition: box-shadow .2s;
+        }
+        .stat-card:hover {
+            box-shadow: 0 6px 22px rgba(0,0,0,.11);
+        }
+
+        /* Card header */
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .card-title {
+            font-size: .95rem;
+            font-weight: 700;
+            color: #1e293b;
+        }
+        .card-total {
+            background: #1e293b;
+            color: #fff;
+            font-size: .72rem;
+            font-weight: 600;
+            padding: 3px 10px;
+            border-radius: 20px;
+        }
+
+        /* Progress bar */
+        .progress-bar {
+            height: 6px;
+            border-radius: 99px;
+            background: #e2e8f0;
+            display: flex;
+            overflow: hidden;
+        }
+        .progress-segment {
+            height: 100%;
+            transition: width .5s ease;
+        }
+
+        /* Status pills */
+        .status-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px;
+        }
+        .status-pill {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 7px;
+            padding: 4px 9px;
+            font-size: .75rem;
+            color: #334155;
+            font-weight: 500;
+        }
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .status-count {
+            font-weight: 700;
+            color: #1e293b;
+        }
+
+        /* Divider */
+        .card-divider {
+            border: none;
+            border-top: 1px solid #f1f5f9;
+            margin: 0;
+        }
+
+        /* Source section */
+        .source-label {
+            font-size: .68rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: .6px;
+            color: #94a3b8;
+            margin-bottom: 7px;
+        }
+        .source-row {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .source-item {
+            display: flex;
+            align-items: center;
+            font-size: .78rem;
+            color: #475569;
+            gap: 8px;
+        }
+        .source-name {
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            min-width: 80px;
+            max-width: 110px;
+        }
+        .source-bar-wrap {
+            flex: 1;
+            height: 5px;
+            background: #f1f5f9;
+            border-radius: 99px;
+            overflow: hidden;
+        }
+        .source-bar-fill {
+            height: 100%;
+            background: #6366f1;
+            border-radius: 99px;
+            transition: width .5s ease;
+        }
+        .source-count {
+            font-weight: 700;
+            color: #1e293b;
+            min-width: 20px;
+            text-align: right;
+        }
+
+        .no-data {
+            font-size: .78rem;
+            color: #94a3b8;
+            font-style: italic;
+        }

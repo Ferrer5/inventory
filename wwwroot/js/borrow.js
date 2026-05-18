@@ -257,8 +257,6 @@ activeFilter = 'request';
 switchTableHead('request');
 document.querySelector('[data-filter="request"]').classList.add('active');
 document.querySelector('[data-filter="pending"]').classList.remove('active');
-loadRecords();
-loadCounts();
 
 
 // ─── item card edit popup ────────────────────────────────────────────────────
@@ -519,3 +517,14 @@ setInterval(() => {
   loadCounts();
   loadItems();
 }, 30000);*/
+
+function hideBorrowSkeleton() {
+  const sk = document.getElementById('borrow-skeleton');
+  if (!sk) return;
+  sk.style.opacity    = '0';
+  sk.style.transition = 'opacity 0.3s ease';
+  setTimeout(() => sk.remove(), 300);
+}
+
+// Then at the bottom where you initialize, wrap in Promise.all:
+Promise.all([loadRecords(), loadCounts()]).finally(() => hideBorrowSkeleton());

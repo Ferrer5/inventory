@@ -129,8 +129,9 @@ body {
 }
 
 .content {
+  position: relative;
   flex: 1;
-  padding: 20px;
+  padding:0;
   min-width: 0;
   border: 1px solid #DFDFDF;
   border-radius: 16px;
@@ -142,9 +143,9 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 20px;
+  margin-bottom:8px;
   border-bottom: 1px solid #E5E7EB;
-  padding-bottom: 10px;
+  padding:10px;
   flex-wrap: wrap;
 }
 
@@ -221,6 +222,7 @@ body {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 20px;
+  padding:0 16px 16px ;
 }
 
 .item-card {
@@ -324,14 +326,12 @@ body {
   min-width: 800px;
 }
 
-.borrow-table th {
-  text-align: left;
-  border-bottom: 1px solid #E5E7EB;
-  font-size: 11px;
-  color: #434343;
-  padding: 12px 15px;
-  white-space: nowrap;
-  background: #fafafa;
+.borrow-table th{
+  color:#f3f3f3;
+  padding:8px 0;
+  background:#353a3e;
+  font-size:12px;
+  text-align:center;
 }
 
 .borrow-table td {
@@ -438,3 +438,79 @@ body {
   color: #115E59;
 }
 .return-btn:hover { background: #c8f0ec; }
+
+/* ── Borrow skeleton ─────────────────────────────────────────── */
+#borrow-skeleton {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bsk-block {
+  background: linear-gradient(90deg, #e8e8e8 25%, #f5f5f5 50%, #e8e8e8 75%);
+  background-size: 200% 100%;
+  animation: bsk-shimmer 1.4s infinite;
+}
+
+@keyframes bsk-shimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.bsk-tab-bar {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #E5E7EB;
+}
+
+.bsk-filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bsk-table {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border: 1px solid #E5E7EB;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.bsk-thead {
+  padding: 8px;
+  background: #fafafa;
+  border-bottom: 1px solid #E5E7EB;
+}
+
+.bsk-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.bsk-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 15px;
+  border-bottom: 1px solid #E5E7EB;
+}
+
+.bsk-row:last-child {
+  border-bottom: none;
+}
+
+#borrow-skeleton {
+  position: absolute;
+  inset: 0;
+  background: white;
+  border-radius: 16px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  z-index: 10;
+}
