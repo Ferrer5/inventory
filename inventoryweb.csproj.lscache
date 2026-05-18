@@ -474,6 +474,7 @@ Views/Home/
  import.cshtml
  Index.cshtml
  Privacy.cshtml
+ statistics.cshtml
  unit.cshtml
 Views/Shared/
  Error.cshtml
@@ -491,6 +492,7 @@ Views/Home/
  import.cshtml
  Index.cshtml
  Privacy.cshtml
+ statistics.cshtml
  unit.cshtml
 Views/Shared/
  Error.cshtml
