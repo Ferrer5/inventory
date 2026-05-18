@@ -1,6 +1,6 @@
 // ── Column order ──────────────────────────────────────────────────────────────
 const COLUMNS     = ['pcSet', 'sysunit', 'monitor', 'keyboard', 'mouse', 'lan', 'avr', 'hdmi', 'powercord', 'room', 'building', 'status'];
-const LOCKED_COLS = ['pcSet', 'room', 'building', 'status'];
+const LOCKED_COLS = ['pcSet', 'room', 'building', 'status']; 
 
 // ── Runtime state ─────────────────────────────────────────────────────────────
 let units       = [];
@@ -89,6 +89,7 @@ const colorMap = {
   Active:   { bg: '#E3FED7', color: '#639922', hoverBg: '#d1fabd' },
   Inactive: { bg: '#E9ECFF', color: '#313552', hoverBg: '#d6daff' },
   Defect:   { bg: '#FFEFED', color: '#B03020', hoverBg: '#ffd9d5' },
+  Lost:     { bg: '#2E4057', color: '#F7EDE2', hoverBg: '#ffd9d5' },
 };
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -511,8 +512,12 @@ function renderTable(filter = '') {
         }
 
       } else if (col === 'sysunit') {
-        td.textContent = row[col] || '–';
-        if (!row[col]) td.style.color = '#ccc';
+          if (row[col]) {
+            td.appendChild(makeCellContent(row[col], colStatus(row, col)));
+          } else {
+            td.textContent = '–';
+            td.style.color = '#ccc';
+          }
         
         if (!row[col]) {
           if (pulloutMode) {

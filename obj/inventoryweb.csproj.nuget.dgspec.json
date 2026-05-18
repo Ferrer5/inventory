@@ -1,26 +1,25 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\nicol\\VScode\\inventoryweb\\inventoryweb.csproj": {}
+    "C:\\Users\\jaymark.pimentel\\inventory\\inventoryweb.csproj": {}
   },
   "projects": {
-    "C:\\Users\\nicol\\VScode\\inventoryweb\\inventoryweb.csproj": {
+    "C:\\Users\\jaymark.pimentel\\inventory\\inventoryweb.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\nicol\\VScode\\inventoryweb\\inventoryweb.csproj",
+        "projectUniqueName": "C:\\Users\\jaymark.pimentel\\inventory\\inventoryweb.csproj",
         "projectName": "inventoryweb",
-        "projectPath": "C:\\Users\\nicol\\VScode\\inventoryweb\\inventoryweb.csproj",
-        "packagesPath": "C:\\Users\\nicol\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\nicol\\VScode\\inventoryweb\\obj\\",
+        "projectPath": "C:\\Users\\jaymark.pimentel\\inventory\\inventoryweb.csproj",
+        "packagesPath": "C:\\Users\\jaymark.pimentel\\.nuget\\packages\\",
+        "outputPath": "C:\\Users\\jaymark.pimentel\\inventory\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
-          "C:\\Users\\nicol\\AppData\\Roaming\\NuGet\\NuGet.Config"
+          "C:\\Users\\jaymark.pimentel\\AppData\\Roaming\\NuGet\\NuGet.Config"
         ],
         "originalTargetFrameworks": [
           "net10.0"
         ],
         "sources": {
-          "C:\\Program Files\\dotnet\\library-packs": {},
           "https://api.nuget.org/v3/index.json": {}
         },
         "frameworks": {
