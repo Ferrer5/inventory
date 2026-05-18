@@ -29,5 +29,10 @@ namespace inventoryweb.Controllers
         {
             return View("import");
         }
+
+         public IActionResult statistics()
+        {
+            return View("statistics");
+        }
     }
 }

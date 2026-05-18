@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+  
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="png" src="~/img/logo1.png">
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="~/css/fulllist.css">
+    <title>Document</title>
+  </head>
+<body>
+
+  <!-- ── HEADER (from dashboard) ─────────────────────────────────────────── -->
+  <div id="header">
+    <div class="left">
+      <img src="~/img/logo1.png" alt="School Logo">
+      <p>Simplified Monitoring and Resource Tracking</p>
+    </div>
+  </div>
+  <!-- ── END HEADER ──────────────────────────────────────────────────────── -->
+
+  <div id="container">
+
+    <!-- ── SIDEBAR (from dashboard) ──────────────────────────────────────── -->
+    <div id="background-sidebar">
+      <nav class="sidebar">
+      <div class="nav-btn" onclick="window.location.href='/Home/dashboard'">
+        <img src="https://cdn-icons-png.flaticon.com/512/1828/1828765.png" alt="Dashboard">
+      </div>
+      <div class="nav-btn" onclick="window.location.href='/Home/fulllist'">
+        <img src="https://cdn-icons-png.flaticon.com/512/11831/11831541.png" alt="Full List">
+      </div>
+      <div class="nav-btn " onclick="window.location.href='/Home/unit'">
+        <img src="https://cdn-icons-png.flaticon.com/512/3354/3354976.png" alt="Unit">
+      </div>
+      <div class="nav-btn" onclick="window.location.href='/Home/borrow'">
+        <img src="https://cdn-icons-png.flaticon.com/512/1710/1710414.png" alt="borrow">
+      </div>
+      <div class="nav-btn active-nav" onclick="window.location.href='/Home/statistics'">
+        <img src="https://cdn-icons-png.flaticon.com/512/4254/4254738.png" alt="statistics">
+      </div>
+    </nav>
+    </div>
+    <!-- ── END SIDEBAR ────────────────────────────────────────────────────── -->
+
+
+    <script src="~/js/statistics.js"></script>
+  </body>
+</html>
