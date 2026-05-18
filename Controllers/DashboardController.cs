@@ -35,7 +35,7 @@ public IActionResult GetActivityLog()
             DATE_FORMAT(time, '%m-%d-%Y') AS date,
             DAYNAME(time) AS day
         FROM activity_log
-        ORDER BY time DESC
+        ORDER BY time ASC
         LIMIT 50
     ", conn);
 
