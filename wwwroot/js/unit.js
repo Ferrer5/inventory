@@ -487,7 +487,6 @@ function renderTable(filter = '') {
     if (rowHasDefect(row)) tr.style.background = '#fff8f8';
 
     // ── Trash cell (always first, visible only in pull-out mode) ─────────────
-    tr.appendChild(makeTrashCell(rowIdx));
 
     // ── Data columns ─────────────────────────────────────────────────────────
     COLUMNS.forEach(col => {

@@ -4,10 +4,10 @@
 
 const STATUS_COLORS = {
     active:   '#22c55e',
-    inactive: '#94a3b8',
-    lost:     '#ef4444',
-    defect:   '#f97316',
-    borrowed: '#3b82f6',
+    inactive: '#a4afff',
+    lost:     '#fcd6ac',
+    defect:   '#B03020',
+    borrowed: '#c5fff8',
 };
 
 // Statuses to hide from the cards

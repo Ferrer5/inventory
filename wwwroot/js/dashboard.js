@@ -113,7 +113,7 @@ async function loadActivityLog() {
       lastDate = item.date;
       const sep = document.createElement("div");
       sep.id = "activity-log-header";
-      sep.style.cssText = "display:flex; justify-content:center; background:#fafafa; padding:5px; font-family:var(--fontp); font-size:13px; color:#d4d4d4; border-bottom:1px solid #e8e8e8;";
+      sep.style.cssText = "display:flex; justify-content:center; background:#FFFFFF; padding:5px; font-family:var(--fontp); font-size:13px; color:#9ca3af; border-bottom:1px solid #e8e8e8;";
       sep.innerHTML = `<span>${item.day}</span><span style="margin:0 4px;">-</span><span>${item.date}</span>`;
       container.appendChild(sep);
     }
@@ -368,6 +368,7 @@ document.getElementById('yand-save-btn').addEventListener('click', async () => {
 
     closeYandForm();
     await loadYands();
+    showNotification('SUCCESS!', 'Year & Section saved.');
   } catch {
     showYandErr('Request failed.');
   }
@@ -515,6 +516,7 @@ document.getElementById('yand-confirm-delete').addEventListener('click', async (
     pendingDeleteId = null;
     transferTarget  = null;
     await loadYands();
+    showNotification('DELETED!', 'Year & Section was removed.');
   } catch (err) {
     console.error('Failed to delete:', err);
     alert('Request failed.');
@@ -563,3 +565,55 @@ function hideSkeleton() {
     setTimeout(() => skeleton.remove(), 300);
   }
 }
+
+let notifTimeout = null;
+
+function showNotification(title, message, duration = 3000) {
+  const card = document.createElement('div');
+  card.className = 'notification-card';
+  card.innerHTML = `
+    <span class="corner tl"></span>
+    <span class="corner tr"></span>
+    <span class="corner bl"></span>
+    <span class="corner br"></span>
+    <p class="notif-title">${title}</p>
+    <hr>
+    <p class="notif-message">${message}</p>
+  `;
+
+  document.body.appendChild(card);
+  repositionNotifs();
+
+  // force reflow then slide in
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => card.classList.add('show'));
+  });
+
+  function dismiss() {
+    card.classList.remove('show');
+    card.classList.add('hide');
+    card.addEventListener('transitionend', () => {
+      card.remove();
+      repositionNotifs();
+    }, { once: true });
+  }
+
+  card.addEventListener('click', dismiss);
+  setTimeout(dismiss, duration);
+}
+
+function repositionNotifs() {
+  const cards = document.querySelectorAll('.notification-card');
+  let offset = 70;
+  cards.forEach(c => {
+    c.style.top = offset + 'px';
+    offset += c.offsetHeight + 10;
+  });
+}
+
+document.getElementById('notification-card').addEventListener('click', () => {
+  if (notifTimeout) clearTimeout(notifTimeout);
+  const card = document.getElementById('notification-card');
+  card.classList.remove('show');
+  card.classList.add('hide');
+});

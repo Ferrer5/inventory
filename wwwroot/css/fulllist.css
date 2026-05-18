@@ -554,12 +554,23 @@ padding-left:8px;
   cursor:pointer;
 }
 
+#table th {
+      text-align: center;
+    border-bottom: 1px solid #F3F3F3;
+    font-size: 12px;
+    color: #f3f3f3;
+    padding: 8px 0;
+    white-space: nowrap;
+    background: #353a3e;
+    overflow: hidden;
+    text-overflow: ellipsis;
 
+}
 
 
 #table td {
   color:#161616;
-  font-size:15px;
+  font-size:13px;
   padding:5px 0;
   font-family:var(--fontp);
 }
