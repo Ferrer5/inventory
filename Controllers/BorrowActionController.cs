@@ -332,6 +332,122 @@ public class BorrowActionController : ControllerBase
 
         return Ok();
     }
+
+    // POST: /api/borrowaction/{recordId}/mark-lost
+    [HttpPost("{recordId}/mark-lost")]
+    public async Task<IActionResult> MarkLost(int recordId)
+    {
+        var record = await _context.Records
+            .Include(r => r.Borrow)
+            .FirstOrDefaultAsync(r => r.Id == recordId);
+
+        if (record == null)
+            return NotFound();
+
+        var borrowId = record.Borrow!.Id;
+
+        var recordItems = await _context.RecordItems
+            .Where(ri => ri.RecordId == borrowId)
+            .ToListAsync();
+
+        // Set item status to Lost (status_id = 6)
+        foreach (var ri in recordItems)
+        {
+            #pragma warning disable EF1002
+            var tableName = SanitizeTableName(ri.TableName);
+
+            await _context.Database.ExecuteSqlRawAsync(
+                $"UPDATE `{tableName}` SET status_id = 6 WHERE id = @itemId",
+                new MySqlParameter("@itemId", ri.ItemId)
+            );
+            #pragma warning restore EF1002
+        }
+
+        // Set borrow status to Lost (bstatus id = 7)
+        record.Borrow!.Borrowstatus = 7;
+        record.Datereturned = DateTime.Today;
+
+        await _context.SaveChangesAsync();
+
+        // LOG
+        await LogActivity(
+            "LOST",
+            $"Borrow record #{recordId} marked as lost"
+        );
+
+        return Ok();
+    }
+
+    // POST: /api/borrowaction/{recordId}/mark-damaged
+    [HttpPost("{recordId}/mark-damaged")]
+    public async Task<IActionResult> MarkDamaged(int recordId)
+    {
+        var record = await _context.Records
+            .Include(r => r.Borrow)
+            .FirstOrDefaultAsync(r => r.Id == recordId);
+
+        if (record == null)
+            return NotFound();
+
+        var borrowId = record.Borrow!.Id;
+
+        var recordItems = await _context.RecordItems
+            .Where(ri => ri.RecordId == borrowId)
+            .ToListAsync();
+
+        // Set item status to Defect (status_id = 3)
+        foreach (var ri in recordItems)
+        {
+            #pragma warning disable EF1002
+            var tableName = SanitizeTableName(ri.TableName);
+
+            await _context.Database.ExecuteSqlRawAsync(
+                $"UPDATE `{tableName}` SET status_id = 3 WHERE id = @itemId",
+                new MySqlParameter("@itemId", ri.ItemId)
+            );
+            #pragma warning restore EF1002
+        }
+
+        // Set borrow status to Damaged (bstatus id = 9)
+        record.Borrow!.Borrowstatus = 9;
+        record.Datereturned = DateTime.Today;
+
+        await _context.SaveChangesAsync();
+
+        // LOG
+        await LogActivity(
+            "DAMAGED",
+            $"Borrow record #{recordId} marked as damaged"
+        );
+
+        return Ok();
+    }
+
+    // POST: /api/borrowaction/{recordId}/resolve
+    [HttpPost("{recordId}/resolve")]
+    public async Task<IActionResult> Resolve(int recordId)
+    {
+        var record = await _context.Records
+            .Include(r => r.Borrow)
+            .FirstOrDefaultAsync(r => r.Id == recordId);
+
+        if (record == null)
+            return NotFound();
+
+        // Set borrow status to Resolved (bstatus id = 8)
+        record.Borrow!.Borrowstatus = 8;
+        record.Datereturned = DateTime.Today;
+
+        await _context.SaveChangesAsync();
+
+        // LOG
+        await LogActivity(
+            "RESOLVE",
+            $"Borrow record #{recordId} resolved"
+        );
+
+        return Ok();
+    }
 }
 
 public class DynamicItemDto
