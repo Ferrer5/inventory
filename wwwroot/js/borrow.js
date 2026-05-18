@@ -44,7 +44,6 @@ async function loadItems() {
     card.classList.add('item-card');
     card.style.cursor = 'pointer';
 
-    // ── image wrapper ─────────────────────────────────────────────────────
     const imgWrapper = document.createElement('div');
     imgWrapper.classList.add('item-card-img');
 
@@ -55,7 +54,6 @@ async function loadItems() {
       imgWrapper.appendChild(imgEl);
     }
 
-    // ── name + stock ──────────────────────────────────────────────────────
     const nameEl = document.createElement('p');
     nameEl.classList.add('item-card-name');
     nameEl.textContent = item.name;
@@ -91,13 +89,20 @@ function statusBadge(status) {
     'borrowed':      'pending-return',
     'returnpending': 'pending-return',
     'returned':      'returned',
-    'reserved':      'request'
+    'resolved':      'returned',
+    'reserved':      'request',
+    'lost':          'lost',
+    'damaged':       'damaged'
   };
   const key = (status || '').toLowerCase();
   const cls = map[key] || '';
   const label = key === 'borrowed'      ? 'Borrowed'
               : key === 'returnpending' ? 'Pending Return'
               : key === 'reserved'      ? 'Reserved'
+              : key === 'returned'      ? 'Returned'
+              : key === 'resolved'      ? 'Resolved'
+              : key === 'lost'          ? 'Lost'
+              : key === 'damaged'       ? 'Damaged'
               : status ?? 'N/A';
   return `<button class="status-badge ${cls}">${label}</button>`;
 }
@@ -106,12 +111,13 @@ async function loadCounts() {
   try {
     const response = await fetch('/api/record/counts');
     const data = await response.json();
-    document.getElementById('count-records').textContent = data.request + data.tobeclaimed + data.borrowed + data.pending + data.returned;
+    document.getElementById('count-records').textContent = data.request + data.tobeclaimed + data.borrowed + data.pending + data.returned + data.defect;
     document.getElementById('fc-request').textContent     = data.request;
     document.getElementById('fc-tobeclaimed').textContent = data.tobeclaimed;
     document.getElementById('fc-borrowed').textContent    = data.borrowed;
     document.getElementById('fc-pending').textContent     = data.pending;
     document.getElementById('fc-returned').textContent    = data.returned;
+    document.getElementById('fc-defect').textContent      = data.defect;
   } catch (e) {
     console.error('Failed to load counts:', e);
   }
@@ -130,6 +136,7 @@ async function loadRecords() {
                    : activeFilter === 'pending'     ? 9
                    : activeFilter === 'borrowed'    ? 9
                    : activeFilter === 'tobeclaimed' ? 7
+                   : activeFilter === 'defect'      ? 10
                    : 7; // request
 
     data.forEach(r => {
@@ -192,12 +199,27 @@ async function loadRecords() {
           <td>${r.date_issued ?? 'N/A'}</td>
           <td>${r.due_date ?? 'N/A'}</td>
           <td>${isReturnPending
-            ? `<button class="action-btn return-btn" data-id="${r.id}">Accept Return</button>`
+            ? `<button class="action-btn return-btn" data-id="${r.id}">Accept Return</button>
+               <button class="action-btn lost-btn" data-id="${r.id}">Mark as Lost</button>
+               <button class="action-btn damaged-btn" data-id="${r.id}">Mark as Damaged</button>`
             : statusBadge(r.status)
           }</td>
         `;
+      } else if (activeFilter === 'defect') {
+        tr.innerHTML = `
+          <td>${r.name ?? 'N/A'}</td>
+          <td>${r.id_number ?? 'N/A'}</td>
+          <td>${r.year_section ?? 'N/A'}</td>
+          <td>${r.issued_item ?? 'N/A'}</td>
+          <td>${r.quantity ?? 'N/A'}</td>
+          <td>${r.released_by ?? 'N/A'}</td>
+          <td>${r.date_issued ?? 'N/A'}</td>
+          <td>${r.due_date ?? 'N/A'}</td>
+          <td>${statusBadge(r.status)}</td>
+          <td><button class="action-btn resolve-btn" data-id="${r.id}">Resolve</button></td>
+        `;
       } else {
-        // returned
+        // returned / resolved
         tr.innerHTML = `
           <td>${r.name ?? 'N/A'}</td>
           <td>${r.id_number ?? 'N/A'}</td>
@@ -242,6 +264,24 @@ async function loadRecords() {
         handleAcceptReturn(r.id);
       });
 
+      const lostBtn = tr.querySelector('.lost-btn');
+      if (lostBtn) lostBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        handleMarkLost(r.id);
+      });
+
+      const damagedBtn = tr.querySelector('.damaged-btn');
+      if (damagedBtn) damagedBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        handleMarkDamaged(r.id);
+      });
+
+      const resolveBtn = tr.querySelector('.resolve-btn');
+      if (resolveBtn) resolveBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        handleResolve(r.id);
+      });
+
       tbody.appendChild(tr);
     });
   } catch (e) {
@@ -249,7 +289,7 @@ async function loadRecords() {
   }
 }
 
-// Default to Items tab
+// Default to Record tab
 document.querySelector('[data-tab="record"]').click();
 
 // Default record filter to request
@@ -339,6 +379,7 @@ function switchTableHead(filter) {
   document.getElementById('thead-borrowed').style.display    = filter === 'borrowed'    ? '' : 'none';
   document.getElementById('thead-pending').style.display     = filter === 'pending'     ? '' : 'none';
   document.getElementById('thead-returned').style.display    = filter === 'returned'    ? '' : 'none';
+  document.getElementById('thead-defect').style.display      = filter === 'defect'      ? '' : 'none';
 }
 
 // ─── Accept Request popup ────────────────────────────────────────────────────
@@ -510,6 +551,27 @@ async function handleAcceptReturn(recordId) {
   else alert('Failed to accept return.');
 }
 
+async function handleMarkLost(recordId) {
+  if (!confirm('Mark this item as lost? The item status will be set to Lost.')) return;
+  const res = await fetch(`/api/borrowaction/${recordId}/mark-lost`, { method: 'POST' });
+  if (res.ok) { loadRecords(); loadCounts(); loadItems(); }
+  else alert('Failed to mark item as lost.');
+}
+
+async function handleMarkDamaged(recordId) {
+  if (!confirm('Mark this item as damaged/returned defective? The item status will be set to Defect.')) return;
+  const res = await fetch(`/api/borrowaction/${recordId}/mark-damaged`, { method: 'POST' });
+  if (res.ok) { loadRecords(); loadCounts(); loadItems(); }
+  else alert('Failed to mark item as damaged.');
+}
+
+async function handleResolve(recordId) {
+  if (!confirm('Mark this as resolved? The record will move to Returned / Resolved.')) return;
+  const res = await fetch(`/api/borrowaction/${recordId}/resolve`, { method: 'POST' });
+  if (res.ok) { loadRecords(); loadCounts(); }
+  else alert('Failed to resolve record.');
+}
+
 /*
 REMOVE THIS COMMENT LATER WHEN USING LOCAL DB TO AVOID UNNECESSARY LOADS ON OUR REMOTE DB.
 setInterval(() => {
@@ -526,5 +588,4 @@ function hideBorrowSkeleton() {
   setTimeout(() => sk.remove(), 300);
 }
 
-// Then at the bottom where you initialize, wrap in Promise.all:
 Promise.all([loadRecords(), loadCounts()]).finally(() => hideBorrowSkeleton());

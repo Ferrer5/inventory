@@ -164,7 +164,57 @@ public class RecordController : ControllerBase
             return Ok(records);
         }
 
-        // ── RETURNED tab: returned ────────────────────────────────────────────
+        // ── LOST / DAMAGED (DEFECT) tab ───────────────────────────────────────
+        if (filterLower == "defect")
+        {
+            var rawDefect = await (from r in _context.Records
+                                   join b in _context.Borrows on r.Borrowid equals b.Id
+                                   join sts in _context.Bstatuses on b.Borrowstatus equals sts.Id
+                                   join s in _context.Studentinfos on b.Studentid equals s.Studentid into studentJoin
+                                   from s in studentJoin.DefaultIfEmpty()
+                                   join item in _context.Borrowlists on b.ItemId equals item.Id into itemJoin
+                                   from item in itemJoin.DefaultIfEmpty()
+                                   join yas in _context.Yands on (s != null ? s.Yearandsection ?? 0 : 0) equals yas.Id into yasJoin
+                                   from yas in yasJoin.DefaultIfEmpty()
+                                   where sts.Sts.ToLower() == "lost" || sts.Sts.ToLower() == "damaged"
+                                   orderby r.Dateissued descending
+                                   select new
+                                   {
+                                       id           = r.Id,
+                                       name         = s != null ? s.Studentfname + " " + s.Studentlname : "N/A",
+                                       id_number    = s != null ? (int?)s.Studentid : null,
+                                       year_section = yas != null ? yas.Yearandsection : null,
+                                       issued_item  = item != null ? item.DisplayName ?? item.Name : null,
+                                       quantity     = b.Quantity,
+                                       released_by  = r.Releasedby,
+                                       date_issued  = r.Dateissued,
+                                       due_date     = b.Duedate,
+                                       status       = sts.Sts
+                                   })
+                                  .AsNoTracking()
+                                  .ToListAsync();
+
+            var defectResult = rawDefect.Select(r => new
+            {
+                r.id,
+                r.name,
+                r.id_number,
+                r.year_section,
+                r.issued_item,
+                r.quantity,
+                r.released_by,
+                date_issued    = r.date_issued?.ToString("yyyy-MM-dd"),
+                date_of_return = (string?)null,
+                due_date       = r.due_date?.ToString("yyyy-MM-dd"),
+                date_created   = (string?)null,
+                year_group     = (int?)r.date_issued?.Year,
+                r.status
+            });
+
+            return Ok(defectResult);
+        }
+
+        // ── RETURNED / RESOLVED tab + PENDING RETURN tab ──────────────────────
         var rawRecords = await (from r in _context.Records
                          join b in _context.Borrows on r.Borrowid equals b.Id
                          join sts in _context.Bstatuses on b.Borrowstatus equals sts.Id
@@ -175,8 +225,8 @@ public class RecordController : ControllerBase
                          join yas in _context.Yands on (s != null ? s.Yearandsection ?? 0 : 0) equals yas.Id into yasJoin
                          from yas in yasJoin.DefaultIfEmpty()
                          where filterLower == "returned"
-                               ? sts.Sts.ToLower() == "returned"
-                               : ( sts.Sts.ToLower() == "returnpending")
+                               ? (sts.Sts.ToLower() == "returned" || sts.Sts.ToLower() == "resolved")
+                               : (sts.Sts.ToLower() == "returnpending")
                          orderby r.Dateissued descending
                          select new
                          {
@@ -236,7 +286,8 @@ public class RecordController : ControllerBase
             tobeclaimed = recordCounts.Count(s => s == "tobeclaimed"),
             borrowed    = recordCounts.Count(s => s == "borrowed"),
             pending     = recordCounts.Count(s => s == "returnpending"),
-            returned    = recordCounts.Count(s => s == "returned")
+            returned    = recordCounts.Count(s => s == "returned" || s == "resolved"),
+            defect      = recordCounts.Count(s => s == "lost" || s == "damaged")
         });
     }
 }

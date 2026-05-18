@@ -48,6 +48,7 @@
       <div class="bsk-block" style="width:90px; height:34px; border-radius:20px;"></div>
       <div class="bsk-block" style="width:130px; height:34px; border-radius:20px;"></div>
       <div class="bsk-block" style="width:90px; height:34px; border-radius:20px;"></div>
+      <div class="bsk-block" style="width:120px; height:34px; border-radius:20px;"></div>
     </div>
     <div class="bsk-table">
       <div class="bsk-thead">
@@ -129,7 +130,8 @@
           <button class="filter-btn" data-filter="tobeclaimed">To Be Claimed <span class="filter-count" id="fc-tobeclaimed">0</span></button>
           <button class="filter-btn" data-filter="borrowed">Borrowed <span class="filter-count" id="fc-borrowed">0</span></button>
           <button class="filter-btn active" data-filter="pending">Pending Return <span class="filter-count" id="fc-pending">0</span></button>
-          <button class="filter-btn" data-filter="returned">Returned <span class="filter-count" id="fc-returned">0</span></button>
+          <button class="filter-btn" data-filter="defect">Lost / Damaged <span class="filter-count" id="fc-defect">0</span></button>
+          <button class="filter-btn" data-filter="returned">Returned / Resolved <span class="filter-count" id="fc-returned">0</span></button>
         </div>
       </div>
       <div id="tab-items-content" class="tab-content" style="display:none;">
@@ -196,7 +198,7 @@
               </tr>
             </thead>
 
-            <!-- Returned tab columns -->
+            <!-- Returned / Resolved tab columns -->
             <thead id="thead-returned" style="display:none;">
               <tr>
                 <th>Name</th>
@@ -209,6 +211,22 @@
                 <th>Due Date</th>
                 <th>Date of Return</th>
                 <th>Status</th>
+              </tr>
+            </thead>
+
+            <!-- Lost / Damaged tab columns -->
+            <thead id="thead-defect" style="display:none;">
+              <tr>
+                <th>Name</th>
+                <th>ID Number</th>
+                <th>Year &amp; Section</th>
+                <th>Item</th>
+                <th>Quantity</th>
+                <th>Released By</th>
+                <th>Date Issued</th>
+                <th>Due Date</th>
+                <th>Status</th>
+                <th>Action</th>
               </tr>
             </thead>
 
