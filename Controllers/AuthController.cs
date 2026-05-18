@@ -66,7 +66,16 @@ namespace inventoryweb.Controllers
                 accountCmd.Parameters.AddWithValue("@pwd", hashedPassword);
                 await accountCmd.ExecuteNonQueryAsync();
 
+                var notifMsg = $"{req.First_Name} {req.Last_Name} ({req.Id_Number}) has created an account.";
+                var notifCmd = new MySqlCommand(
+                    "INSERT INTO notifications (notif, `read`, studentid) VALUES (@msg, 0, @uid)", conn);
+                notifCmd.Parameters.AddWithValue("@msg", notifMsg);
+                notifCmd.Parameters.AddWithValue("@uid", req.Id_Number);
+                await notifCmd.ExecuteNonQueryAsync();
+
                 return Ok(new { message = "Signup successful!" });
+
+                
             }
             catch (Exception ex)
             {

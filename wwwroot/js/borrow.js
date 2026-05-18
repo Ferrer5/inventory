@@ -250,7 +250,7 @@ async function loadRecords() {
 }
 
 // Default to Items tab
-document.querySelector('[data-tab="items"]').click();
+document.querySelector('[data-tab="record"]').click();
 
 // Default record filter to request
 activeFilter = 'request';
