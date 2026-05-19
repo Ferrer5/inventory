@@ -500,9 +500,13 @@ function renderTable(filter = '') {
 
     tr.appendChild(makeTrashCell(rowIdx));
 <<<<<<< HEAD
+<<<<<<< HEAD
     
 =======
 
+>>>>>>> test
+=======
+    
 >>>>>>> test
     COLUMNS.forEach(col => {
       const td = document.createElement('td');
