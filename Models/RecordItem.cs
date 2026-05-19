@@ -9,5 +9,6 @@ public partial class RecordItem
     public int RecordId { get; set; }
     public string TableName { get; set; } = null!;
     public int ItemId { get; set; }
+    public string? Tag { get; set; } 
     public virtual Record? Record { get; set; }
 }

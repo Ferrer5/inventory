@@ -123,6 +123,61 @@ async function loadCounts() {
   }
 }
 
+// ─── Tag row builder ─────────────────────────────────────────────────────────
+// cells: array of { html, cls? } — the non-tag columns in order
+// tagIndex: position (0-based) where the tag <td> should be inserted
+function buildRows(r, cells, tagIndex) {
+  const tags = (r.tags && r.tags.length > 0) ? r.tags : [null];
+  const rowCount = tags.length;
+  const rows = [];
+
+  tags.forEach((tag, i) => {
+    const tr = document.createElement('tr');
+    tr.dataset.recordId = r.id;
+    if (i > 0) tr.classList.add('tag-subrow');
+
+    if (i === 0) {
+      cells.forEach(({ html, cls }) => {
+        const td = document.createElement('td');
+        if (rowCount > 1) td.rowSpan = rowCount;
+        if (cls) td.className = cls;
+        td.innerHTML = html;
+        tr.appendChild(td);
+      });
+    }
+
+    const tagTd = document.createElement('td');
+    tagTd.className = 'tags-cell';
+    tagTd.innerHTML = tag
+      ? `<span class="tag-badge">${tag}</span>`
+      : `<span style="color:#aaa;">-</span>`;
+
+    if (i === 0) {
+      // insert tag cell at the correct column index
+      const ref = tr.children[tagIndex] ?? null;
+      tr.insertBefore(tagTd, ref);
+    } else {
+      tr.appendChild(tagTd);
+    }
+
+    rows.push(tr);
+  });
+
+  return rows;
+}
+
+// ─── Listener attachment ─────────────────────────────────────────────────────
+function attachListeners(tr, r) {
+  tr.querySelector('.accept-btn')?.addEventListener('click', e => { e.stopPropagation(); handleAcceptRequest(r.id); });
+  tr.querySelector('.decline-btn')?.addEventListener('click', e => { e.stopPropagation(); handleDeclineRequest(r.id); });
+  tr.querySelector('.release-btn')?.addEventListener('click', e => { e.stopPropagation(); handleRelease(r.id); });
+  tr.querySelector('.cancel-btn')?.addEventListener('click', e => { e.stopPropagation(); handleCancelClaim(r.id); });
+  tr.querySelector('.return-btn')?.addEventListener('click', e => { e.stopPropagation(); handleAcceptReturn(r.id); });
+  tr.querySelector('.lost-btn')?.addEventListener('click', e => { e.stopPropagation(); handleMarkLost(r.id); });
+  tr.querySelector('.damaged-btn')?.addEventListener('click', e => { e.stopPropagation(); handleMarkDamaged(r.id); });
+  tr.querySelector('.resolve-btn')?.addEventListener('click', e => { e.stopPropagation(); handleResolve(r.id); });
+}
+
 async function loadRecords() {
   try {
     const response = await fetch(`/api/record/list?filter=${activeFilter}`);
@@ -132,11 +187,11 @@ async function loadRecords() {
     if (!Array.isArray(data)) { console.error('Unexpected response:', data); return; }
 
     let lastYear = null;
-    const colCount = activeFilter === 'returned'    ? 10
-                   : activeFilter === 'pending'     ? 9
-                   : activeFilter === 'borrowed'    ? 9
+    const colCount = activeFilter === 'returned'    ? 11
+                   : activeFilter === 'pending'     ? 10
+                   : activeFilter === 'borrowed'    ? 10
                    : activeFilter === 'tobeclaimed' ? 7
-                   : activeFilter === 'defect'      ? 10
+                   : activeFilter === 'defect'      ? 11
                    : 7; // request
 
     data.forEach(r => {
@@ -146,10 +201,10 @@ async function loadRecords() {
         lastYear = year;
       }
 
-      const tr = document.createElement('tr');
-      tr.dataset.recordId = r.id;
-
+      // ── REQUEST: no tags, plain single row ──────────────────────────────
       if (activeFilter === 'request') {
+        const tr = document.createElement('tr');
+        tr.dataset.recordId = r.id;
         tr.innerHTML = `
           <td>${r.name ?? 'N/A'}</td>
           <td>${r.id_number ?? 'N/A'}</td>
@@ -162,127 +217,100 @@ async function loadRecords() {
             <button class="action-btn decline-btn" data-id="${r.id}">Decline</button>
           </td>
         `;
-      } else if (activeFilter === 'tobeclaimed') {
-        tr.innerHTML = `
-          <td>${r.name ?? 'N/A'}</td>
-          <td>${r.id_number ?? 'N/A'}</td>
-          <td>${r.year_section ?? 'N/A'}</td>
-          <td>${r.issued_item ?? 'N/A'}</td>
-          <td>${r.quantity ?? 'N/A'}</td>
-          <td>${r.released_by ?? 'N/A'}</td>
-          <td>
-            <button class="action-btn release-btn" data-id="${r.id}">Release</button>
-            <button class="action-btn cancel-btn" data-id="${r.id}">Cancel</button>
-          </td>
-        `;
-      } else if (activeFilter === 'borrowed') {
-        tr.innerHTML = `
-          <td>${r.name ?? 'N/A'}</td>
-          <td>${r.id_number ?? 'N/A'}</td>
-          <td>${r.year_section ?? 'N/A'}</td>
-          <td>${r.issued_item ?? 'N/A'}</td>
-          <td>${r.quantity ?? 'N/A'}</td>
-          <td>${r.released_by ?? 'N/A'}</td>
-          <td>${r.date_issued ?? 'N/A'}</td>
-          <td>${r.due_date ?? 'N/A'}</td>
-          <td>${statusBadge(r.status)}</td>
-        `;
-      } else if (activeFilter === 'pending') {
-        const isReturnPending = (r.status ?? '').toLowerCase() === 'returnpending';
-        tr.innerHTML = `
-          <td>${r.name ?? 'N/A'}</td>
-          <td>${r.id_number ?? 'N/A'}</td>
-          <td>${r.year_section ?? 'N/A'}</td>
-          <td>${r.issued_item ?? 'N/A'}</td>
-          <td>${r.quantity ?? 'N/A'}</td>
-          <td>${r.released_by ?? 'N/A'}</td>
-          <td>${r.date_issued ?? 'N/A'}</td>
-          <td>${r.due_date ?? 'N/A'}</td>
-          <td>${isReturnPending
-            ? `<button class="action-btn return-btn" data-id="${r.id}">Accept Return</button>
-               <button class="action-btn lost-btn" data-id="${r.id}">Mark as Lost</button>
-               <button class="action-btn damaged-btn" data-id="${r.id}">Mark as Damaged</button>`
-            : statusBadge(r.status)
-          }</td>
-        `;
-      } else if (activeFilter === 'defect') {
-        tr.innerHTML = `
-          <td>${r.name ?? 'N/A'}</td>
-          <td>${r.id_number ?? 'N/A'}</td>
-          <td>${r.year_section ?? 'N/A'}</td>
-          <td>${r.issued_item ?? 'N/A'}</td>
-          <td>${r.quantity ?? 'N/A'}</td>
-          <td>${r.released_by ?? 'N/A'}</td>
-          <td>${r.date_issued ?? 'N/A'}</td>
-          <td>${r.due_date ?? 'N/A'}</td>
-          <td>${statusBadge(r.status)}</td>
-          <td><button class="action-btn resolve-btn" data-id="${r.id}">Resolve</button></td>
-        `;
-      } else {
-        // returned / resolved
-        tr.innerHTML = `
-          <td>${r.name ?? 'N/A'}</td>
-          <td>${r.id_number ?? 'N/A'}</td>
-          <td>${r.year_section ?? 'N/A'}</td>
-          <td>${r.issued_item ?? 'N/A'}</td>
-          <td>${r.quantity ?? 'N/A'}</td>
-          <td>${r.released_by ?? 'N/A'}</td>
-          <td>${r.date_issued ?? 'N/A'}</td>
-          <td>${r.due_date ?? 'N/A'}</td>
-          <td>${r.date_of_return ?? 'N/A'}</td>
-          <td>${statusBadge(r.status)}</td>
-        `;
+        attachListeners(tr, r);
+        tbody.appendChild(tr);
+        return;
       }
 
-      const acceptReq = tr.querySelector('.accept-btn');
-      if (acceptReq) acceptReq.addEventListener('click', (e) => {
-        e.stopPropagation();
-        handleAcceptRequest(r.id);
-      });
+      // ── TO BE CLAIMED ────────────────────────────────────────────────────
+      let cells = [];
+      const tagIndex = 5; // tag column sits after quantity in all tabbed views
 
-      const declineBtn = tr.querySelector('.decline-btn');
-      if (declineBtn) declineBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        handleDeclineRequest(r.id);
-      });
+      if (activeFilter === 'tobeclaimed') {
+        cells = [
+          { html: r.name ?? 'N/A' },
+          { html: r.id_number ?? 'N/A' },
+          { html: r.year_section ?? 'N/A' },
+          { html: r.issued_item ?? 'N/A' },
+          { html: r.quantity ?? 'N/A' },
+          // tag injected at index 5
+          { html: r.released_by ?? 'N/A' },
+          { html: `<button class="action-btn release-btn" data-id="${r.id}">Release</button>
+                   <button class="action-btn cancel-btn" data-id="${r.id}">Cancel</button>` },
+        ];
 
-      const releaseBtn = tr.querySelector('.release-btn');
-      if (releaseBtn) releaseBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        handleRelease(r.id);
-      });
+      // ── BORROWED ─────────────────────────────────────────────────────────
+      } else if (activeFilter === 'borrowed') {
+        cells = [
+          { html: r.name ?? 'N/A' },
+          { html: r.id_number ?? 'N/A' },
+          { html: r.year_section ?? 'N/A' },
+          { html: r.issued_item ?? 'N/A' },
+          { html: r.quantity ?? 'N/A' },
+          // tag injected at index 5
+          { html: r.released_by ?? 'N/A' },
+          { html: r.date_issued ?? 'N/A' },
+          { html: r.due_date ?? 'N/A' },
+          { html: statusBadge(r.status) },
+        ];
 
-      const cancelBtn = tr.querySelector('.cancel-btn');
-      if (cancelBtn) cancelBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        handleCancelClaim(r.id);
-      });
+      // ── PENDING RETURN ───────────────────────────────────────────────────
+      } else if (activeFilter === 'pending') {
+        const isReturnPending = (r.status ?? '').toLowerCase() === 'returnpending';
+        cells = [
+          { html: r.name ?? 'N/A' },
+          { html: r.id_number ?? 'N/A' },
+          { html: r.year_section ?? 'N/A' },
+          { html: r.issued_item ?? 'N/A' },
+          { html: r.quantity ?? 'N/A' },
+          // tag injected at index 5
+          { html: r.released_by ?? 'N/A' },
+          { html: r.date_issued ?? 'N/A' },
+          { html: r.due_date ?? 'N/A' },
+          { html: isReturnPending
+              ? `<button class="action-btn return-btn" data-id="${r.id}">Accept Return</button>
+                 <button class="action-btn lost-btn" data-id="${r.id}">Mark as Lost</button>
+                 <button class="action-btn damaged-btn" data-id="${r.id}">Mark as Damaged</button>`
+              : statusBadge(r.status) },
+        ];
 
-      const acceptRet = tr.querySelector('.return-btn');
-      if (acceptRet) acceptRet.addEventListener('click', (e) => {
-        e.stopPropagation();
-        handleAcceptReturn(r.id);
-      });
+      // ── LOST / DAMAGED ───────────────────────────────────────────────────
+      } else if (activeFilter === 'defect') {
+        cells = [
+          { html: r.name ?? 'N/A' },
+          { html: r.id_number ?? 'N/A' },
+          { html: r.year_section ?? 'N/A' },
+          { html: r.issued_item ?? 'N/A' },
+          { html: r.quantity ?? 'N/A' },
+          // tag injected at index 5
+          { html: r.released_by ?? 'N/A' },
+          { html: r.date_issued ?? 'N/A' },
+          { html: r.due_date ?? 'N/A' },
+          { html: statusBadge(r.status) },
+          { html: `<button class="action-btn resolve-btn" data-id="${r.id}">Resolve</button>` },
+        ];
 
-      const lostBtn = tr.querySelector('.lost-btn');
-      if (lostBtn) lostBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        handleMarkLost(r.id);
-      });
+      // ── RETURNED / RESOLVED ──────────────────────────────────────────────
+      } else {
+        cells = [
+          { html: r.name ?? 'N/A' },
+          { html: r.id_number ?? 'N/A' },
+          { html: r.year_section ?? 'N/A' },
+          { html: r.issued_item ?? 'N/A' },
+          { html: r.quantity ?? 'N/A' },
+          // tag injected at index 5
+          { html: r.released_by ?? 'N/A' },
+          { html: r.date_issued ?? 'N/A' },
+          { html: r.due_date ?? 'N/A' },
+          { html: r.date_of_return ?? 'N/A' },
+          { html: statusBadge(r.status) },
+        ];
+      }
 
-      const damagedBtn = tr.querySelector('.damaged-btn');
-      if (damagedBtn) damagedBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        handleMarkDamaged(r.id);
+      buildRows(r, cells, tagIndex).forEach(row => {
+        attachListeners(row, r);
+        tbody.appendChild(row);
       });
-
-      const resolveBtn = tr.querySelector('.resolve-btn');
-      if (resolveBtn) resolveBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        handleResolve(r.id);
-      });
-
-      tbody.appendChild(tr);
     });
   } catch (e) {
     console.error('Failed to load records:', e);
