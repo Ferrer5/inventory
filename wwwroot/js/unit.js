@@ -205,14 +205,24 @@ function makeStatusCell(rowIdx) {
   return wrapper;
 }
 
-// ── Trash icon (pull-out mode only) ──────────────────────────────────────────
+
+//make trash cell (delete row)
 function makeTrashCell(rowIdx) {
   const td = document.createElement('td');
-  td.style.cssText = 'width:32px; padding:0 4px; text-align:center; vertical-align:middle;';
+  td.style.cssText = `
+    width:32px;
+    padding:0 4px;
+    text-align:center;
+    vertical-align:middle;
+  `;
 
-  if (pulloutMode) {
-    const btn = document.createElement('button');
-    btn.title = 'Delete unit row';
+  if (!pulloutMode) {
+    td.innerHTML = '&nbsp;';
+    return td;
+  }
+
+  const btn = document.createElement('button');
+  btn.title = 'Delete unit row';
     btn.style.cssText = `
       background:none; border:none; cursor:pointer; padding:4px;
       color:#dc2626; display:inline-flex; align-items:center; justify-content:center;
@@ -236,8 +246,8 @@ function makeTrashCell(rowIdx) {
         await loadUnits();
       });
     });
-    td.appendChild(btn);
-  }
+  
+  td.appendChild(btn);
 
   return td;
 }
@@ -487,6 +497,8 @@ function renderTable(filter = '') {
     tr.dataset.unitId = row.id;
     tr.dataset.rowIdx = rowIdx;
     if (rowHasDefect(row)) tr.style.background = '#fff8f8';
+
+    tr.appendChild(makeTrashCell(rowIdx));
 
     COLUMNS.forEach(col => {
       const td = document.createElement('td');
