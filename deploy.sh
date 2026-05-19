@@ -10,9 +10,10 @@ NEEDS_REBUILD=false
 
 # ── Colors ──────────────────────────────────────────────────────────
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
-info()  { echo -e "${GREEN}[✓]${NC} $1"; }
-warn()  { echo -e "${YELLOW}[!]${NC} $1"; }
-err()   { echo -e "${RED}[✗]${NC} $1" >&2; }
+info()    { echo -e "${GREEN}[i]${NC} $1"; }
+success() { echo -e "${GREEN}[✓]${NC} $1"; }
+warn()    { echo -e "${YELLOW}[!]${NC} $1"; }
+err()     { echo -e "${RED}[✗]${NC} $1" >&2; }
 
 # ── Docker helpers ──────────────────────────────────────────────────
 try_docker() {
@@ -50,7 +51,7 @@ if [ -f "Dockerfile" ] && [ -f "docker-compose.yml" ]; then
   git fetch origin "$BRANCH"
   NEW_COMMIT=$(git rev-parse "origin/$BRANCH")
   if [ "$OLD_COMMIT" = "$NEW_COMMIT" ]; then
-    info "Already up to date ($(echo "$OLD_COMMIT" | head -c 7))."
+    success "Already up to date ($(echo "$OLD_COMMIT" | head -c 7))."
   else
     info "Updating: $(echo "$OLD_COMMIT" | head -c 7) → $(echo "$NEW_COMMIT" | head -c 7)"
     STASHED=false
@@ -67,7 +68,7 @@ elif [ -d "inventoryweb" ] && [ -f "inventoryweb/Dockerfile" ]; then
   git fetch origin "$BRANCH"
   NEW_COMMIT=$(git rev-parse "origin/$BRANCH")
   if [ "$OLD_COMMIT" = "$NEW_COMMIT" ]; then
-    info "Already up to date ($(echo "$OLD_COMMIT" | head -c 7))."
+    success "Already up to date ($(echo "$OLD_COMMIT" | head -c 7))."
   else
     info "Updating: $(echo "$OLD_COMMIT" | head -c 7) → $(echo "$NEW_COMMIT" | head -c 7)"
     STASHED=false
@@ -126,7 +127,7 @@ fi
 if command -v ufw &>/dev/null; then
   if ufw status | grep -qi active && ! ufw status | grep -q "$PORT/tcp"; then
     sudo ufw allow "$PORT/tcp"
-    info "Firewall: allowed port $PORT/tcp"
+    success "Firewall: allowed port $PORT/tcp"
   fi
 fi
 
@@ -144,21 +145,21 @@ BACKEND_OK=false
 DB_OK=false
 
 if curl -sf "http://localhost:$PORT" > /dev/null 2>&1; then
-  info "Frontend: serving HTML"
+  success "Frontend: serving HTML"
   FRONTEND_OK=true
 else
   warn "Frontend not reachable — run 'docker compose logs web'"
 fi
 
 if curl -sf "http://localhost:$PORT/api/auth/sections" > /dev/null 2>&1; then
-  info "Backend: API responding (DB connected)"
+  success "Backend: API responding (DB connected)"
   BACKEND_OK=true
 else
   warn "Backend API error — run 'docker compose logs web'"
 fi
 
 if try_compose exec -T db mysqladmin ping -u root -p"$DB_PASSWORD" --silent 2>/dev/null; then
-  info "Database: connected and queryable"
+  success "Database: connected and queryable"
   DB_OK=true
 else
   warn "Database not reachable — run 'docker compose logs db'"
@@ -167,9 +168,9 @@ fi
 IP=$(curl -s ifconfig.me 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}' || echo "localhost")
 RUNNING_COMMIT=$(git rev-parse HEAD 2>/dev/null || echo "unknown")
 echo
-info "Running commit: $(echo "$RUNNING_COMMIT" | head -c 7)"
+success "Running commit: $(echo "$RUNNING_COMMIT" | head -c 7)"
 if [ "$FRONTEND_OK" = true ] && [ "$BACKEND_OK" = true ] && [ "$DB_OK" = true ]; then
-  info "All systems OK. Open http://$IP:$PORT in your browser."
+  success "All systems OK. Open http://$IP:$PORT in your browser."
 else
   warn "Some checks failed. See messages above for debugging steps."
 fi
