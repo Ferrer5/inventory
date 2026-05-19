@@ -142,3 +142,4 @@ async function loadStatistics() {
 window.addEventListener('DOMContentLoaded', () => {
     loadStatistics();
 });
+

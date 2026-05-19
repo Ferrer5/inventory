@@ -491,12 +491,12 @@ document.getElementById('yand-confirm-delete').addEventListener('click', async (
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ yearandsection: transferTarget.name })
       });
-      if (!res.ok) { alert('Failed to create new section.'); return; }
+      if (!res.ok) { showNotification('FAILED!', 'Failed to create new section.'); return; }
       const created = await res.json();
       transferToId  = created.id;
     } catch (err) {
       console.error('Failed to create section:', err);
-      alert('Request failed.');
+      showNotification('FAILED!', 'Failed to create new section.');
       return;
     }
   } else if (transferTarget) {
@@ -510,7 +510,7 @@ document.getElementById('yand-confirm-delete').addEventListener('click', async (
       body: JSON.stringify({ id: pendingDeleteId, transferToId })
     });
 
-    if (!res.ok) { alert('Delete failed.'); return; }
+    if (!res.ok) { showNotification('FAILED!', 'Failed to delete Year & Section.'); return; }
 
     document.getElementById('yand-modal-backdrop').style.display = 'none';
     pendingDeleteId = null;
@@ -519,7 +519,7 @@ document.getElementById('yand-confirm-delete').addEventListener('click', async (
     showNotification('DELETED!', 'Year & Section was removed.');
   } catch (err) {
     console.error('Failed to delete:', err);
-    alert('Request failed.');
+    showNotification('FAILED!', 'Failed to remove Year & Section.');
   }
 });
 

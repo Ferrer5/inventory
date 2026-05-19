@@ -231,7 +231,8 @@ function makeTrashCell(rowIdx) {
       e.stopPropagation();
       showConfirm('Delete this unit? This will also remove its location and peripherals.', async () => {
         const res = await fetch(`/api/unit/delete/${units[rowIdx].id}`, { method: 'DELETE' });
-        if (!res.ok) { alert('Failed to delete unit.'); return; }
+        if (!res.ok) { showNotification('FAILED!', 'Failed to delete unit.'); return; }
+        showNotification('SUCCESS!', 'Unit deleted successfully.');
         await loadUnits();
       });
     });
@@ -297,7 +298,8 @@ function openInlineSearch(td, rowIdx, col, isReplace) {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(payload),
             });
-            if (!res2.ok) alert(isReplace ? 'Failed to replace item.' : 'Failed to assign item.');
+            if (!res2.ok) showNotification('FAILED!', isReplace ? 'Failed to replace item.' : 'Failed to assign item.');
+            else showNotification('SUCCESS!', isReplace ? 'Item replaced successfully.' : 'Item assigned successfully.');
             await loadUnits();
           });
           list.appendChild(opt);
@@ -435,7 +437,8 @@ function openInlineLocation(td, rowIdx, col) {
         newName:    chosen ? null       : typed,
       }),
     });
-    if (!res.ok) alert(`Failed to update ${col}.`);
+    if (!res.ok) showNotification('FAILED!', `Failed to update ${col}.`);
+    else showNotification('SUCCESS!', `${col.charAt(0).toUpperCase() + col.slice(1)} updated successfully.`);
     await loadUnits();
   }
 
@@ -465,7 +468,8 @@ function doPullOut(rowIdx, col) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ unitId: units[rowIdx].id, column: col, itemId }),
     });
-    if (!res.ok) { alert('Failed to pull out item.'); return; }
+    if (!res.ok) { showNotification('FAILED!', 'Failed to pull out item.'); return; }
+    showNotification('SUCCESS!', 'Item pulled out successfully.');
     await loadUnits();
   });
 }
@@ -643,3 +647,46 @@ window.addEventListener("DOMContentLoaded", () => {
     .catch(() => hideSkeleton())
     .finally(() => hideSkeleton());
 });
+
+// ── Notifications ─────────────────────────────────────────────────────────────
+function showNotification(title, message, duration = 3000) {
+    const card = document.createElement('div');
+    card.className = 'notification-card';
+    card.innerHTML = `
+        <span class="corner tl"></span>
+        <span class="corner tr"></span>
+        <span class="corner bl"></span>
+        <span class="corner br"></span>
+        <p class="notif-title">${title}</p>
+        <hr>
+        <p class="notif-message">${message}</p>
+    `;
+
+    document.body.appendChild(card);
+    repositionNotifs();
+
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => card.classList.add('show'));
+    });
+
+    function dismiss() {
+        card.classList.remove('show');
+        card.classList.add('hide');
+        card.addEventListener('transitionend', () => {
+            card.remove();
+            repositionNotifs();
+        }, { once: true });
+    }
+
+    card.addEventListener('click', dismiss);
+    setTimeout(dismiss, duration);
+}
+
+function repositionNotifs() {
+    const cards = document.querySelectorAll('.notification-card');
+    let offset = 70;
+    cards.forEach(c => {
+        c.style.top = offset + 'px';
+        offset += c.offsetHeight + 10;
+    });
+}

@@ -160,7 +160,7 @@
         }
         .source-bar-fill {
             height: 100%;
-            background: #6366f1;
+            background: #0005ff;
             border-radius: 99px;
             transition: width .5s ease;
         }
@@ -176,3 +176,5 @@
             color: #94a3b8;
             font-style: italic;
         }
+
+        
