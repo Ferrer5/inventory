@@ -7,29 +7,23 @@
 
 ---
 
-## Quickest way — one script
+## Quickest way
 
 SSH into the server, then:
 
 ```bash
-curl -sLO https://raw.githubusercontent.com/NicoleBenlot/inventoryweb/main/deploy.sh
+git clone https://github.com/NicoleBenlot/inventoryweb.git
+cd inventoryweb
 bash deploy.sh
 ```
 
-This single command handles both first deploy and updates. It downloads and runs `deploy.sh` which clones the repo (or pulls latest code if already cloned), installs Docker (if missing), prompts for a DB password and email config, builds, starts, opens the firewall, and prints the URL. Done.
+This single command handles both first deploy and updates. It clones the repo (or pulls latest code if already cloned), installs Docker (if missing), prompts for a DB password and email config, builds, starts, opens the firewall, and prints the URL. Done.
 
 For subsequent updates, just re-run from the repo:
 
 ```bash
 cd inventoryweb
 bash deploy.sh
-```
-
-Or pass a custom repo URL:
-
-```bash
-curl -sLO https://raw.githubusercontent.com/your-fork/inventoryweb/main/deploy.sh
-bash deploy.sh https://github.com/your-fork/inventoryweb.git
 ```
 
 ## Manual step-by-step
@@ -93,7 +87,7 @@ First run takes **2–5 minutes**.
 docker compose ps
 
 # App should return HTML
-curl http://localhost:5239
+curl http://localhost:8084
 
 # No errors in logs
 docker compose logs web --tail=20
@@ -105,12 +99,12 @@ docker compose logs db --tail=10
 ## Step 6 — Firewall
 
 ```bash
-sudo ufw allow 5239/tcp
+sudo ufw allow 8084/tcp
 sudo ufw allow OpenSSH
 sudo ufw enable
 ```
 
-Open `http://<your-server-ip>:5239` in a browser.
+Open `http://<your-server-ip>:8084` in a browser.
 
 ---
 
@@ -143,6 +137,16 @@ docker compose up -d
 git pull
 docker compose up -d --build
 ```
+
+> If the update includes **database schema changes** (new tables, columns, or indexes in `docker-init.sql`), you must destroy and recreate the MySQL volume:
+> ```bash
+> docker compose down -v
+> docker compose up -d
+> ```
+> This wipes all data. For production, take a backup first:
+> ```bash
+> docker exec -t inventoryweb-db-1 mysqldump -u root -p inventory > backup.sql
+> ```
 
 ---
 
@@ -185,7 +189,7 @@ docker compose up -d
 
 | Symptom | Likely cause | Fix |
 |---------|-------------|------|
-| `port is already allocated` | Port 5239 or 3306 in use | `sudo lsof -i :5239` to find it. Change port: `export PORT=8080; docker compose up -d` |
+| `port is already allocated` | Port 8084 or 3306 in use | `sudo lsof -i :8084` to find it. Change port: `export PORT=8080; docker compose up -d` |
 | `connection refused` | DB not ready or wrong credentials | `docker compose logs web --tail=30` to see the exact error |
 | `docker: command not found` | Docker not installed | `sudo apt install -y docker.io docker-compose-v2` |
 | `permission denied` | User not in `docker` group | `sudo usermod -aG docker $USER` then log out and back in |
@@ -210,7 +214,7 @@ docker compose up -d
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `DB_PASSWORD` | `changeme` | MySQL root password |
-| `PORT` | `5239` | Host port for the web app |
+| `PORT` | `8084` | Host port for the web app |
 | `EMAIL_FROM` | `ctuinventory67@gmail.com` | Gmail address for sending OTP emails |
 | `EMAIL_PASSWORD` | *(set)* | Gmail app password for SMTP auth |
 | `EMAIL_DISPLAY_NAME` | `Simplified Monitoring...` | Sender name shown in emails |
@@ -220,7 +224,7 @@ docker compose up -d
 ```
 ┌──────────────┐     :3306     ┌──────────────┐
 │   web        │──────────────▶│    db        │
-│  :80 → :5239 │     db        │  MySQL 8.0   │
+│  :80 → :8084 │     db        │  MySQL 8.0   │
 │  ASP.NET 10  │  (DNS name)   │  volume:     │
 │              │               │  db_data     │
 └──────────────┘               └──────────────┘
