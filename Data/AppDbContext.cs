@@ -967,7 +967,8 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.RecordId).HasColumnName("record_id");
             entity.Property(e => e.TableName).HasColumnName("table_name");
             entity.Property(e => e.ItemId).HasColumnName("item_id");
-
+            entity.Property(e => e.Tag).HasColumnName("tag");   // ADD THIS
+        
             entity.HasOne(e => e.Record)
                   .WithMany(r => r.RecordItems)
                   .HasForeignKey(e => e.RecordId);

@@ -595,3 +595,22 @@ body {
   border-bottom:2px solid white;
   border-right:2px solid white;
 }
+
+
+.tags-cell {
+  vertical-align: top;
+  padding-top: 10px;
+}
+
+.tag-badge {
+  display: block;
+  background: #f0f0f0;
+  color: #333;
+  border-radius: 6px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  margin-bottom: 4px;
+  white-space: nowrap;
+  width: fit-content;
+}
