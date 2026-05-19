@@ -1,5 +1,6 @@
 using inventoryweb.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.HttpOverrides;
 using inventoryweb.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -23,6 +24,10 @@ builder.Services.AddCors(options => {
               .AllowAnyMethod()
               .AllowAnyHeader());
 });
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+});
 
 var app = builder.Build();
 
@@ -30,6 +35,7 @@ var connStr = builder.Configuration.GetConnectionString("DefaultConnection");
 _ = ReservationChecker.Start(connStr!);
 
 app.UseCors("AllowAll");
+app.UseForwardedHeaders();
 app.MapControllers();
 
 // Configure the HTTP request pipeline.
