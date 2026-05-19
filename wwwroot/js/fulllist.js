@@ -279,8 +279,9 @@ const select_item_box = document.getElementById("add-asset-select");
                 });
                 if (res.ok) {
                     await loadData();
+                    showNotification('SUCCESS!', 'Item deleted successfully.');
                 } else {
-                    alert("Failed to delete item.");
+                    showNotification('FAILED!', 'Failed to delete item.');
                 }
             });
 
@@ -574,7 +575,7 @@ const select_item_box = document.getElementById("add-asset-select");
             });
 
             if (!defectRes.ok) {
-                alert("Item status updated but failed to save defect remarks.");
+                showNotification('FAILED!', 'Item status updated but failed to save defect remarks.');
             }
 
             popup.remove();
@@ -602,11 +603,12 @@ const select_item_box = document.getElementById("add-asset-select");
         });
 
         if (!res.ok) {
-            alert("Failed to update item.");
+            showNotification('FAILED!', 'Failed to update item.');
             return false;
         }
 
         modal.remove();
+        showNotification('SUCCESS!', 'Item updated successfully.');
         return true;
     }
 
@@ -666,7 +668,7 @@ const select_item_box = document.getElementById("add-asset-select");
                 payload.powercordId;
 
             if (!hasAnyValue) {
-                alert("Please fill in at least one field.");
+                showNotification('DENIED!', 'Please fill in at least one field.');
                 save_data.style.display = "none";
                 enableHeader();
                 unit.style.display = "block";
@@ -712,9 +714,10 @@ const select_item_box = document.getElementById("add-asset-select");
             pendingType = null;
             overlay.style.display = "none";
             resetTabs();
+            showNotification('SUCCESS!', `${pendingType === "item" ? "Item" : "Unit"} saved successfully.`);
             await loadData();
         } else {
-            alert(`Failed to save ${pendingType}.`);
+            showNotification('FAILED!', `Failed to save ${pendingType}.`);
         }
     });
 
@@ -948,35 +951,75 @@ const select_item_box = document.getElementById("add-asset-select");
         }
     }
 
-window.addEventListener("DOMContentLoaded", () => {
-  Promise.all([
-    loadCategories(),
-    loadData()
-  ]).then(() => {
-    hideSkeleton();
-  }).catch(() => {
-    hideSkeleton();
-  }).finally(() => {
-    hideSkeleton();
-  });
-});
+    // ─── notifications ───────────────────────────────────────────────────────────
+    function showNotification(title, message, duration = 3000) {
+        const card = document.createElement('div');
+        card.className = 'notification-card';
+        card.innerHTML = `
+            <span class="corner tl"></span>
+            <span class="corner tr"></span>
+            <span class="corner bl"></span>
+            <span class="corner br"></span>
+            <p class="notif-title">${title}</p>
+            <hr>
+            <p class="notif-message">${message}</p>
+        `;
 
-function hideSkeleton() {
-  const skeleton = document.getElementById('skeleton-overlay');
-  const maincontent = document.getElementById('main-content');
-  if (skeleton) {
-    skeleton.style.opacity = '0';
-    skeleton.style.transition = 'opacity 0.3s ease';
-    maincontent.style.backgroundColor = 'white';
-    maincontent.style.boxShadow = '0 3px 7px 0 rgba(0, 0, 0, .25)';
-    maincontent.style.border = '.6px solid #DCDCDD';
-    setTimeout(() => {
-      skeleton.remove();
-      document.getElementById('main-content-header').style.display = 'flex';
-      document.getElementById('main-content-categories').style.display = 'block';
-      document.getElementById('table').style.display = 'block';
-      document.getElementById('hr-top').style.display = 'block';
-      document.getElementById('hr-bottom').style.display = 'block';
-    }, 300);
-  }
-}
+        document.body.appendChild(card);
+        repositionNotifs();
+
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => card.classList.add('show'));
+        });
+
+        function dismiss() {
+            card.classList.remove('show');
+            card.classList.add('hide');
+            card.addEventListener('transitionend', () => {
+                card.remove();
+                repositionNotifs();
+            }, { once: true });
+        }
+
+        card.addEventListener('click', dismiss);
+        setTimeout(dismiss, duration);
+    }
+
+    function repositionNotifs() {
+        const cards = document.querySelectorAll('.notification-card');
+        let offset = 70;
+        cards.forEach(c => {
+            c.style.top = offset + 'px';
+            offset += c.offsetHeight + 10;
+        });
+    }
+
+    // ─── init ────────────────────────────────────────────────────────────────────
+    window.addEventListener("DOMContentLoaded", () => {
+        Promise.all([
+            loadCategories(),
+            loadData()
+        ]).finally(() => {
+            hideSkeleton();
+        });
+    });
+
+    function hideSkeleton() {
+        const skeleton = document.getElementById('skeleton-overlay');
+        const maincontent = document.getElementById('main-content');
+        if (skeleton) {
+            skeleton.style.opacity = '0';
+            skeleton.style.transition = 'opacity 0.3s ease';
+            maincontent.style.backgroundColor = 'white';
+            maincontent.style.boxShadow = '0 3px 7px 0 rgba(0, 0, 0, .25)';
+            maincontent.style.border = '.6px solid #DCDCDD';
+            setTimeout(() => {
+                skeleton.remove();
+                document.getElementById('main-content-header').style.display = 'flex';
+                document.getElementById('main-content-categories').style.display = 'block';
+                document.getElementById('table').style.display = 'block';
+                document.getElementById('hr-top').style.display = 'block';
+                document.getElementById('hr-bottom').style.display = 'block';
+            }, 300);
+        }
+    }
