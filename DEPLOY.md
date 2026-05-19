@@ -46,7 +46,7 @@ cd inventoryweb
 | `DB_USER` | `inventoryweb` | `inventoryweb` |
 | `DB_NAME` | `inventorywebdb` | `inventorywebdb` |
 | `DB_PASSWORD` | *(prompted)* | `StrongPassword123!` |
-| `PORT` | `8084` | `8084` |
+| `PORT` | `8084` | `8084` (internal — Nginx proxies :80 → :8084) |
 | `EMAIL_FROM` | `ctuinventory67@gmail.com` | *(your Gmail)* |
 | `EMAIL_PASSWORD` | *(prompted)* | *(your app password)* |
 
@@ -79,4 +79,8 @@ sudo systemctl status inventoryweb
 
 # Restart
 sudo systemctl restart inventoryweb
+
+# Nginx status / reload
+sudo systemctl status nginx
+sudo systemctl reload nginx
 ```

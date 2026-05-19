@@ -218,34 +218,71 @@ else
   warn "Service may not have started. Check: sudo journalctl -u inventoryweb -n 30"
 fi
 
-# ── Step 9: Open firewall ───────────────────────────────────────────
+# ── Step 9: Install and configure Nginx ────────────────────────────
+if ! command -v nginx &>/dev/null; then
+  info "Installing Nginx..."
+  sudo apt-get install -y nginx
+fi
+
+info "Configuring Nginx reverse proxy..."
+sudo tee /etc/nginx/sites-available/inventoryweb > /dev/null <<NGINXEOF
+server {
+    listen 80;
+    server_name _;
+
+    location / {
+        proxy_pass http://127.0.0.1:${PORT};
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+    }
+}
+NGINXEOF
+sudo ln -sf /etc/nginx/sites-available/inventoryweb /etc/nginx/sites-enabled/
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo nginx -t && sudo systemctl reload nginx
+success "Nginx configured on port 80"
+
+# ── Step 10: Open firewall ──────────────────────────────────────────
 if command -v ufw &>/dev/null; then
-  if ufw status | grep -qi active && ! ufw status | grep -q "$PORT/tcp"; then
-    sudo ufw allow "$PORT/tcp"
-    success "Firewall: allowed port $PORT/tcp"
+  # Remove old app port rule if it exists
+  sudo ufw delete allow "$PORT/tcp" 2>/dev/null || true
+  # Allow Nginx public port
+  if ufw status | grep -qi active && ! ufw status | grep -q "^80/tcp"; then
+    sudo ufw allow 80/tcp
+    success "Firewall: allowed port 80/tcp (Nginx)"
   fi
 fi
 
-# ── Step 10: Verify all tiers ───────────────────────────────────────
+# ── Step 11: Verify all tiers ───────────────────────────────────────
 echo
 info "Verifying frontend, backend, and database..."
 
-FRONTEND_OK=false
+NGINX_OK=false
+APP_OK=false
 BACKEND_OK=false
 DB_OK=false
 
-if curl -sf "http://localhost:$PORT" > /dev/null 2>&1; then
-  success "Frontend: serving HTML"
-  FRONTEND_OK=true
+if curl -sf "http://localhost:80" > /dev/null 2>&1; then
+  success "Nginx: proxying on port 80"
+  NGINX_OK=true
 else
-  warn "Frontend not reachable — run 'sudo journalctl -u inventoryweb -n 30'"
+  warn "Nginx not reachable — run 'sudo systemctl status nginx'"
+fi
+
+if curl -sf "http://localhost:$PORT" > /dev/null 2>&1; then
+  success "App: serving on port $PORT"
+  APP_OK=true
+else
+  warn "App not reachable — run 'sudo journalctl -u inventoryweb -n 30'"
 fi
 
 if curl -sf "http://localhost:$PORT/api/auth/sections" > /dev/null 2>&1; then
-  success "Backend: API responding (DB connected)"
+  success "API: responding (DB connected)"
   BACKEND_OK=true
 else
-  warn "Backend API error — run 'sudo journalctl -u inventoryweb -n 30'"
+  warn "API error — run 'sudo journalctl -u inventoryweb -n 30'"
 fi
 
 if mysqladmin ping -u "$DB_USER" -p"$DB_PASSWORD" --silent 2>/dev/null; then
@@ -260,10 +297,10 @@ LOCAL_IP=$(hostname -I 2>/dev/null | awk '{print $1}' || echo "")
 RUNNING_COMMIT=$(git rev-parse HEAD 2>/dev/null || echo "unknown")
 echo
 success "Running commit: $(echo "$RUNNING_COMMIT" | head -c 7)"
-if [ "$FRONTEND_OK" = true ] && [ "$BACKEND_OK" = true ] && [ "$DB_OK" = true ]; then
+if [ "$NGINX_OK" = true ] && [ "$BACKEND_OK" = true ] && [ "$DB_OK" = true ]; then
   success "All systems OK."
-  [ -n "$PUBLIC_IP" ] && success "Open http://$PUBLIC_IP:$PORT in your browser."
-  [ -n "$LOCAL_IP" ] && success "Or http://$LOCAL_IP:$PORT (local network)."
+  [ -n "$PUBLIC_IP" ] && success "Open http://$PUBLIC_IP in your browser."
+  [ -n "$LOCAL_IP" ] && success "Or http://$LOCAL_IP (local network)."
 else
   warn "Some checks failed. See messages above for debugging steps."
 fi
