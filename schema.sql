@@ -369,3 +369,15 @@ CREATE TABLE IF NOT EXISTS `template_new_assets` (
   KEY `status_id` (`status_id`),
   CONSTRAINT `template_new_assets_ibfk_1` FOREIGN KEY (`status_id`) REFERENCES `status` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `import` (
+  `id`        int(11)      NOT NULL AUTO_INCREMENT,
+  `tag`       varchar(255) DEFAULT NULL,
+  `type`      varchar(255) DEFAULT NULL,
+  `serial_no` varchar(255) DEFAULT NULL,
+  `status`    varchar(255) DEFAULT NULL,
+  `building`  varchar(255) DEFAULT NULL,
+  `room`      varchar(255) DEFAULT NULL,
+  `from`      varchar(255) DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
