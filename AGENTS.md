@@ -9,7 +9,7 @@
 ## Build & Run
 ```powershell
 dotnet build
-dotnet run --launch-profile http   # listens on http://0.0.0.0:5239
+dotnet run --launch-profile http   # listens on http://0.0.0.0:8084
 ```
 
 ## Database
