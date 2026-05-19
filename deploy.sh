@@ -4,7 +4,7 @@ set -euo pipefail
 # ── Config ──────────────────────────────────────────────────────────
 REPO_URL="${1:-https://github.com/NicoleBenlot/inventoryweb.git}"
 DB_PASSWORD="${DB_PASSWORD:-}"
-PORT="${PORT:-5239}"
+PORT="${PORT:-8084}"
 BRANCH="main"
 NEEDS_REBUILD=false
 
@@ -14,7 +14,7 @@ info()  { echo -e "${GREEN}[✓]${NC} $1"; }
 warn()  { echo -e "${YELLOW}[!]${NC} $1"; }
 err()   { echo -e "${RED}[✗]${NC} $1" >&2; }
 
-# ── Docker helper (falls back to sudo if user not in docker group) ──
+# ── Docker helpers ──────────────────────────────────────────────────
 try_docker() {
   if docker info &>/dev/null 2>&1; then
     "$@"
@@ -24,8 +24,28 @@ try_docker() {
   fi
 }
 
+try_compose() {
+  if docker compose version &>/dev/null 2>&1; then
+    try_docker docker compose "$@"
+  elif docker-compose --version &>/dev/null 2>&1; then
+    try_docker docker-compose "$@"
+  else
+    err "Neither 'docker compose' nor 'docker-compose' found"
+    exit 1
+  fi
+}
+
+# ── Verify we're in the right repo ──────────────────────────────────
+check_repo() {
+  if ! git remote get-url origin 2>/dev/null | grep -qi "inventoryweb"; then
+    err "Not the inventoryweb repo. Run deploy.sh from the inventoryweb directory."
+    exit 1
+  fi
+}
+
 # ── Step 0: Clone or pull repo ──────────────────────────────────────
 if [ -f "Dockerfile" ] && [ -f "docker-compose.yml" ]; then
+  check_repo
   OLD_COMMIT=$(git rev-parse HEAD)
   git fetch origin "$BRANCH"
   NEW_COMMIT=$(git rev-parse "origin/$BRANCH")
@@ -33,12 +53,16 @@ if [ -f "Dockerfile" ] && [ -f "docker-compose.yml" ]; then
     info "Already up to date ($(echo "$OLD_COMMIT" | head -c 7))."
   else
     info "Updating: $(echo "$OLD_COMMIT" | head -c 7) → $(echo "$NEW_COMMIT" | head -c 7)"
-    git checkout "$BRANCH"
+    STASHED=false
+    [ -n "$(git status --porcelain 2>/dev/null)" ] && git stash push -m "deploy.sh auto-stash" && STASHED=true
+    git checkout -B "$BRANCH" "origin/$BRANCH"
     git pull
+    [ "$STASHED" = true ] && git stash pop || true
     NEEDS_REBUILD=true
   fi
 elif [ -d "inventoryweb" ] && [ -f "inventoryweb/Dockerfile" ]; then
   cd inventoryweb
+  check_repo
   OLD_COMMIT=$(git rev-parse HEAD)
   git fetch origin "$BRANCH"
   NEW_COMMIT=$(git rev-parse "origin/$BRANCH")
@@ -46,15 +70,18 @@ elif [ -d "inventoryweb" ] && [ -f "inventoryweb/Dockerfile" ]; then
     info "Already up to date ($(echo "$OLD_COMMIT" | head -c 7))."
   else
     info "Updating: $(echo "$OLD_COMMIT" | head -c 7) → $(echo "$NEW_COMMIT" | head -c 7)"
-    git checkout "$BRANCH"
+    STASHED=false
+    [ -n "$(git status --porcelain 2>/dev/null)" ] && git stash push -m "deploy.sh auto-stash" && STASHED=true
+    git checkout -B "$BRANCH" "origin/$BRANCH"
     git pull
+    [ "$STASHED" = true ] && git stash pop || true
     NEEDS_REBUILD=true
   fi
 else
   info "Cloning inventoryweb from $REPO_URL"
   git clone "$REPO_URL" inventoryweb
   cd inventoryweb
-  git checkout "$BRANCH"
+  git checkout -B "$BRANCH" "origin/$BRANCH"
   NEEDS_REBUILD=true
 fi
 
@@ -89,10 +116,10 @@ export EMAIL_FROM EMAIL_PASSWORD
 # ── Step 3: Build and start containers ──────────────────────────────
 if [ "$NEEDS_REBUILD" = "true" ]; then
   info "Building and starting containers..."
-  try_docker docker compose up -d --build
+  try_compose up -d --build
 else
   info "Starting containers..."
-  try_docker docker compose up -d
+  try_compose up -d
 fi
 
 # ── Step 4: Open firewall port ──────────────────────────────────────
@@ -103,14 +130,46 @@ if command -v ufw &>/dev/null; then
   fi
 fi
 
-# ── Step 5: Verify ──────────────────────────────────────────────────
+# ── Step 5: Verify all tiers ────────────────────────────────────────
 echo
 info "Waiting for containers to start..."
 sleep 5
-try_docker docker compose ps
+try_compose ps
+
+echo
+info "Verifying frontend, backend, and database..."
+
+FRONTEND_OK=false
+BACKEND_OK=false
+DB_OK=false
+
+if curl -sf "http://localhost:$PORT" > /dev/null 2>&1; then
+  info "Frontend: serving HTML"
+  FRONTEND_OK=true
+else
+  warn "Frontend not reachable — run 'docker compose logs web'"
+fi
+
+if curl -sf "http://localhost:$PORT/api/auth/sections" > /dev/null 2>&1; then
+  info "Backend: API responding (DB connected)"
+  BACKEND_OK=true
+else
+  warn "Backend API error — run 'docker compose logs web'"
+fi
+
+if try_compose exec -T db mysqladmin ping -u root -p"$DB_PASSWORD" --silent 2>/dev/null; then
+  info "Database: connected and queryable"
+  DB_OK=true
+else
+  warn "Database not reachable — run 'docker compose logs db'"
+fi
 
 IP=$(curl -s ifconfig.me 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}' || echo "localhost")
 RUNNING_COMMIT=$(git rev-parse HEAD 2>/dev/null || echo "unknown")
 echo
 info "Running commit: $(echo "$RUNNING_COMMIT" | head -c 7)"
-info "Done! Open http://$IP:$PORT in your browser."
+if [ "$FRONTEND_OK" = true ] && [ "$BACKEND_OK" = true ] && [ "$DB_OK" = true ]; then
+  info "All systems OK. Open http://$IP:$PORT in your browser."
+else
+  warn "Some checks failed. See messages above for debugging steps."
+fi
