@@ -31,6 +31,7 @@ public class RegisterUnitController : ControllerBase
     public async Task<IActionResult> AddUnit([FromBody] AddUnitDto dto)
     {
         bool hasAnyValue =
+            dto.SysunitId.HasValue || 
             dto.BuildingId.HasValue ||
             !string.IsNullOrWhiteSpace(dto.NewBuilding) ||
             dto.RoomId.HasValue ||
@@ -148,7 +149,7 @@ public class RegisterUnitController : ControllerBase
         // ─────────────────────────────────────────────
         // UPDATE STATUS
         // ─────────────────────────────────────────────
-
+        await UpdateStatus(dto.SysunitId, _context.Sysunits);
         await UpdateStatus(dto.MonitorId, _context.Monitors);
         await UpdateStatus(dto.KeyboardId, _context.Keyboards);
         await UpdateStatus(dto.MouseId, _context.Mice);
@@ -169,7 +170,8 @@ public class RegisterUnitController : ControllerBase
             MonitorId = dto.MonitorId,
             KeyboardId = dto.KeyboardId,
             MouseId = dto.MouseId,
-            PeriId = periId
+            PeriId = periId,
+            StatusId = 2
         };
 
         _context.Units.Add(unit);

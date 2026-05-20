@@ -266,25 +266,28 @@ const select_item_box = document.getElementById("add-asset-select");
             row.appendChild(statusTd);
 
             const actionTd = document.createElement("td");
-            actionTd.style.whiteSpace = "nowrap";
+            const blockedStatuses = ['active', 'borrowed'];
+            const isBlocked = blockedStatuses.includes((entry.status ?? '').toLowerCase());
+
             actionTd.innerHTML = `
                 <button class="action-btn edit-btn" type="button">Edit</button>
-                <button class="action-btn delete-btn" type="button">Delete</button>
+                <button class="action-btn delete-btn" type="button" ${isBlocked ? 'disabled title="Cannot delete an active or borrowed item"' : ''}>Delete</button>
             `;
 
-            actionTd.querySelector(".delete-btn").addEventListener("click", async () => {
-                if (!confirm(`Delete "${entry.tag ?? "this item"}"?`)) return;
-                const res = await fetch(`/api/action/delete/${entry.type_key}/${entry.id}`, {
-                    method: "DELETE"
+            if (!isBlocked) {
+                actionTd.querySelector(".delete-btn").addEventListener("click", async () => {
+                    if (!confirm(`Delete "${entry.tag ?? "this item"}"?`)) return;
+                    const res = await fetch(`/api/action/delete/${entry.type_key}/${entry.id}`, {
+                        method: "DELETE"
+                    });
+                    if (res.ok) {
+                        await loadData();
+                        showNotification('SUCCESS!', 'Item deleted successfully.');
+                    } else {
+                        showNotification('FAILED!', 'Failed to delete item.');
+                    }
                 });
-                if (res.ok) {
-                    await loadData();
-                    showNotification('SUCCESS!', 'Item deleted successfully.');
-                } else {
-                    showNotification('FAILED!', 'Failed to delete item.');
-                }
-            });
-
+            }
             actionTd.querySelector(".edit-btn").addEventListener("click", () => {
                 openEditOverlay(entry);
             });
@@ -609,6 +612,7 @@ const select_item_box = document.getElementById("add-asset-select");
 
         modal.remove();
         showNotification('SUCCESS!', 'Item updated successfully.');
+        await loadData();
         return true;
     }
 
@@ -659,16 +663,12 @@ const select_item_box = document.getElementById("add-asset-select");
                 powercordId: parseInt(document.querySelector('#add-unit-box .unit-dropdown[data-column="powercord"] .unit-selected-id').value) || null,
             };
 
-            const hasAnyValue = payload.sysunitId ||
-                payload.buildingId || payload.newBuilding ||
-                payload.roomId || payload.newRoom ||
-                payload.monitorId || payload.keyboardId ||
-                payload.mouseId || payload.lanId ||
-                payload.avrId || payload.hdmiId ||
-                payload.powercordId;
-
-            if (!hasAnyValue) {
-                showNotification('DENIED!', 'Please fill in at least one field.');
+            const hasUnit     = !!payload.sysunitId;
+            const hasBuilding = !!(payload.buildingId || payload.newBuilding);
+            const hasRoom     = !!(payload.roomId || payload.newRoom);
+                    
+            if (!hasUnit || !hasBuilding || !hasRoom) {
+                showNotification('DENIED!', 'Unit, Building, and Room are required.');
                 save_data.style.display = "none";
                 enableHeader();
                 unit.style.display = "block";

@@ -86,6 +86,7 @@ namespace inventoryweb.Controllers
             {
                 using var connection = new MySqlConnection(_connStr);
                 await connection.OpenAsync();
+                await SyncBorrowList(connection); 
 
                 var query = new MySqlCommand("SELECT id, display_name, quantity, pic FROM borrowlist WHERE quantity > 0 AND availability = 1 ", connection);
 
@@ -126,6 +127,7 @@ public async Task<IActionResult> GetBorrowed(int studentId)
     {
         using var connection = new MySqlConnection(_connStr);
         await connection.OpenAsync();
+        await SyncBorrowList(connection); 
 
         var query = new MySqlCommand(@"
             SELECT b.id, bl.display_name, b.quantity, b.datecreated, b.duedate, bs.sts as status, bl.pic 
@@ -391,6 +393,7 @@ public async Task<IActionResult> ReturnItem(int borrowId, [FromBody] ReturnReque
             {
                 using var connection = new MySqlConnection(_connStr);
                 await connection.OpenAsync();
+                await SyncBorrowList(connection); 
 
                 var query = new MySqlCommand("SELECT id, display_name, quantity, pic FROM borrowlist WHERE id = @id", connection);
                 query.Parameters.AddWithValue("@id", id);
