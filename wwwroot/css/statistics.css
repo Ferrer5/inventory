@@ -291,7 +291,7 @@
     align-items: center;
     gap: 8px;
     background: #e2e8f0;
-    color: #f1f5f9;
+    color: #0e1013;
     border: none;
     border-radius: 8px;
     padding: 10px 20px;
@@ -303,6 +303,7 @@
 
 .download-btn:hover {
     background: #2d2d4e;
+    color: #fdfdfd;
 }
 
 .download-btn svg {

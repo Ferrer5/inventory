@@ -1027,3 +1027,8 @@ padding-left:8px;
   border-bottom:2px solid white;
   border-right:2px solid white;
 }
+
+.delete-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}

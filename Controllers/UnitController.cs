@@ -375,20 +375,37 @@ public class UnitController : ControllerBase
             .Include(u => u.Peri)
             .FirstOrDefaultAsync(u => u.Id == id);
         if (unit == null) return NotFound();
-
-        if (unit.Peri != null) _context.Peripernalia.Remove(unit.Peri);
-
+    
+        // ── Reset all item statuses back to inactive (2) ──
+        if (unit.MonitorId.HasValue)   await SetItemStatus(_context.Monitors,   unit.MonitorId.Value,  2);
+        if (unit.KeyboardId.HasValue)  await SetItemStatus(_context.Keyboards,  unit.KeyboardId.Value, 2);
+        if (unit.MouseId.HasValue)     await SetItemStatus(_context.Mice,       unit.MouseId.Value,    2);
+        if (unit.Sysunitid.HasValue)   await SetItemStatus(_context.Sysunits,   unit.Sysunitid.Value,  2);
+    
+        if (unit.Peri != null)
+        {
+            if (unit.Peri.LanId.HasValue)       await SetItemStatus(_context.Lans,       unit.Peri.LanId.Value,       2);
+            if (unit.Peri.AvrId.HasValue)       await SetItemStatus(_context.Avrs,       unit.Peri.AvrId.Value,       2);
+            if (unit.Peri.HdmiId.HasValue)      await SetItemStatus(_context.Hdmis,      unit.Peri.HdmiId.Value,      2);
+            if (unit.Peri.PowercordId.HasValue) await SetItemStatus(_context.Powercords, unit.Peri.PowercordId.Value, 2);
+    
+            _context.Peripernalia.Remove(unit.Peri);
+        }
+    
         if (unit.Locid.HasValue)
         {
+            var sysUnit = await _context.Sysunits
+                .FirstOrDefaultAsync(s => s.Locid == unit.Locid.Value);
+            if (sysUnit != null) sysUnit.Locid = null;
+    
             var loc = await _context.Locs.FindAsync(unit.Locid.Value);
             if (loc != null) _context.Locs.Remove(loc);
         }
-
+    
         _context.Units.Remove(unit);
         await _context.SaveChangesAsync();
         return Ok();
     }
-
     private async Task SetItemStatus<T>(DbSet<T> dbSet, int id, int statusId)
         where T : class, IHasStatus
     {
