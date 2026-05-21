@@ -1,5 +1,5 @@
 // ── Column order ──────────────────────────────────────────────────────────────
-const COLUMNS     = ['pcSet', 'sysunit', 'monitor', 'keyboard', 'mouse', 'lan', 'avr', 'hdmi', 'powercord', 'room', 'building', 'status'];
+const COLUMNS     = ['pcSet', 'sysunit', 'monitor', 'keyboard', 'mouse', 'lan', 'avr', 'hdmi', 'powercordCPU', 'powercordMonitor', 'room', 'building', 'status'];
 const LOCKED_COLS = ['pcSet', 'room', 'building', 'status']; 
 
 // ── Runtime state ─────────────────────────────────────────────────────────────
@@ -499,7 +499,6 @@ function renderTable(filter = '') {
     if (rowHasDefect(row)) tr.style.background = '#fff8f8';
 
     tr.appendChild(makeTrashCell(rowIdx));
-    
     COLUMNS.forEach(col => {
       const td = document.createElement('td');
       td.dataset.col    = col;
