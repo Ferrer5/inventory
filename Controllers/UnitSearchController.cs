@@ -65,6 +65,22 @@ public class UnitSearchController : ControllerBase
                     WHERE (@q = '' OR type LIKE @qlike OR display_name LIKE @qlike)
                     ORDER BY display_name LIMIT 20";
         }
+        else if (safeCol == "powercord")
+        {
+            sql = @"SELECT p.id, p.tag FROM powercord p
+                    JOIN status s ON p.status_id = s.id
+                    WHERE LOWER(s.status) = 'inactive'
+                    AND (@q = '' OR p.tag LIKE @qlike)
+                    ORDER BY p.tag LIMIT 20";
+        }
+        else if (safeCol == "powercordcpu")
+        {
+            sql = @"SELECT p.id, p.tag FROM powercordcpu p
+                    JOIN status s ON p.status_id = s.id
+                    WHERE LOWER(s.status) = 'inactive'
+                    AND (@q = '' OR p.tag LIKE @qlike)
+                    ORDER BY p.tag LIMIT 20";
+        }
     
         else
         {

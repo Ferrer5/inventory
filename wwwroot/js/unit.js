@@ -1,5 +1,5 @@
 // ── Column order ──────────────────────────────────────────────────────────────
-const COLUMNS     = ['pcSet', 'sysunit', 'monitor', 'keyboard', 'mouse', 'lan', 'avr', 'hdmi', 'powercordCPU', 'powercordMonitor', 'room', 'building', 'status'];
+const COLUMNS = ['pcSet', 'sysunit', 'monitor', 'keyboard', 'mouse', 'lan', 'avr', 'hdmi', 'powercord', 'powercordCpu', 'room', 'building', 'status'];
 const LOCKED_COLS = ['pcSet', 'room', 'building', 'status']; 
 
 // ── Runtime state ─────────────────────────────────────────────────────────────
@@ -44,6 +44,9 @@ function apiRowToUnit(u) {
     powercord:        u.powercord         ?? '',
     powercordId:      u.powercord_id      ?? null,
     powercordStatus:  u.powercord_status  ?? '',
+    powercordCpu:        u.powercord_cpu        ?? '',
+    powercordCpuId:      u.powercord_cpu_id     ?? null,
+    powercordCpuStatus:  u.powercord_cpu_status ?? '',
     room:             u.room              ?? '',
     building:         u.building          ?? '',
     status:           u.status            ?? '',
@@ -60,6 +63,7 @@ function colStatus(unit, col) {
     avr:       unit.avrStatus,
     hdmi:      unit.hdmiStatus,
     powercord: unit.powercordStatus,
+    powercordCpu: unit.powercordCpuStatus,
   };
   return map[col] ?? '';
 }
@@ -74,6 +78,7 @@ function colItemId(unit, col) {
     avr:       unit.avrId,
     hdmi:      unit.hdmiId,
     powercord: unit.powercordId,
+    powercordCpu: unit.powercordCpuId,
   };
   return map[col] ?? null;
 }
@@ -81,8 +86,7 @@ function colItemId(unit, col) {
 // ── Defect detection ──────────────────────────────────────────────────────────
 // Checks all component statuses including sysunit — now works because sysunitStatus is populated
 function rowHasDefect(unit) {
-  return ['sysunitStatus', 'monitorStatus', 'keyboardStatus', 'mouseStatus',
-          'lanStatus', 'avrStatus', 'hdmiStatus', 'powercordStatus']
+  return ['sysunitStatus','monitorStatus','keyboardStatus','mouseStatus','lanStatus','avrStatus','hdmiStatus','powercordStatus','powercordCpuStatus']
     .some(k => (unit[k] || '').toLowerCase() === 'defect');
 }
 

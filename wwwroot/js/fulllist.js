@@ -661,6 +661,7 @@ const select_item_box = document.getElementById("add-asset-select");
                 avrId:       parseInt(document.querySelector('#add-unit-box .unit-dropdown[data-column="avrs"] .unit-selected-id').value) || null,
                 hdmiId:      parseInt(document.querySelector('#add-unit-box .unit-dropdown[data-column="hdmi"] .unit-selected-id').value) || null,
                 powercordId: parseInt(document.querySelector('#add-unit-box .unit-dropdown[data-column="powercord"] .unit-selected-id').value) || null,
+                powercordCpuId: parseInt(document.querySelector('#add-unit-box .unit-dropdown[data-column="powercordcpu"] .unit-selected-id').value) || null,  // ← add
             };
 
             const hasUnit     = !!payload.sysunitId;
