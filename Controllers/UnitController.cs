@@ -30,6 +30,7 @@ public class UnitController : ControllerBase
             .Include(u => u.Peri).ThenInclude(p => p!.Avr).ThenInclude(a => a!.Status)
             .Include(u => u.Peri).ThenInclude(p => p!.Hdmi).ThenInclude(h => h!.Status)
             .Include(u => u.Peri).ThenInclude(p => p!.Powercord).ThenInclude(pc => pc!.Status)
+            .Include(u => u.Peri).ThenInclude(p => p!.PowercordCpu).ThenInclude(pc => pc!.Status)
             .Include(u => u.Loc).ThenInclude(l => l!.Room)
             .Include(u => u.Loc).ThenInclude(l => l!.Building)
             .Include(u => u.Status)
@@ -66,6 +67,9 @@ public class UnitController : ControllerBase
             powercord_id     = u.Peri?.PowercordId,
             powercord        = u.Peri?.Powercord?.Tag,
             powercord_status = u.Peri?.Powercord?.Status?.Status1,
+            powercord_cpu_id     = u.Peri?.PowercordCpuId,
+            powercord_cpu        = u.Peri?.PowercordCpu?.Tag,
+            powercord_cpu_status = u.Peri?.PowercordCpu?.Status?.Status1,
         }).ToList();
 
         return Ok(result);
@@ -135,6 +139,14 @@ public class UnitController : ControllerBase
                     unit.Peri.PowercordId = null;
                 }
                 break;
+            case "powercordcpu":
+                if (unit.Peri != null)
+                {
+                    if (dto.ItemId.HasValue)
+                        await SetItemStatus(_context.PowercordCpus, dto.ItemId.Value, 2);
+                    unit.Peri.PowercordCpuId = null;
+                }
+                break;
             default:
                 return BadRequest("Unknown column");
         }
@@ -198,6 +210,14 @@ public class UnitController : ControllerBase
                     unit.Peri.PowercordId = dto.ItemId;
                 else
                     unit.Peri = new Peripernalium { PowercordId = dto.ItemId };
+                break;
+
+            case "powercordcpu":
+                await SetItemStatus(_context.PowercordCpus, dto.ItemId, 1);
+                if (unit.Peri != null)
+                    unit.Peri.PowercordCpuId = dto.ItemId;
+                else
+                    unit.Peri = new Peripernalium { PowercordCpuId = dto.ItemId };
                 break;
             default:
                 return BadRequest("Unknown column");
@@ -277,6 +297,16 @@ public class UnitController : ControllerBase
                         await SetItemStatus(_context.Powercords, dto.OldItemId.Value, 2);
                     await SetItemStatus(_context.Powercords, dto.NewItemId, 1);
                     unit.Peri.PowercordId = dto.NewItemId;
+                }
+                break;
+
+            case "powercordcpu":
+                if (unit.Peri != null)
+                {
+                    if (dto.OldItemId.HasValue)
+                        await SetItemStatus(_context.PowercordCpus, dto.OldItemId.Value, 2);
+                    await SetItemStatus(_context.PowercordCpus, dto.NewItemId, 1);
+                    unit.Peri.PowercordCpuId = dto.NewItemId;
                 }
                 break;
             default:
@@ -388,6 +418,7 @@ public class UnitController : ControllerBase
             if (unit.Peri.AvrId.HasValue)       await SetItemStatus(_context.Avrs,       unit.Peri.AvrId.Value,       2);
             if (unit.Peri.HdmiId.HasValue)      await SetItemStatus(_context.Hdmis,      unit.Peri.HdmiId.Value,      2);
             if (unit.Peri.PowercordId.HasValue) await SetItemStatus(_context.Powercords, unit.Peri.PowercordId.Value, 2);
+            if (unit.Peri.PowercordCpuId.HasValue) await SetItemStatus(_context.PowercordCpus, unit.Peri.PowercordCpuId.Value, 2);
     
             _context.Peripernalia.Remove(unit.Peri);
         }

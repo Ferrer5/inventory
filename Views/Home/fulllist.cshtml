@@ -23,19 +23,19 @@
         <div id="background-sidebar">
           <nav class="sidebar">
             <div class="nav-btn"onclick="window.location.href='/Home/dashboard'">
-              <img src="https://cdn-icons-png.flaticon.com/512/1828/1828765.png" alt="Dashboard">
+        <img src="~/img/dashboard.png" alt="Dashboard">
             </div>
             <div class="nav-btn active-nav" onclick="window.location.href='/Home/fulllist'">
-              <img src="https://cdn-icons-png.flaticon.com/512/11831/11831541.png" alt="Full List">
+              <img src="~/img/fulllist.png" alt="Full List">
             </div>
             <div class="nav-btn" onclick="window.location.href='/Home/unit'">
-              <img src="https://cdn-icons-png.flaticon.com/512/3354/3354976.png" alt="Unit">
+              <img src="~/img/unit.png" alt="Unit">
             </div>
             <div class="nav-btn" onclick="window.location.href='/Home/borrow'">
-              <img src="https://cdn-icons-png.flaticon.com/512/1710/1710414.png" alt="borrow">
+              <img src="~/img/borrow.png" alt="borrow">
             </div>
             <div class="nav-btn" onclick="window.location.href='/Home/statistics'">
-              <img src="https://cdn-icons-png.flaticon.com/512/4254/4254738.png" alt="statistics">
+              <img src="~/img/statistics.png" alt="statistics">
           </nav>
         </div>
   
@@ -43,7 +43,7 @@
           <div id="main-content-header" style="display:none;">
             <div class="MCHleft">
               <div class="search-wrapper">
-                <img src="https://cdn-icons-png.flaticon.com/512/17216/17216943.png" alt="searchicon" class="search-icon">
+                <img src="~/img/search.png" alt="searchicon" class="search-icon">
                 <input type="text" name="find" placeholder="ex. Tag/Mouse/CPU/Room....">
               </div>
               <p class="active">Active</p>
@@ -62,7 +62,7 @@
               <div id="overlay-card-header">
                 <p id="item" class="active">Register Item</p>
                 <p id="unit">Register Unit</p>
-                <img class="discard-changes" src="https://cdn-icons-png.flaticon.com/512/9312/9312232.png" alt="back">
+                <img class="discard-changes" src="~/img/back.png" alt="back">
               </div>
               <div id="overlay-card-lower">
 
@@ -235,12 +235,20 @@
                       </div>
                     </div>
 
-                    <!-- Row 6: Powercord -->
+                    <!-- Row 6: Powercord M + Powercord CPU -->
                     <div class="row">
                       <div class="field">
-                        <p>Powercord</p>
+                        <p>Powercord M</p>
                         <div class="unit-dropdown" data-column="powercord" data-selected-id="">
                           <input class="add-unit-input unit-search" type="text" placeholder="Search powercord...">
+                          <div class="unit-dropdown-options" style="display:none;"></div>
+                          <input type="hidden" class="unit-selected-id">
+                        </div>
+                      </div>
+                      <div class="field">
+                        <p>Powercord CPU</p>
+                        <div class="unit-dropdown" data-column="powercordcpu" data-selected-id="">
+                          <input class="add-unit-input unit-search" type="text" placeholder="Search powercord CPU...">
                           <div class="unit-dropdown-options" style="display:none;"></div>
                           <input type="hidden" class="unit-selected-id">
                         </div>
@@ -257,7 +265,7 @@
 
                 <div id="save-data">
                   <div id="save-data-icon">
-                    <img src="https://cdn-icons-png.flaticon.com/512/4743/4743125.png" alt="save-icon"
+                    <img src="~/img/save.png" alt="save-icon"
                          style="height:24px; width:24px;">
                   </div>
                   <p style="font-size:20px;">Save Changes?</p>
@@ -271,7 +279,7 @@
 
                   <div id="discard-data">
                     <div id="discard-data-icon">
-                      <img src="https://cdn-icons-png.flaticon.com/512/3405/3405244.png" alt="discard-icon"
+                      <img src="~/img/trash.png" alt="discard-icon"
                            style="height:24px; width:24px;">
                     </div>
                     <p style="font-size:20px;">Discard Changes?</p>

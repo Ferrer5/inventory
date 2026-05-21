@@ -46,6 +46,8 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<Powercord> Powercords { get; set; }
 
+    public virtual DbSet<PowercordCpu> PowercordCpus { get; set; }
+
     public virtual DbSet<Record> Records { get; set; }
 
     public virtual DbSet<Report> Reports { get; set; }
@@ -582,6 +584,8 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => e.PowercordId, "powercord_id");
 
+            entity.HasIndex(e => e.PowercordCpuId, "powercordcpu_id");
+
             entity.Property(e => e.Id)
                 .HasColumnType("int(11)")
                 .HasColumnName("id");
@@ -597,6 +601,9 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.PowercordId)
                 .HasColumnType("int(11)")
                 .HasColumnName("powercord_id");
+            entity.Property(e => e.PowercordCpuId)
+                .HasColumnType("int(11)")
+                .HasColumnName("powercordcpu_id");
 
             entity.HasOne(d => d.Avr).WithMany(p => p.Peripernalia)
                 .HasForeignKey(d => d.AvrId)
@@ -613,6 +620,10 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.Powercord).WithMany(p => p.Peripernalia)
                 .HasForeignKey(d => d.PowercordId)
                 .HasConstraintName("peripernalia_ibfk_4");
+
+            entity.HasOne(d => d.PowercordCpu).WithMany(p => p.Peripernalia)
+                .HasForeignKey(d => d.PowercordCpuId)
+                .HasConstraintName("peripernalia_ibfk_5");
         });
 
         modelBuilder.Entity<Powercord>(entity =>
@@ -657,6 +668,50 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.Status).WithMany(p => p.Powercords)
                 .HasForeignKey(d => d.StatusId)
                 .HasConstraintName("powercord_ibfk_1");
+        });
+
+        modelBuilder.Entity<PowercordCpu>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
+
+            entity.ToTable("powercordcpu");
+
+            entity.HasIndex(e => e.From, "from");
+
+            entity.HasIndex(e => e.Locid, "locid");
+
+            entity.HasIndex(e => e.StatusId, "status_id");
+
+            entity.Property(e => e.Id)
+                .HasColumnType("int(11)")
+                .HasColumnName("id");
+            entity.Property(e => e.From)
+                .HasColumnType("int(11)")
+                .HasColumnName("from");
+            entity.Property(e => e.Locid)
+                .HasColumnType("int(11)")
+                .HasColumnName("locid");
+            entity.Property(e => e.Serialno)
+                .HasMaxLength(255)
+                .HasColumnName("serialno");
+            entity.Property(e => e.StatusId)
+                .HasColumnType("int(11)")
+                .HasColumnName("status_id");
+            entity.Property(e => e.Tag)
+                .HasMaxLength(255)
+                .HasColumnName("tag");
+
+            entity.HasOne(d => d.FromNavigation).WithMany(p => p.PowercordCpus)
+                .HasForeignKey(d => d.From)
+                .HasConstraintName("powercordcpu_ibfk_3");
+
+            entity.HasOne(d => d.Loc).WithMany(p => p.PowercordCpus)
+                .HasForeignKey(d => d.Locid)
+                .HasConstraintName("powercordcpu_ibfk_2");
+
+            entity.HasOne(d => d.Status).WithMany(p => p.PowercordCpus)
+                .HasForeignKey(d => d.StatusId)
+                .HasConstraintName("powercordcpu_ibfk_1");
         });
 
         modelBuilder.Entity<Record>(entity =>

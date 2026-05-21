@@ -32,6 +32,8 @@ filterBtns.forEach(btn => {
   });
 });
 
+
+
 async function loadItems() {
   const response = await fetch('/api/items');
   const data = await response.json();
@@ -45,14 +47,45 @@ async function loadItems() {
     card.style.cursor = 'pointer';
 
     const imgWrapper = document.createElement('div');
-    imgWrapper.classList.add('item-card-img');
+imgWrapper.classList.add('item-card-img');
 
-    if (item.has_image) {
-      const imgEl = document.createElement('img');
-      imgEl.alt = item.name;
-      imgEl.src = `/api/items/${item.id}/pic`;
-      imgWrapper.appendChild(imgEl);
-    }
+if (item.has_image) {
+  const imgEl = document.createElement('img');
+  imgEl.alt = item.name;
+  imgEl.src = `/api/items/${item.id}/pic`;
+  imgWrapper.appendChild(imgEl);
+} else {
+  const placeholder = document.createElement('div');
+  placeholder.textContent = 'Tap to edit';
+
+  placeholder.style.cssText = `
+    width: 100%;
+    height: 120px;
+    background: #e4e4e4;
+    color: #000000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    font-weight: 500;
+    border-radius: 10px;
+    cursor: pointer;
+    user-select: none;
+    letter-spacing: 0.5px;
+  `;
+
+  placeholder.addEventListener('mouseenter', () => {
+    placeholder.style.background = '#7A5A42';
+  });
+
+  placeholder.addEventListener('mouseleave', () => {
+    placeholder.style.background = '#6B4F3A';
+  });
+
+  imgWrapper.appendChild(placeholder);
+}
+
+card.appendChild(imgWrapper);
 
     const nameEl = document.createElement('p');
     nameEl.classList.add('item-card-name');
@@ -380,6 +413,11 @@ async function openItemEditPopup(itemId, itemName, displayName, isDeletable) {
     if (picFile) formData.append('pic', picFile);
 
     const res = await fetch(`/api/editdelete/${itemId}/edit`, { method: 'PUT', body: formData });
+    if (res.ok) { 
+      modal.remove(); 
+      loadItems(); }
+    else 
+      showNotification('Error!', 'Failed to save changes. Please try again.');
     
   });
 

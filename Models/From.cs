@@ -22,6 +22,7 @@ public partial class From
     public virtual ICollection<Monitor> Monitors { get; set; } = new List<Monitor>();
 
     public virtual ICollection<Powercord> Powercords { get; set; } = new List<Powercord>();
+    public virtual ICollection<PowercordCpu> PowercordCpus { get; set; } = new List<PowercordCpu>();
 
     public virtual ICollection<Unit> Units { get; set; } = new List<Unit>();
 }
