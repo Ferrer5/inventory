@@ -135,12 +135,13 @@ public class BorrowActionController : ControllerBase
         };
 
         _context.Records.Add(record);
+        await _context.SaveChangesAsync();
 
         foreach (var itemId in dto.ItemIds)
         {
             _context.RecordItems.Add(new RecordItem
             {
-                RecordId = borrowId,
+                RecordId = record.Id,
                 TableName = tableName,
                 ItemId = itemId
             });
@@ -149,6 +150,7 @@ public class BorrowActionController : ControllerBase
         borrow.Quantity = dto.ItemIds.Count;
         borrow.Duedate = dto.DueDate;
         borrow.Borrowstatus = 6;
+        borrow.RecordId = record.Id;
 
         await _context.SaveChangesAsync();
 
