@@ -499,15 +499,7 @@ function renderTable(filter = '') {
     if (rowHasDefect(row)) tr.style.background = '#fff8f8';
 
     tr.appendChild(makeTrashCell(rowIdx));
-<<<<<<< HEAD
-<<<<<<< HEAD
-    
-=======
 
->>>>>>> test
-=======
-    
->>>>>>> test
     COLUMNS.forEach(col => {
       const td = document.createElement('td');
       td.dataset.col    = col;
