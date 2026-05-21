@@ -503,6 +503,10 @@ function renderTable(filter = '') {
     if (rowHasDefect(row)) tr.style.background = '#fff8f8';
 
     tr.appendChild(makeTrashCell(rowIdx));
+<<<<<<< HEAD
+=======
+
+>>>>>>> 370600c13846cf25d1e83a74db676c5733ca1495
     COLUMNS.forEach(col => {
       const td = document.createElement('td');
       td.dataset.col    = col;
