@@ -42,7 +42,8 @@ public class RegisterUnitController : ControllerBase
             dto.LanId.HasValue ||
             dto.AvrId.HasValue ||
             dto.HdmiId.HasValue ||
-            dto.PowercordId.HasValue;
+            dto.PowercordId.HasValue ||
+            dto.PowercordCpuId.HasValue;
 
         if (!hasAnyValue)
             return BadRequest("At least one field is required.");
@@ -129,7 +130,8 @@ public class RegisterUnitController : ControllerBase
             dto.LanId.HasValue ||
             dto.AvrId.HasValue ||
             dto.HdmiId.HasValue ||
-            dto.PowercordId.HasValue
+            dto.PowercordId.HasValue ||
+            dto.PowercordCpuId.HasValue 
         )
         {
             var peri = new Peripernalium
@@ -137,7 +139,8 @@ public class RegisterUnitController : ControllerBase
                 LanId = dto.LanId,
                 AvrId = dto.AvrId,
                 HdmiId = dto.HdmiId,
-                PowercordId = dto.PowercordId
+                PowercordId = dto.PowercordId,
+                PowercordCpuId = dto.PowercordCpuId
             };
 
             _context.Peripernalia.Add(peri);
@@ -157,6 +160,7 @@ public class RegisterUnitController : ControllerBase
         await UpdateStatus(dto.AvrId, _context.Avrs);
         await UpdateStatus(dto.HdmiId, _context.Hdmis);
         await UpdateStatus(dto.PowercordId, _context.Powercords);
+        await UpdateStatus(dto.PowercordCpuId, _context.PowercordCpus);
 
         // ─────────────────────────────────────────────
         // CREATE UNIT
@@ -224,4 +228,5 @@ public class AddUnitDto
     public int? AvrId { get; set; }
     public int? HdmiId { get; set; }
     public int? PowercordId { get; set; }
+    public int? PowercordCpuId { get; set; }
 }

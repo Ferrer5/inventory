@@ -82,12 +82,23 @@ public class ItemsController : ControllerBase
         }
 
         // ── Filter out core types ─────────────────────────────
+        var periCoreTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "powercordcpu",
+            "avrs",
+            "hdmi",
+            "powercord",
+            "lan"
+        };
+        
         var filteredTypes = typeNames.Where(t =>
         {
+            if (periCoreTypes.Contains(t.type)) return false;
+        
             var candidates = t.type.Length > 1
                 ? new[] { $"{t.type}_id", $"{t.type[..^1]}_id" }
                 : new[] { $"{t.type}_id" };
-
+        
             return !candidates.Any(c => unitColumns.Contains(c));
         }).ToList();
 
@@ -147,7 +158,8 @@ public class ItemsController : ControllerBase
             "lan",
             "avrs",
             "hdmi",
-            "powercord"
+            "powercord",
+            "powercordcpu"
         };
 
         var items = await _context.Borrowlists

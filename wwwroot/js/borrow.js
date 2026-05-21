@@ -413,6 +413,11 @@ async function openItemEditPopup(itemId, itemName, displayName, isDeletable) {
     if (picFile) formData.append('pic', picFile);
 
     const res = await fetch(`/api/editdelete/${itemId}/edit`, { method: 'PUT', body: formData });
+    if (res.ok) { 
+      modal.remove(); 
+      loadItems(); }
+    else 
+      showNotification('Error!', 'Failed to save changes. Please try again.');
     
   });
 
