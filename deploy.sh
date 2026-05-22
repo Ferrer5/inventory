@@ -91,18 +91,18 @@ esac
 sudo apt-get update
 sudo apt-get install -y git lsb-release software-properties-common
 
-# ── Step 1: Install .NET 10 SDK ─────────────────────────────────────
-if ! command -v dotnet &>/dev/null || ! dotnet --list-sdks 2>/dev/null | grep -q "^10."; then
-  info "Installing .NET 10 SDK..."
+# ── Step 1: Install .NET 8 SDK (LTS) ─────────────────────────────────
+if ! command -v dotnet &>/dev/null || ! dotnet --list-sdks 2>/dev/null | grep -q "^8."; then
+  info "Installing .NET 8 SDK (LTS)..."
 
   if [ "$DOTNET_SOURCE" = "ppa" ]; then
     sudo add-apt-repository -y ppa:dotnet/backports
   fi
 
-  sudo apt-get install -y dotnet-sdk-10.0
-  success ".NET 10 SDK installed ($(dotnet --version))"
+  sudo apt-get install -y dotnet-sdk-8.0
+  success ".NET 8 SDK installed ($(dotnet --version))"
 else
-  success ".NET 10 SDK already present ($(dotnet --version))"
+  success ".NET 8 SDK already present ($(dotnet --version))"
 fi
 
 # ── Step 2: Verify MySQL connection ─────────────────────────────────
@@ -119,6 +119,14 @@ else
   exit 1
 fi
 
+BACKUP_FILE="/tmp/inventoryweb-backup-$(date +%Y%m%d-%H%M%S).sql"
+if mysql -u "$DB_USER" -p"$DB_PASSWORD" -e "USE $DB_NAME" 2>/dev/null; then
+  info "Backing up existing database to $BACKUP_FILE..."
+  mysqldump -u "$DB_USER" -p"$DB_PASSWORD" "$DB_NAME" > "$BACKUP_FILE" && \
+    success "Backup saved to $BACKUP_FILE" || \
+    warn "Backup failed — continuing anyway"
+fi
+
 if [ -f "schema.sql" ]; then
   info "Running schema (schema.sql)..."
   mysql -u "$DB_USER" -p"$DB_PASSWORD" "$DB_NAME" < schema.sql
@@ -130,11 +138,13 @@ if [ -z "${EMAIL_FROM:-}" ]; then
   read -p "Gmail address for OTP emails [ctuinventory67@gmail.com]: " EMAIL_FROM
   EMAIL_FROM="${EMAIL_FROM:-ctuinventory67@gmail.com}"
 fi
-if [ -z "${EMAIL_PASSWORD:-}" ]; then
-  read -s -p "Gmail app password (enter to keep default): " EMAIL_PASSWORD
+while [ -z "${EMAIL_PASSWORD:-}" ]; do
+  read -s -p "Gmail app password (required for OTP emails): " EMAIL_PASSWORD
   echo
-  EMAIL_PASSWORD="${EMAIL_PASSWORD:-uczqovixyspncnbs}"
-fi
+  if [ -z "$EMAIL_PASSWORD" ]; then
+    err "Email password is required."
+  fi
+done
 
 # ── Step 4: Write appsettings.json with real config ──────────────────
 info "Writing appsettings.json..."
@@ -160,19 +170,24 @@ JSONEOF
 chmod 640 appsettings.json
 success "appsettings.json written"
 
-# ── Step 5: Publish the app ─────────────────────────────────────────
-info "Publishing app to $APP_DIR..."
-sudo rm -rf "$APP_DIR"
-dotnet publish -c Release -o "$APP_DIR"
-success "App published"
-
-# ── Step 6: Create system user ──────────────────────────────────────
-if ! id -u "$SERVICE_USER" &>/dev/null; then
-  info "Creating system user '$SERVICE_USER'..."
-  sudo useradd --system --no-create-home --shell /usr/sbin/nologin "$SERVICE_USER"
+# ── Step 4b: Test SMTP connectivity ────────────────────────────
+info "Testing SMTP connection to Gmail..."
+if timeout 5 bash -c 'echo | openssl s_client -connect smtp.gmail.com:587 -starttls smtp 2>/dev/null' | grep -q "220"; then
+  success "SMTP connection to smtp.gmail.com:587 OK"
+else
+  warn "Could not reach smtp.gmail.com:587 — OTP emails will fail. Check internet/firewall."
 fi
+
+echo "[i] Publishing app locally..."
+rm -rf ./publish
+dotnet publish ./inventoryweb.csproj -c Release -o ./publish
+
+echo "[i] Deploying published files to $APP_DIR..."
+sudo rm -rf "$APP_DIR"
+sudo mkdir -p "$APP_DIR"
+sudo rsync -a --delete ./publish/ "$APP_DIR/"
 sudo chown -R "$SERVICE_USER:$SERVICE_USER" "$APP_DIR"
-success "Service user '$SERVICE_USER' ready"
+sudo chmod -R u+rwX,g+rX,o+rX "$APP_DIR"
 
 # ── Step 7: Create systemd service ──────────────────────────────────
 SERVICE_FILE="/etc/systemd/system/inventoryweb.service"
@@ -248,6 +263,11 @@ success "Nginx configured on port 80"
 if command -v ufw &>/dev/null; then
   # Remove old app port rule if it exists
   sudo ufw delete allow "$PORT/tcp" 2>/dev/null || true
+  # Ensure SSH is allowed to prevent lockout
+  if ufw status | grep -qi active && ! ufw status | grep -qi "22/tcp"; then
+    sudo ufw allow ssh
+    success "Firewall: allowed SSH (port 22)"
+  fi
   # Allow Nginx public port
   if ufw status | grep -qi active && ! ufw status | grep -q "^80/tcp"; then
     sudo ufw allow 80/tcp
