@@ -22,6 +22,61 @@ success() { echo -e "${GREEN}[✓]${NC} $1"; }
 warn()    { echo -e "${YELLOW}[!]${NC} $1"; }
 err()     { echo -e "${RED}[✗]${NC} $1" >&2; }
 
+edit_env_file() {
+  local editor="${EDITOR:-}"
+  if [ -z "$editor" ]; then
+    if command -v nano &>/dev/null; then
+      editor="nano"
+    else
+      editor="vi"
+    fi
+  fi
+
+  info "Opening $ENV_FILE with $editor"
+  "$editor" "$ENV_FILE"
+  chmod 600 "$ENV_FILE"
+}
+
+prompt_env_file() {
+  [ -t 0 ] || return 0
+
+  local choice
+  if [ -f "$ENV_FILE" ]; then
+    read -r -p "$ENV_FILE found. Press Enter to use it, or type 'e' to edit it: " choice
+    case "${choice,,}" in
+      e|edit)
+        edit_env_file
+        ;;
+      "")
+        ;;
+      *)
+        warn "Unrecognized choice '$choice'; using $ENV_FILE unchanged."
+        ;;
+    esac
+    return 0
+  fi
+
+  read -r -p "No $ENV_FILE found. Create/edit one now? [y/N]: " choice
+  case "${choice,,}" in
+    y|yes)
+      umask 077
+      {
+        printf 'DB_USER=%s\n' "${DB_USER:-inventoryweb}"
+        printf 'DB_NAME=%s\n' "${DB_NAME:-inventorywebdb}"
+        printf 'DB_PASSWORD=%s\n' "$DB_PASSWORD"
+        printf 'PORT=%s\n' "${PORT:-8084}"
+        printf 'EMAIL_FROM=%s\n' "${EMAIL_FROM:-ctuinventory67@gmail.com}"
+        printf 'EMAIL_PASSWORD=%s\n' "$EMAIL_PASSWORD"
+      } > "$ENV_FILE"
+      chmod 600 "$ENV_FILE"
+      edit_env_file
+      ;;
+    *)
+      info "Continuing without $ENV_FILE; missing credentials will be prompted."
+      ;;
+  esac
+}
+
 load_saved_env() {
   [ -f "$ENV_FILE" ] || return 0
 
@@ -107,6 +162,7 @@ else
   NEEDS_REBUILD=true
 fi
 
+prompt_env_file
 load_saved_env
 DB_USER="${DB_USER:-inventoryweb}"
 DB_NAME="${DB_NAME:-inventorywebdb}"
