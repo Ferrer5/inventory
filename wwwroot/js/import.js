@@ -22,6 +22,26 @@ async function fetchRows() {
   }
 }
 
+document.getElementById("clearBtn").addEventListener("click", async () => {
+  if (!confirm("Clear all rows from import table?")) return;
+
+  try {
+    const res = await fetch("/api/import/clear", {
+      method: "DELETE"
+    });
+
+    const result = await res.json();
+
+    if (!res.ok) throw new Error(result.message);
+
+    document.getElementById("tableBody").innerHTML = "";
+    alert(result.message);
+
+  } catch (e) {
+    alert("Clear failed: " + e.message);
+  }
+});
+
 // ── Load available target tables ──────────────────────────────────────────────
 async function fetchTables() {
   try {

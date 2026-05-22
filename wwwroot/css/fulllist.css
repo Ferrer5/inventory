@@ -708,7 +708,9 @@ padding-left:8px;
 }
 
 .MCHleft p.active-status {
-    outline:1px solid #B2BEB5;
+    color:white;
+    background:black;
+    border:none;
 }
 
 

@@ -79,6 +79,19 @@ namespace inventoryweb.Controllers
             return Ok(rows);
         }
 
+        // ── CLEAR IMPORT TABLE ───────────────────────────────────────────────────────
+        [HttpDelete("clear")]
+        public async Task<IActionResult> ClearImport()
+        {
+            using var connection = new MySqlConnection(_connStr);
+            await connection.OpenAsync();
+
+            using var cmd = new MySqlCommand("TRUNCATE TABLE `import`", connection);
+            await cmd.ExecuteNonQueryAsync();
+
+            return Ok(new { message = "Import table cleared." });
+        }
+
         // ── UPDATE A ROW IN IMPORT ────────────────────────────────────────────
         [HttpPut("rows/{id}")]
         public async Task<IActionResult> UpdateRow(int id, [FromBody] ImportRowDto row)
