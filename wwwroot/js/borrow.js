@@ -60,7 +60,7 @@ if (item.has_image) {
 
   placeholder.style.cssText = `
     width: 100%;
-    height: 120px;
+    height: 200px;
     background: #e4e4e4;
     color: #000000;
     display: flex;
@@ -74,13 +74,7 @@ if (item.has_image) {
     letter-spacing: 0.5px;
   `;
 
-  placeholder.addEventListener('mouseenter', () => {
-    placeholder.style.background = '#7A5A42';
-  });
 
-  placeholder.addEventListener('mouseleave', () => {
-    placeholder.style.background = '#6B4F3A';
-  });
 
   imgWrapper.appendChild(placeholder);
 }
