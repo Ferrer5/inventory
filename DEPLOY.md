@@ -1,6 +1,6 @@
 # Deploy — inventoryweb on Ubuntu
 
-**Requires:** Ubuntu 22.04+ with sudo, 2 GB RAM.
+**Requires:** Ubuntu 22.04+ with sudo, 2 GB RAM, .NET 8 SDK.
 
 ## Quick start
 
@@ -41,14 +41,14 @@ cd inventoryweb
 
 ### 3. Set env vars (optional — skips prompts)
 
-| Variable | Default | Your value |
-|----------|---------|------------|
-| `DB_USER` | `inventoryweb` | `inventoryweb` |
-| `DB_NAME` | `inventorywebdb` | `inventorywebdb` |
-| `DB_PASSWORD` | *(prompted)* | `StrongPassword123!` |
-| `PORT` | `8084` | `8084` (internal — Nginx proxies :80 → :8084) |
-| `EMAIL_FROM` | `ctuinventory67@gmail.com` | *(your Gmail)* |
-| `EMAIL_PASSWORD` | *(prompted)* | *(your app password)* |
+| Variable | Default | Required? | Your value |
+|----------|---------|-----------|------------|
+| `DB_USER` | `inventoryweb` | No | `inventoryweb` |
+| `DB_NAME` | `inventorywebdb` | No | `inventorywebdb` |
+| `DB_PASSWORD` | *(prompted)* | Yes | `StrongPassword123!` |
+| `PORT` | `8084` | No | `8084` (internal — Nginx proxies :80 → :8084) |
+| `EMAIL_FROM` | `ctuinventory67@gmail.com` | No | *(your Gmail)* |
+| `EMAIL_PASSWORD` | *(prompted)* | Yes | *(your app password)* |
 
 ### 4. Run deploy
 
@@ -58,15 +58,10 @@ bash deploy.sh
 
 ## Database changes
 
-If your update modifies `schema.sql`, back up first:
+The deploy script automatically backs up the existing database before reapplying `schema.sql`.
+Backups are saved to `/tmp/inventoryweb-backup-<timestamp>.sql`.
 
-```bash
-mysqldump -u inventoryweb -p inventorywebdb > backup.sql
-```
-
-Then re-run `bash deploy.sh` (it reapplies `schema.sql` safely).
-
-For destructive changes (rename/drop), apply a manual SQL migration.
+For destructive changes (rename/drop columns), apply a manual SQL migration after running deploy.
 
 ## Troubleshooting
 

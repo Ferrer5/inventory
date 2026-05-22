@@ -52,7 +52,7 @@ p {
 #header {
   display: flex;
   justify-content: space-between;
-  background-image: url("/Img/waves_bw.png");
+  background-image: url("/img/waves_bw.png");
   background-size: cover;
   background-position: center;
   background-repeat:no-repeat;

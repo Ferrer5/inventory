@@ -155,6 +155,22 @@ CREATE TABLE IF NOT EXISTS `powercord` (
   CONSTRAINT `powercord_ibfk_3` FOREIGN KEY (`from`) REFERENCES `from` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS `powercordcpu` (
+  `id`        int(11)      NOT NULL AUTO_INCREMENT,
+  `tag`       varchar(255) DEFAULT NULL,
+  `serialno`  varchar(255) DEFAULT NULL,
+  `status_id` int(11)      DEFAULT NULL,
+  `locid`     int(11)      DEFAULT NULL,
+  `from`      int(11)      DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `status_id` (`status_id`),
+  KEY `locid` (`locid`),
+  KEY `from` (`from`),
+  CONSTRAINT `powercordcpu_ibfk_1` FOREIGN KEY (`status_id`) REFERENCES `status` (`id`),
+  CONSTRAINT `powercordcpu_ibfk_2` FOREIGN KEY (`locid`) REFERENCES `loc` (`id`),
+  CONSTRAINT `powercordcpu_ibfk_3` FOREIGN KEY (`from`) REFERENCES `from` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS `sysunit` (
   `id`        int(11)      NOT NULL AUTO_INCREMENT,
   `tag`       varchar(255) DEFAULT NULL,
@@ -183,16 +199,19 @@ CREATE TABLE IF NOT EXISTS `peripernalia` (
   `avr_id`      int(11) DEFAULT NULL,
   `hdmi_id`     int(11) DEFAULT NULL,
   `lan_id`      int(11) DEFAULT NULL,
-  `powercord_id` int(11) DEFAULT NULL,
+  `powercord_id`     int(11) DEFAULT NULL,
+  `powercordcpu_id`  int(11) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `avr_id` (`avr_id`),
   KEY `hdmi_id` (`hdmi_id`),
   KEY `lan_id` (`lan_id`),
   KEY `powercord_id` (`powercord_id`),
+  KEY `powercordcpu_id` (`powercordcpu_id`),
   CONSTRAINT `peripernalia_ibfk_1` FOREIGN KEY (`avr_id`) REFERENCES `avrs` (`id`),
   CONSTRAINT `peripernalia_ibfk_2` FOREIGN KEY (`lan_id`) REFERENCES `lan` (`id`),
   CONSTRAINT `peripernalia_ibfk_3` FOREIGN KEY (`hdmi_id`) REFERENCES `hdmi` (`id`),
-  CONSTRAINT `peripernalia_ibfk_4` FOREIGN KEY (`powercord_id`) REFERENCES `powercord` (`id`)
+  CONSTRAINT `peripernalia_ibfk_4` FOREIGN KEY (`powercord_id`) REFERENCES `powercord` (`id`),
+  CONSTRAINT `peripernalia_ibfk_5` FOREIGN KEY (`powercordcpu_id`) REFERENCES `powercordcpu` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS `units` (
