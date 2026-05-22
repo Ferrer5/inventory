@@ -2655,19 +2655,19 @@
     ]
   },
   "packageFolders": {
-    "C:\\Users\\nicol\\.nuget\\packages\\": {}
+    "C:\\Users\\alduane.mirasol\\.nuget\\packages\\": {}
   },
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\Users\\nicol\\VScode\\inventoryweb\\inventoryweb.csproj",
+      "projectUniqueName": "C:\\Users\\alduane.mirasol\\inventoryweb\\inventoryweb.csproj",
       "projectName": "inventoryweb",
-      "projectPath": "C:\\Users\\nicol\\VScode\\inventoryweb\\inventoryweb.csproj",
-      "packagesPath": "C:\\Users\\nicol\\.nuget\\packages\\",
-      "outputPath": "C:\\Users\\nicol\\VScode\\inventoryweb\\obj\\",
+      "projectPath": "C:\\Users\\alduane.mirasol\\inventoryweb\\inventoryweb.csproj",
+      "packagesPath": "C:\\Users\\alduane.mirasol\\.nuget\\packages\\",
+      "outputPath": "C:\\Users\\alduane.mirasol\\inventoryweb\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
-        "C:\\Users\\nicol\\AppData\\Roaming\\NuGet\\NuGet.Config"
+        "C:\\Users\\alduane.mirasol\\AppData\\Roaming\\NuGet\\NuGet.Config"
       ],
       "originalTargetFrameworks": [
         "net10.0"
