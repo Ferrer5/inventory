@@ -356,8 +356,8 @@ public class UnitController : ControllerBase
             .FirstOrDefaultAsync(u => u.Id == dto.UnitId);
         if (unit == null) return BadRequest("Unit not found");
 
-        int buildingId = unit.Loc?.Buildingid ?? 6;
-        int roomId     = unit.Loc?.Roomid     ?? 11;
+        int buildingId = unit.Loc?.Buildingid ?? 6; //fallback to default building (6 = "Unassigned") if no loc or building assigned yet
+        int roomId     = unit.Loc?.Roomid     ?? 11; //fallback to default room (11 = "Unassigned") if no loc or room assigned yet
 
         if (dto.Column.ToLower() == "building")
         {
