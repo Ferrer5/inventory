@@ -38,13 +38,13 @@ namespace inventoryweb.Controllers
                     VALUES (@tag, @type, @serial_no, @status, @building, @room, @from)",
                     connection);
 
-                cmd.Parameters.AddWithValue("@tag",       v[0].Trim());
-                cmd.Parameters.AddWithValue("@type",      v[1].Trim());
-                cmd.Parameters.AddWithValue("@serial_no", v[2].Trim());
-                cmd.Parameters.AddWithValue("@status",    v[3].Trim());
-                cmd.Parameters.AddWithValue("@building",  v[4].Trim());
-                cmd.Parameters.AddWithValue("@room",      v[5].Trim());
-                cmd.Parameters.AddWithValue("@from",      v[6].Trim());
+                cmd.Parameters.AddWithValue("@tag",       v[0].Trim().Replace("\"", ""));
+                cmd.Parameters.AddWithValue("@type",      v[1].Trim().Replace("\"", ""));
+                cmd.Parameters.AddWithValue("@serial_no", v[2].Trim().Replace("\"", ""));
+                cmd.Parameters.AddWithValue("@status",    v[3].Trim().Replace("\"", ""));
+                cmd.Parameters.AddWithValue("@building",  v[4].Trim().Replace("\"", ""));
+                cmd.Parameters.AddWithValue("@room",      v[5].Trim().Replace("\"", ""));
+                cmd.Parameters.AddWithValue("@from",      v[6].Trim().Replace("\"", ""));
                 await cmd.ExecuteNonQueryAsync();
             }
 
