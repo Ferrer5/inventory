@@ -3,14 +3,17 @@ set -euo pipefail
 
 # ── Config ──────────────────────────────────────────────────────────
 REPO_URL="${1:-https://github.com/NicoleBenlot/inventoryweb.git}"
-DB_USER="${DB_USER:-inventoryweb}"
-DB_NAME="${DB_NAME:-inventorywebdb}"
+DB_USER="${DB_USER:-}"
+DB_NAME="${DB_NAME:-}"
 DB_PASSWORD="${DB_PASSWORD:-}"
-PORT="${PORT:-8084}"
+PORT="${PORT:-}"
+EMAIL_FROM="${EMAIL_FROM:-}"
+EMAIL_PASSWORD="${EMAIL_PASSWORD:-}"
 BRANCH="main"
 NEEDS_REBUILD=false
 APP_DIR="/opt/inventoryweb"
 SERVICE_USER="inventoryweb"
+ENV_FILE=".env"
 
 # ── Colors ──────────────────────────────────────────────────────────
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
@@ -18,6 +21,41 @@ info()    { echo -e "${GREEN}[i]${NC} $1"; }
 success() { echo -e "${GREEN}[✓]${NC} $1"; }
 warn()    { echo -e "${YELLOW}[!]${NC} $1"; }
 err()     { echo -e "${RED}[✗]${NC} $1" >&2; }
+
+load_saved_env() {
+  [ -f "$ENV_FILE" ] || return 0
+
+  info "Loading saved deployment settings from $ENV_FILE"
+  while IFS='=' read -r key value || [ -n "${key:-}" ]; do
+    key="${key%$'\r'}"
+    value="${value%$'\r'}"
+
+    case "$key" in
+      ''|\#*) continue ;;
+      DB_USER) [ -n "$DB_USER" ] || DB_USER="$value" ;;
+      DB_NAME) [ -n "$DB_NAME" ] || DB_NAME="$value" ;;
+      DB_PASSWORD) [ -n "$DB_PASSWORD" ] || DB_PASSWORD="$value" ;;
+      PORT) [ -n "$PORT" ] || PORT="$value" ;;
+      EMAIL_FROM) [ -n "$EMAIL_FROM" ] || EMAIL_FROM="$value" ;;
+      EMAIL_PASSWORD) [ -n "$EMAIL_PASSWORD" ] || EMAIL_PASSWORD="$value" ;;
+    esac
+  done < "$ENV_FILE"
+}
+
+save_env() {
+  info "Saving deployment settings to $ENV_FILE"
+  umask 077
+  {
+    printf 'DB_USER=%s\n' "$DB_USER"
+    printf 'DB_NAME=%s\n' "$DB_NAME"
+    printf 'DB_PASSWORD=%s\n' "$DB_PASSWORD"
+    printf 'PORT=%s\n' "$PORT"
+    printf 'EMAIL_FROM=%s\n' "$EMAIL_FROM"
+    printf 'EMAIL_PASSWORD=%s\n' "$EMAIL_PASSWORD"
+  } > "$ENV_FILE"
+  chmod 600 "$ENV_FILE"
+  success "Deployment settings saved to $ENV_FILE"
+}
 
 # ── Verify we're in the right repo ──────────────────────────────────
 check_repo() {
@@ -69,6 +107,19 @@ else
   NEEDS_REBUILD=true
 fi
 
+load_saved_env
+DB_USER="${DB_USER:-inventoryweb}"
+DB_NAME="${DB_NAME:-inventorywebdb}"
+PORT="${PORT:-8084}"
+
+TARGET_FRAMEWORK=$(grep -oPm1 '(?<=<TargetFramework>)[^<]+' inventoryweb.csproj || true)
+if [[ ! "$TARGET_FRAMEWORK" =~ ^net([0-9]+)\. ]]; then
+  err "Cannot determine .NET SDK version from inventoryweb.csproj TargetFramework."
+  exit 1
+fi
+DOTNET_MAJOR="${BASH_REMATCH[1]}"
+DOTNET_SDK_PACKAGE="dotnet-sdk-${DOTNET_MAJOR}.0"
+
 # ── Detect Ubuntu version ──────────────────────────────────────────
 info "Detecting Ubuntu version..."
 UBUNTU_VERSION=$(lsb_release -rs 2>/dev/null || echo "unknown")
@@ -91,18 +142,18 @@ esac
 sudo apt-get update
 sudo apt-get install -y git lsb-release software-properties-common
 
-# ── Step 1: Install .NET 8 SDK (LTS) ─────────────────────────────────
-if ! command -v dotnet &>/dev/null || ! dotnet --list-sdks 2>/dev/null | grep -q "^8."; then
-  info "Installing .NET 8 SDK (LTS)..."
+# ── Step 1: Install project .NET SDK ─────────────────────────────────
+if ! command -v dotnet &>/dev/null || ! dotnet --list-sdks 2>/dev/null | grep -q "^${DOTNET_MAJOR}\."; then
+  info "Installing .NET $DOTNET_MAJOR SDK for $TARGET_FRAMEWORK..."
 
   if [ "$DOTNET_SOURCE" = "ppa" ]; then
     sudo add-apt-repository -y ppa:dotnet/backports
   fi
 
-  sudo apt-get install -y dotnet-sdk-8.0
-  success ".NET 8 SDK installed ($(dotnet --version))"
+  sudo apt-get install -y "$DOTNET_SDK_PACKAGE"
+  success ".NET $DOTNET_MAJOR SDK installed ($(dotnet --version))"
 else
-  success ".NET 8 SDK already present ($(dotnet --version))"
+  success ".NET $DOTNET_MAJOR SDK already present ($(dotnet --version))"
 fi
 
 # ── Step 2: Verify MySQL connection ─────────────────────────────────
@@ -145,6 +196,7 @@ while [ -z "${EMAIL_PASSWORD:-}" ]; do
     err "Email password is required."
   fi
 done
+save_env
 
 # ── Step 4: Write appsettings.json with real config ──────────────────
 info "Writing appsettings.json..."
