@@ -29,6 +29,17 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
 });
 
+// --- AUTH: Session + EmailService ---
+builder.Services.AddScoped<EmailService>();
+builder.Services.AddDistributedMemoryCache();
+builder.Services.AddSession(options =>
+{
+    options.IdleTimeout = TimeSpan.FromHours(4);
+    options.Cookie.HttpOnly = true;
+    options.Cookie.IsEssential = true;
+});
+// ------------------------------------
+
 var app = builder.Build();
 
 var connStr = builder.Configuration.GetConnectionString("DefaultConnection");
@@ -49,6 +60,7 @@ if (!app.Environment.IsDevelopment())
 app.UseStaticFiles();
 if (app.Environment.IsDevelopment())
     app.UseDeveloperExceptionPage();
+
 app.UseRouting();
 
 app.UseExceptionHandler(errorApp =>
@@ -63,12 +75,16 @@ app.UseExceptionHandler(errorApp =>
     });
 });
 
-
+// --- AUTH: Enable session middleware ---
+app.UseSession();
+// ---------------------------------------
 
 app.UseAuthorization();
 
+// --- AUTH: Default route → Login ---
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Home}/{action=Dashboard}/{id?}");
+    pattern: "{controller=Login}/{action=Index}/{id?}");
+// -----------------------------------
 
 app.Run();
