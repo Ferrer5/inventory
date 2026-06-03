@@ -5,7 +5,6 @@ using inventoryweb.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
 builder.Services.AddControllersWithViews().AddJsonOptions(options =>
 {
     options.JsonSerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
@@ -47,21 +46,14 @@ _ = ReservationChecker.Start(connStr!);
 
 app.UseCors("AllowAll");
 app.UseForwardedHeaders();
-app.MapControllers();
 
-// Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
 }
 
-//app.UseHttpsRedirection();
-app.UseStaticFiles();
 if (app.Environment.IsDevelopment())
     app.UseDeveloperExceptionPage();
-
-app.UseRouting();
 
 app.UseExceptionHandler(errorApp =>
 {
@@ -75,16 +67,21 @@ app.UseExceptionHandler(errorApp =>
     });
 });
 
-// --- AUTH: Enable session middleware ---
+//app.UseHttpsRedirection();
+app.UseStaticFiles();
+app.UseRouting();
+
+// --- AUTH: Session must be after UseRouting ---
 app.UseSession();
-// ---------------------------------------
+// ----------------------------------------------
 
 app.UseAuthorization();
 
-// --- AUTH: Default route → Login ---
+// MapControllers (API routes) + MVC route AFTER session
+app.MapControllers();
+
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Login}/{action=Index}/{id?}");
-// -----------------------------------
 
 app.Run();
