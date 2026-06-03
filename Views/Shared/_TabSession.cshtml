@@ -1,0 +1,22 @@
+<script>
+    (function () {
+        // Each tab gets a unique ID stored in sessionStorage (dies when tab closes)
+        let tabId = sessionStorage.getItem('tabId');
+        if (!tabId) {
+            tabId = 'tab_' + Math.random().toString(36).slice(2) + Date.now();
+            sessionStorage.setItem('tabId', tabId);
+        }
+
+        // Register this tab with the server
+        fetch('/Login/RegisterTab', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': document.querySelector('meta[name="csrf-token"]')?.content || '' },
+            body: JSON.stringify({ tabId: tabId })
+        });
+
+        // When this tab closes, unregister it — if last tab, server clears session
+        window.addEventListener('beforeunload', function () {
+            navigator.sendBeacon('/Login/UnregisterTab?tabId=' + encodeURIComponent(tabId));
+        });
+    })();
+</script>

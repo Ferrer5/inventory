@@ -6,11 +6,11 @@ REPO_URL="${1:-https://github.com/NicoleBenlot/inventoryweb.git}"
 DB_USER="${DB_USER:-inventoryweb}"
 DB_NAME="${DB_NAME:-inventorywebdb}"
 DB_PASSWORD="${DB_PASSWORD:-}"
-PORT="${PORT:-8085}"          # different port so it doesn't clash with main (8084)
-BRANCH="local"                # ← local branch
+PORT="${PORT:-8085}"
+BRANCH="local"
 NEEDS_REBUILD=false
-APP_DIR="/opt/inventoryweb-local"          # ← separate folder so main is untouched
-SERVICE_NAME="inventoryweb-local"          # ← separate service
+APP_DIR="/opt/inventoryweb-local"
+SERVICE_NAME="inventoryweb-local"
 SERVICE_USER="inventoryweb"
 
 # ── Colors ──────────────────────────────────────────────────────────
@@ -77,33 +77,28 @@ info "Ubuntu $UBUNTU_VERSION detected"
 
 case "$UBUNTU_VERSION" in
   24.04|24.10|25.04|25.10|26.04)
-    DOTNET_SOURCE="repo"
-    ;;
+    DOTNET_SOURCE="repo" ;;
   22.04)
-    DOTNET_SOURCE="ppa"
-    ;;
+    DOTNET_SOURCE="ppa" ;;
   *)
     err "Unsupported Ubuntu version: $UBUNTU_VERSION (requires 22.04 or 24.04+)"
-    exit 1
-    ;;
+    exit 1 ;;
 esac
 
-sudo apt-get update
+sudo apt-get update -q
 sudo apt-get install -y git lsb-release software-properties-common
 
 # ── Step 1: Install .NET 8 SDK ───────────────────────────────────────
 if ! command -v dotnet &>/dev/null || ! dotnet --list-sdks 2>/dev/null | grep -q "^8."; then
   info "Installing .NET 8 SDK (LTS)..."
-  if [ "$DOTNET_SOURCE" = "ppa" ]; then
-    sudo add-apt-repository -y ppa:dotnet/backports
-  fi
+  [ "$DOTNET_SOURCE" = "ppa" ] && sudo add-apt-repository -y ppa:dotnet/backports
   sudo apt-get install -y dotnet-sdk-8.0
   success ".NET 8 SDK installed ($(dotnet --version))"
 else
   success ".NET 8 SDK already present ($(dotnet --version))"
 fi
 
-# ── Step 2: Verify MySQL connection ─────────────────────────────────
+# ── Step 2: Verify MySQL connection (no schema changes) ──────────────
 if [ -z "$DB_PASSWORD" ]; then
   read -s -p "Enter MySQL password for user '$DB_USER': " DB_PASSWORD
   echo
@@ -114,12 +109,6 @@ if mysql -u "$DB_USER" -p"$DB_PASSWORD" "$DB_NAME" -e "SELECT 1" &>/dev/null; th
 else
   err "Cannot connect to MySQL as '$DB_USER' on database '$DB_NAME'."
   exit 1
-fi
-
-if [ -f "schema.sql" ]; then
-  info "Running schema (schema.sql)..."
-  mysql -u "$DB_USER" -p"$DB_PASSWORD" "$DB_NAME" < schema.sql
-  success "Database schema applied"
 fi
 
 # ── Step 3: Email config ─────────────────────────────────────────────
@@ -179,7 +168,7 @@ sudo rsync -a --delete ./publish/ "$APP_DIR/"
 sudo chown -R "$SERVICE_USER:$SERVICE_USER" "$APP_DIR"
 sudo chmod -R u+rwX,g+rX,o+rX "$APP_DIR"
 
-# ── Step 6: Systemd service (separate from main) ─────────────────────
+# ── Step 6: Systemd service ──────────────────────────────────────────
 SERVICE_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
 info "Creating systemd service: $SERVICE_NAME..."
 sudo tee "$SERVICE_FILE" > /dev/null <<SERVICEEOF
@@ -206,9 +195,11 @@ SERVICEEOF
 sudo systemctl daemon-reload
 sudo systemctl enable "$SERVICE_NAME"
 
-if [ "$NEEDS_REBUILD" = "true" ]; then
+if systemctl is-active --quiet "$SERVICE_NAME"; then
+  info "Restarting service..."
   sudo systemctl restart "$SERVICE_NAME"
 else
+  info "Starting service..."
   sudo systemctl start "$SERVICE_NAME"
 fi
 
@@ -219,17 +210,17 @@ else
   warn "Service may not have started. Check: sudo journalctl -u $SERVICE_NAME -n 30"
 fi
 
-# ── Step 7: Open firewall for test port ─────────────────────────────
+# ── Step 7: Open firewall ────────────────────────────────────────────
 if command -v ufw &>/dev/null && ufw status | grep -qi active; then
   sudo ufw allow "$PORT/tcp"
-  success "Firewall: allowed port $PORT/tcp (local branch test)"
+  success "Firewall: allowed port $PORT/tcp"
 fi
 
 # ── Done ─────────────────────────────────────────────────────────────
 PUBLIC_IP=$(curl -s ifconfig.me 2>/dev/null || true)
 LOCAL_IP=$(hostname -I 2>/dev/null | awk '{print $1}' || echo "")
 echo
-success "Local branch deployed!"
+success "Local branch deployed! DB untouched."
 success "Main (production) still running on port 8084 — untouched."
 [ -n "$PUBLIC_IP" ] && success "Test at: http://$PUBLIC_IP:$PORT"
 [ -n "$LOCAL_IP"  ] && success "Or:      http://$LOCAL_IP:$PORT (local network)"
