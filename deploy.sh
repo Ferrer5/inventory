@@ -146,6 +146,13 @@ while [ -z "${EMAIL_PASSWORD:-}" ]; do
   fi
 done
 
+# ── Step 3b: System login password ── ADDED FOR AUTH ────────────────
+while [ -z "${SYSTEM_PASSWORD:-}" ]; do
+  read -s -p "System login password (what users type to log in): " SYSTEM_PASSWORD
+  echo
+  [ -z "$SYSTEM_PASSWORD" ] && err "System password is required."
+done
+
 # ── Step 4: Write appsettings.json with real config ──────────────────
 info "Writing appsettings.json..."
 cat > appsettings.json <<JSONEOF
@@ -164,6 +171,16 @@ cat > appsettings.json <<JSONEOF
     "From": "${EMAIL_FROM}",
     "Password": "${EMAIL_PASSWORD}",
     "DisplayName": "Simplified Monitoring And Inventory Tracking (S.M.A.R.T.)"
+  },
+  "Auth": {
+    "SystemPassword": "${SYSTEM_PASSWORD}",
+    "RecoveryEmail": "${EMAIL_FROM}"
+  },
+  "Smtp": {
+    "Host": "smtp.gmail.com",
+    "Port": "587",
+    "Username": "${EMAIL_FROM}",
+    "Password": "${EMAIL_PASSWORD}"
   }
 }
 JSONEOF
