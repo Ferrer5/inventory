@@ -2660,11 +2660,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "\\\\wsl.localhost\\Ubuntu-22.04\\home\\nicol\\inventoryweb\\inventoryweb.csproj",
+      "projectUniqueName": "C:\\Users\\nicol\\VScode\\inventoryweb\\inventoryweb.csproj",
       "projectName": "inventoryweb",
-      "projectPath": "\\\\wsl.localhost\\Ubuntu-22.04\\home\\nicol\\inventoryweb\\inventoryweb.csproj",
+      "projectPath": "C:\\Users\\nicol\\VScode\\inventoryweb\\inventoryweb.csproj",
       "packagesPath": "C:\\Users\\nicol\\.nuget\\packages\\",
-      "outputPath": "\\\\wsl.localhost\\Ubuntu-22.04\\home\\nicol\\inventoryweb\\obj\\",
+      "outputPath": "C:\\Users\\nicol\\VScode\\inventoryweb\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
         "C:\\Users\\nicol\\AppData\\Roaming\\NuGet\\NuGet.Config"
