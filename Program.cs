@@ -28,7 +28,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
 });
 
-// --- AUTH: Session + EmailService ---
+// --- AUTH ---
 builder.Services.AddScoped<EmailService>();
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession(options =>
@@ -38,8 +38,9 @@ builder.Services.AddSession(options =>
     options.Cookie.IsEssential = true;
     options.Cookie.SameSite = SameSiteMode.Lax;
     options.Cookie.SecurePolicy = CookieSecurePolicy.None;
+    options.Cookie.Name = ".Smart.Session";
 });
-// ------------------------------------
+// ------------
 
 var app = builder.Build();
 
@@ -48,11 +49,6 @@ _ = ReservationChecker.Start(connStr!);
 
 app.UseCors("AllowAll");
 app.UseForwardedHeaders();
-
-if (!app.Environment.IsDevelopment())
-{
-    app.UseHsts();
-}
 
 if (app.Environment.IsDevelopment())
     app.UseDeveloperExceptionPage();
@@ -69,18 +65,12 @@ app.UseExceptionHandler(errorApp =>
     });
 });
 
-//app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
-
-// --- AUTH: Session must be after UseRouting ---
-app.UseSession();
-// ----------------------------------------------
-
+app.UseSession();        // ← session before everything else that needs it
 app.UseAuthorization();
 
-// MapControllers (API routes) + MVC route AFTER session
-app.MapControllers();
+app.MapControllers();   // API controllers
 
 app.MapControllerRoute(
     name: "default",

@@ -7,9 +7,14 @@ namespace inventoryweb.Filters
     {
         public override void OnActionExecuting(ActionExecutingContext context)
         {
-            var session = context.HttpContext.Session.GetString("Authenticated");
+            var session = context.HttpContext.Session;
 
-            if (session != "true")
+            // Force session to load
+            _ = session.Id;
+
+            var auth = session.GetString("Authenticated");
+
+            if (auth != "true")
             {
                 context.Result = new RedirectToActionResult("Index", "Login", null);
             }
