@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\nicol\\VScode\\inventoryweb\\inventoryweb.csproj": {}
+    "\\\\wsl.localhost\\Ubuntu-22.04\\home\\nicol\\inventoryweb\\inventoryweb.csproj": {}
   },
   "projects": {
-    "C:\\Users\\nicol\\VScode\\inventoryweb\\inventoryweb.csproj": {
+    "\\\\wsl.localhost\\Ubuntu-22.04\\home\\nicol\\inventoryweb\\inventoryweb.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\nicol\\VScode\\inventoryweb\\inventoryweb.csproj",
+        "projectUniqueName": "\\\\wsl.localhost\\Ubuntu-22.04\\home\\nicol\\inventoryweb\\inventoryweb.csproj",
         "projectName": "inventoryweb",
-        "projectPath": "C:\\Users\\nicol\\VScode\\inventoryweb\\inventoryweb.csproj",
+        "projectPath": "\\\\wsl.localhost\\Ubuntu-22.04\\home\\nicol\\inventoryweb\\inventoryweb.csproj",
         "packagesPath": "C:\\Users\\nicol\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\nicol\\VScode\\inventoryweb\\obj\\",
+        "outputPath": "\\\\wsl.localhost\\Ubuntu-22.04\\home\\nicol\\inventoryweb\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\nicol\\AppData\\Roaming\\NuGet\\NuGet.Config"
