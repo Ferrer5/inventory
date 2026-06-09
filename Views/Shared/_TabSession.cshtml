@@ -7,16 +7,35 @@
             sessionStorage.setItem('tabId', tabId);
         }
 
-        // Register this tab with the server
+        // Register this tab with the server on every page load
         fetch('/Login/RegisterTab', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': document.querySelector('meta[name="csrf-token"]')?.content || '' },
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ tabId: tabId })
         });
 
-        // When this tab closes, unregister it — if last tab, server clears session
+        // Track if we're navigating (vs truly closing the tab)
+        let isNavigating = false;
+
+        // Any click on a link = navigation, not a close
+        document.addEventListener('click', function (e) {
+            const link = e.target.closest('a[href]');
+            if (link) isNavigating = true;
+        });
+
+        // Form submits = navigation
+        document.addEventListener('submit', function () {
+            isNavigating = true;
+        });
+
+        // beforeunload fires on both navigation AND tab close
+        // Only unregister if it's a true tab close (not a navigation)
         window.addEventListener('beforeunload', function () {
-            navigator.sendBeacon('/Login/UnregisterTab?tabId=' + encodeURIComponent(tabId));
+            if (!isNavigating) {
+                navigator.sendBeacon('/Login/UnregisterTab?tabId=' + encodeURIComponent(tabId));
+            }
+            // Reset for next time
+            isNavigating = false;
         });
     })();
 </script>
