@@ -1,41 +1,37 @@
 <script>
-    (function () {
-        // Each tab gets a unique ID stored in sessionStorage (dies when tab closes)
-        let tabId = sessionStorage.getItem('tabId');
-        if (!tabId) {
-            tabId = 'tab_' + Math.random().toString(36).slice(2) + Date.now();
-            sessionStorage.setItem('tabId', tabId);
-        }
+(function () {
+    let tabId = sessionStorage.getItem('tabId');
+    if (!tabId) {
+        tabId = 'tab_' + Math.random().toString(36).slice(2) + Date.now();
+        sessionStorage.setItem('tabId', tabId);
+    }
 
-        // Register this tab with the server on every page load
-        fetch('/Login/RegisterTab', {
+    function ping() {
+        fetch('/Login/TabPing', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ tabId: tabId })
-        });
-
-        // Track if we're navigating (vs truly closing the tab)
-        let isNavigating = false;
-
-        // Any click on a link = navigation, not a close
-        document.addEventListener('click', function (e) {
-            const link = e.target.closest('a[href]');
-            if (link) isNavigating = true;
-        });
-
-        // Form submits = navigation
-        document.addEventListener('submit', function () {
-            isNavigating = true;
-        });
-
-        // beforeunload fires on both navigation AND tab close
-        // Only unregister if it's a true tab close (not a navigation)
-        window.addEventListener('beforeunload', function () {
-            if (!isNavigating) {
-                navigator.sendBeacon('/Login/UnregisterTab?tabId=' + encodeURIComponent(tabId));
+        }).then(res => {
+            // Only redirect if ping fails AFTER page has been active for a while
+            // Not on initial load (avoids false positives)
+            if (res.status === 401 && document.visibilityState === 'visible' && pageActiveSeconds > 25) {
+                window.location.href = '/Login';
             }
-            // Reset for next time
-            isNavigating = false;
-        });
-    })();
+        }).catch(() => {});
+    }
+
+    let pageActiveSeconds = 0;
+    setInterval(() => { pageActiveSeconds++; }, 1000);
+
+    // First ping after 5 seconds (give session time to settle)
+    setTimeout(() => {
+        ping();
+        setInterval(ping, 20000);
+    }, 5000);
+
+    // On tab close only
+    window.addEventListener('beforeunload', function () {
+        navigator.sendBeacon('/Login/TabClose?tabId=' + encodeURIComponent(tabId));
+    });
+})();
 </script>
