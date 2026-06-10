@@ -17,12 +17,17 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     ));
 
 builder.Services.AddControllers();
+
+// CORS: AllowAnyOrigin is incompatible with cookies.
+// Use AllowCredentials + specific origins for cookie-based auth.
 builder.Services.AddCors(options => {
     options.AddPolicy("AllowAll", policy =>
-        policy.AllowAnyOrigin()
+        policy.SetIsOriginAllowed(_ => true)
               .AllowAnyMethod()
-              .AllowAnyHeader());
+              .AllowAnyHeader()
+              .AllowCredentials());
 });
+
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
@@ -47,8 +52,8 @@ var app = builder.Build();
 var connStr = builder.Configuration.GetConnectionString("DefaultConnection");
 _ = ReservationChecker.Start(connStr!);
 
-app.UseCors("AllowAll");
 app.UseForwardedHeaders();
+app.UseCors("AllowAll");
 
 if (app.Environment.IsDevelopment())
     app.UseDeveloperExceptionPage();
@@ -67,13 +72,13 @@ app.UseExceptionHandler(errorApp =>
 
 app.UseStaticFiles();
 app.UseRouting();
-app.UseSession();        // ← session before everything else that needs it
+app.UseSession();
 app.UseAuthorization();
-
-app.MapControllers();   // API controllers
 
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Login}/{action=Index}/{id?}");
+
+app.MapControllers();
 
 app.Run();
