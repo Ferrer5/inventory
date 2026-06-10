@@ -49,6 +49,7 @@ cd inventoryweb
 | `PORT` | `8084` | No | `8084` (internal — Nginx proxies :80 → :8084) |
 | `EMAIL_FROM` | `ctuinventory67@gmail.com` | No | *(your Gmail)* |
 | `EMAIL_PASSWORD` | *(prompted)* | Yes | *(your app password)* |
+| `SYSTEM_PASSWORD` | *(prompted)* | Yes | *(your login password)* |
 
 ### 4. Run deploy
 

@@ -1,8 +1,9 @@
-using AspNetCoreGeneratedDocument;
+using inventoryweb.Filters;
 using Microsoft.AspNetCore.Mvc;
 
 namespace inventoryweb.Controllers
 {
+    [AuthGuard]
     public partial class HomeController : Controller
     {
         public IActionResult Dashboard()
@@ -30,7 +31,7 @@ namespace inventoryweb.Controllers
             return View("import");
         }
 
-         public IActionResult statistics()
+        public IActionResult statistics()
         {
             return View("statistics");
         }
