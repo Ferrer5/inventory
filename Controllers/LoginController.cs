@@ -39,6 +39,7 @@ namespace inventoryweb.Controllers
             {
                 HttpContext.Session.SetString(AuthKey, "true");
                 HttpContext.Session.SetString(TabsKey, "[]");
+                HttpContext.Session.SetString("PasswordVersion", _config["Auth:PasswordVersion"] ?? "1");
                 return RedirectToAction("Dashboard", "Home");
             }
             ViewBag.Error = "Incorrect password.";
@@ -154,9 +155,12 @@ namespace inventoryweb.Controllers
             await WriteAppSettingAsync("Auth:SystemPassword", newPassword);
             await WriteAppSettingAsync("Auth:ResetToken", "");
             await WriteAppSettingAsync("Auth:ResetTokenExpiry", "");
+            // Bump password version to invalidate all active sessions
+            var currentVersion = int.TryParse(_config["Auth:PasswordVersion"], out var v) ? v : 1;
+            await WriteAppSettingAsync("Auth:PasswordVersion", (currentVersion + 1).ToString());
             _configRoot.Reload();
 
-            ViewBag.Success = "Password updated successfully. You can now log in.";
+            ViewBag.Success = "Password updated successfully. All active sessions have been logged out.";
             return View();
         }
 

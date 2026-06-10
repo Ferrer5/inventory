@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
-using System.Text.Json;
 
 namespace inventoryweb.Filters
 {
@@ -17,10 +16,16 @@ namespace inventoryweb.Filters
                 return;
             }
 
-            // If tabs list is empty, the user closed all tabs and hasn't re-registered yet.
-            // Allow through — RegisterTab in _TabSession.cshtml will re-add the tab.
-            // This prevents logout on navigation since visibilitychange + RegisterTab
-            // fire in quick succession.
+            // Invalidate session if password was changed since login
+            var config = context.HttpContext.RequestServices.GetService<IConfiguration>();
+            var currentVersion = config?["Auth:PasswordVersion"] ?? "1";
+            var sessionVersion = session.GetString("PasswordVersion") ?? "1";
+
+            if (sessionVersion != currentVersion)
+            {
+                session.Clear();
+                context.Result = new RedirectToActionResult("Index", "Login", null);
+            }
         }
     }
 }

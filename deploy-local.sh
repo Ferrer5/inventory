@@ -111,7 +111,7 @@ else
   exit 1
 fi
 
-# ── Step 3: Email config ─────────────────────────────────────────────
+# ── Step 3: Email + system password config ───────────────────────────
 if [ -z "${EMAIL_FROM:-}" ]; then
   read -p "Gmail address [ctuinventory67@gmail.com]: " EMAIL_FROM
   EMAIL_FROM="${EMAIL_FROM:-ctuinventory67@gmail.com}"
@@ -120,6 +120,13 @@ while [ -z "${EMAIL_PASSWORD:-}" ]; do
   read -s -p "Gmail app password: " EMAIL_PASSWORD
   echo
   [ -z "$EMAIL_PASSWORD" ] && err "Email password is required."
+done
+
+# ── Step 3b: System login password ── ADDED FOR AUTH ─────────────────
+while [ -z "${SYSTEM_PASSWORD:-}" ]; do
+  read -s -p "System login password (what users type to log in): " SYSTEM_PASSWORD
+  echo
+  [ -z "$SYSTEM_PASSWORD" ] && err "System password is required."
 done
 
 # ── Step 4: Write appsettings.json ───────────────────────────────────
@@ -142,8 +149,9 @@ cat > appsettings.json <<JSONEOF
     "DisplayName": "Simplified Monitoring And Inventory Tracking (S.M.A.R.T.)"
   },
   "Auth": {
-    "SystemPassword": "admin",
-    "RecoveryEmail": "${EMAIL_FROM}"
+    "SystemPassword": "${SYSTEM_PASSWORD}",
+    "RecoveryEmail": "${EMAIL_FROM}",
+    "PasswordVersion": "1"
   },
   "Smtp": {
     "Host": "smtp.gmail.com",
