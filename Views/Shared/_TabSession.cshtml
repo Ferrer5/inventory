@@ -13,13 +13,10 @@
         body: JSON.stringify({ tabId: tabId })
     }).catch(() => {});
 
-    // Use visibilitychange to detect real tab close vs navigation
-    // When navigating: hidden fires but page unloads immediately
-    // When closing tab: hidden fires and stays hidden
+    // On tab close, notify server
+    // visibilitychange is more reliable than beforeunload for actual closes
     document.addEventListener('visibilitychange', function () {
         if (document.visibilityState === 'hidden') {
-            // Send close after a tiny delay — if page navigates away, 
-            // the new page's RegisterTab will re-add this tabId anyway
             navigator.sendBeacon('/Login/TabClose?tabId=' + encodeURIComponent(tabId));
         }
     });

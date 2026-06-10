@@ -73,13 +73,12 @@ namespace inventoryweb.Controllers
         [IgnoreAntiforgeryToken]
         public IActionResult TabClose(string tabId)
         {
+            // Just remove the tab — don't clear session immediately.
+            // visibilitychange fires on navigation too, so clearing here logs out on nav.
+            // AuthGuard handles session expiry via empty tabs list check.
             var tabs = GetTabs();
             tabs.Remove(tabId);
             SaveTabs(tabs);
-
-            if (tabs.Count == 0)
-                HttpContext.Session.Clear();
-
             return Ok();
         }
 
