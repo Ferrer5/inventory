@@ -11,7 +11,7 @@ namespace inventoryweb.Controllers
         private readonly EmailService _emailService;
         private readonly IWebHostEnvironment _env;
         private const string AuthKey = "Authenticated";
-        private const string TabsKey = "ActiveTabs";
+        private const string LastPingKey = "LastPing";
 
         public LoginController(IConfiguration config, EmailService emailService, IWebHostEnvironment env)
         {
@@ -38,7 +38,8 @@ namespace inventoryweb.Controllers
             if (password == systemPassword)
             {
                 HttpContext.Session.SetString(AuthKey, "true");
-                HttpContext.Session.SetString(TabsKey, "[]");
+                // Set initial ping time so AuthGuard doesn't immediately kick out
+                HttpContext.Session.SetString(LastPingKey, DateTime.UtcNow.ToString("o"));
                 return RedirectToAction("Dashboard", "Home");
             }
             ViewBag.Error = "Incorrect password.";
@@ -53,27 +54,22 @@ namespace inventoryweb.Controllers
             return RedirectToAction("Index");
         }
 
-        // POST /Login/RegisterTab
+        // POST /Login/TabPing — heartbeat, updates LastPing in session
         [HttpPost]
-        public IActionResult RegisterTab([FromBody] TabRequest req)
+        public IActionResult TabPing([FromBody] TabRequest req)
         {
             if (HttpContext.Session.GetString(AuthKey) != "true")
                 return Unauthorized();
-            var tabs = GetTabs();
-            if (!tabs.Contains(req.TabId)) tabs.Add(req.TabId);
-            SaveTabs(tabs);
+
+            HttpContext.Session.SetString(LastPingKey, DateTime.UtcNow.ToString("o"));
             return Ok();
         }
 
-        // POST /Login/UnregisterTab
+        // POST /Login/TabClose — best effort on tab close (not relied upon)
         [HttpPost]
-        public IActionResult UnregisterTab(string tabId)
+        public IActionResult TabClose(string tabId)
         {
-            var tabs = GetTabs();
-            tabs.Remove(tabId);
-            SaveTabs(tabs);
-            if (tabs.Count == 0)
-                HttpContext.Session.Clear();
+            // We don't clear session here anymore — rely on ping timeout instead
             return Ok();
         }
 
@@ -84,7 +80,7 @@ namespace inventoryweb.Controllers
             return View();
         }
 
-        // POST /Login/ForgotPassword — generates token, emails reset link
+        // POST /Login/ForgotPassword
         [HttpPost]
         [ActionName("ForgotPassword")]
         public async Task<IActionResult> ForgotPasswordPost()
@@ -92,7 +88,6 @@ namespace inventoryweb.Controllers
             var token = Guid.NewGuid().ToString("N");
             var expiry = DateTime.UtcNow.AddMinutes(30).ToString("o");
 
-            // Store token + expiry in appsettings.json
             await WriteAppSettingAsync("Auth:ResetToken", token);
             await WriteAppSettingAsync("Auth:ResetTokenExpiry", expiry);
             _configRoot.Reload();
@@ -159,7 +154,6 @@ namespace inventoryweb.Controllers
                 return View();
             }
 
-            // Save new password and clear token
             await WriteAppSettingAsync("Auth:SystemPassword", newPassword);
             await WriteAppSettingAsync("Auth:ResetToken", "");
             await WriteAppSettingAsync("Auth:ResetTokenExpiry", "");
@@ -201,18 +195,6 @@ namespace inventoryweb.Controllers
 
             var options = new System.Text.Json.JsonSerializerOptions { WriteIndented = true };
             await System.IO.File.WriteAllTextAsync(filePath, doc.ToJsonString(options));
-        }
-
-        private List<string> GetTabs()
-        {
-            var json = HttpContext.Session.GetString(TabsKey);
-            if (string.IsNullOrEmpty(json)) return new List<string>();
-            return JsonSerializer.Deserialize<List<string>>(json) ?? new List<string>();
-        }
-
-        private void SaveTabs(List<string> tabs)
-        {
-            HttpContext.Session.SetString(TabsKey, JsonSerializer.Serialize(tabs));
         }
     }
 

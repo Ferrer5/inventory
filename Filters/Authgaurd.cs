@@ -9,15 +9,22 @@ namespace inventoryweb.Filters
         {
             var session = context.HttpContext.Session;
             _ = session.Id;
-            var auth = session.GetString("Authenticated");
-            
-            // Log to console what's happening
-            Console.WriteLine($"[AuthGuard] SessionId: {session.Id}");
-            Console.WriteLine($"[AuthGuard] Authenticated: {auth}");
-            Console.WriteLine($"[AuthGuard] Cookie: {context.HttpContext.Request.Cookies[".Smart.Session"]}");
 
+            var auth = session.GetString("Authenticated");
             if (auth != "true")
             {
+                context.Result = new RedirectToActionResult("Index", "Login", null);
+                return;
+            }
+
+            // Check if at least one tab is still alive (pinged within last 60s)
+            var lastPingStr = session.GetString("LastPing");
+            if (string.IsNullOrEmpty(lastPingStr) ||
+                !DateTime.TryParse(lastPingStr, out var lastPing) ||
+                DateTime.UtcNow - lastPing > TimeSpan.FromSeconds(60))
+            {
+                // All tabs have been closed — clear session and redirect to login
+                session.Clear();
                 context.Result = new RedirectToActionResult("Index", "Login", null);
             }
         }
