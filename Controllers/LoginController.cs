@@ -56,6 +56,7 @@ namespace inventoryweb.Controllers
 
         // POST /Login/TabPing — heartbeat, updates LastPing in session
         [HttpPost]
+        [IgnoreAntiforgeryToken]
         public IActionResult TabPing([FromBody] TabRequest req)
         {
             if (HttpContext.Session.GetString(AuthKey) != "true")
@@ -65,11 +66,11 @@ namespace inventoryweb.Controllers
             return Ok();
         }
 
-        // POST /Login/TabClose — best effort on tab close (not relied upon)
+        // POST /Login/TabClose — best effort on tab close
         [HttpPost]
+        [IgnoreAntiforgeryToken]
         public IActionResult TabClose(string tabId)
         {
-            // We don't clear session here anymore — rely on ping timeout instead
             return Ok();
         }
 
