@@ -1,35 +1,38 @@
 <script>
 (function () {
+    // tabId lives in sessionStorage — unique per tab, cleared when tab closes
     let tabId = sessionStorage.getItem('tabId');
     if (!tabId) {
         tabId = 'tab_' + Math.random().toString(36).slice(2) + Date.now();
         sessionStorage.setItem('tabId', tabId);
+
+        // Register this new tab with the server
+        fetch('/Login/RegisterTab', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ tabId: tabId })
+        }).then(res => {
+            if (res.status === 401) window.location.href = '/Login';
+        });
     }
 
+    // Heartbeat every 20s
     function ping() {
         fetch('/Login/TabPing', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ tabId: tabId })
         }).then(res => {
-            // Only redirect if ping fails AFTER page has been active for a while
-            // Not on initial load (avoids false positives)
-            if (res.status === 401 && document.visibilityState === 'visible' && pageActiveSeconds > 25) {
-                window.location.href = '/Login';
-            }
+            if (res.status === 401) window.location.href = '/Login';
         }).catch(() => {});
     }
 
-    let pageActiveSeconds = 0;
-    setInterval(() => { pageActiveSeconds++; }, 1000);
-
-    // First ping after 5 seconds (give session time to settle)
     setTimeout(() => {
         ping();
         setInterval(ping, 20000);
-    }, 5000);
+    }, 3000);
 
-    // On tab close only
+    // On tab close — unregister this tab
     window.addEventListener('beforeunload', function () {
         navigator.sendBeacon('/Login/TabClose?tabId=' + encodeURIComponent(tabId));
     });

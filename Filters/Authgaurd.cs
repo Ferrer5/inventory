@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using System.Text.Json;
 
 namespace inventoryweb.Filters
 {
@@ -17,13 +18,18 @@ namespace inventoryweb.Filters
                 return;
             }
 
-            // Check if at least one tab is still alive (pinged within last 60s)
-            var lastPingStr = session.GetString("LastPing");
-            if (string.IsNullOrEmpty(lastPingStr) ||
-                !DateTime.TryParse(lastPingStr, out var lastPing) ||
-                DateTime.UtcNow - lastPing > TimeSpan.FromSeconds(60))
+            // Check at least one active tab exists
+            var tabsJson = session.GetString("ActiveTabs");
+            if (string.IsNullOrEmpty(tabsJson))
             {
-                // All tabs have been closed — clear session and redirect to login
+                session.Clear();
+                context.Result = new RedirectToActionResult("Index", "Login", null);
+                return;
+            }
+
+            var tabs = JsonSerializer.Deserialize<List<string>>(tabsJson) ?? new List<string>();
+            if (tabs.Count == 0)
+            {
                 session.Clear();
                 context.Result = new RedirectToActionResult("Index", "Login", null);
             }

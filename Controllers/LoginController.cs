@@ -11,7 +11,7 @@ namespace inventoryweb.Controllers
         private readonly EmailService _emailService;
         private readonly IWebHostEnvironment _env;
         private const string AuthKey = "Authenticated";
-        private const string LastPingKey = "LastPing";
+        private const string TabsKey = "ActiveTabs";
 
         public LoginController(IConfiguration config, EmailService emailService, IWebHostEnvironment env)
         {
@@ -38,8 +38,7 @@ namespace inventoryweb.Controllers
             if (password == systemPassword)
             {
                 HttpContext.Session.SetString(AuthKey, "true");
-                // Set initial ping time so AuthGuard doesn't immediately kick out
-                HttpContext.Session.SetString(LastPingKey, DateTime.UtcNow.ToString("o"));
+                HttpContext.Session.SetString(TabsKey, "[]");
                 return RedirectToAction("Dashboard", "Home");
             }
             ViewBag.Error = "Incorrect password.";
@@ -54,7 +53,22 @@ namespace inventoryweb.Controllers
             return RedirectToAction("Index");
         }
 
-        // POST /Login/TabPing — heartbeat, updates LastPing in session
+        // POST /Login/RegisterTab — called when a new tab opens
+        [HttpPost]
+        [IgnoreAntiforgeryToken]
+        public IActionResult RegisterTab([FromBody] TabRequest req)
+        {
+            if (HttpContext.Session.GetString(AuthKey) != "true")
+                return Unauthorized();
+
+            var tabs = GetTabs();
+            if (!tabs.Contains(req.TabId))
+                tabs.Add(req.TabId);
+            SaveTabs(tabs);
+            return Ok();
+        }
+
+        // POST /Login/TabPing — heartbeat
         [HttpPost]
         [IgnoreAntiforgeryToken]
         public IActionResult TabPing([FromBody] TabRequest req)
@@ -62,15 +76,26 @@ namespace inventoryweb.Controllers
             if (HttpContext.Session.GetString(AuthKey) != "true")
                 return Unauthorized();
 
-            HttpContext.Session.SetString(LastPingKey, DateTime.UtcNow.ToString("o"));
+            // Re-register in case server restarted
+            var tabs = GetTabs();
+            if (!tabs.Contains(req.TabId))
+                tabs.Add(req.TabId);
+            SaveTabs(tabs);
             return Ok();
         }
 
-        // POST /Login/TabClose — best effort on tab close
+        // POST /Login/TabClose — called when tab closes
         [HttpPost]
         [IgnoreAntiforgeryToken]
         public IActionResult TabClose(string tabId)
         {
+            var tabs = GetTabs();
+            tabs.Remove(tabId);
+            SaveTabs(tabs);
+
+            if (tabs.Count == 0)
+                HttpContext.Session.Clear();
+
             return Ok();
         }
 
@@ -196,6 +221,18 @@ namespace inventoryweb.Controllers
 
             var options = new System.Text.Json.JsonSerializerOptions { WriteIndented = true };
             await System.IO.File.WriteAllTextAsync(filePath, doc.ToJsonString(options));
+        }
+
+        private List<string> GetTabs()
+        {
+            var json = HttpContext.Session.GetString(TabsKey);
+            if (string.IsNullOrEmpty(json)) return new List<string>();
+            return JsonSerializer.Deserialize<List<string>>(json) ?? new List<string>();
+        }
+
+        private void SaveTabs(List<string> tabs)
+        {
+            HttpContext.Session.SetString(TabsKey, JsonSerializer.Serialize(tabs));
         }
     }
 
