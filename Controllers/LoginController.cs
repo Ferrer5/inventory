@@ -53,7 +53,7 @@ namespace inventoryweb.Controllers
             return RedirectToAction("Index");
         }
 
-        // POST /Login/RegisterTab — called when a new tab opens
+        // POST /Login/RegisterTab
         [HttpPost]
         [IgnoreAntiforgeryToken]
         public IActionResult RegisterTab([FromBody] TabRequest req)
@@ -68,23 +68,7 @@ namespace inventoryweb.Controllers
             return Ok();
         }
 
-        // POST /Login/TabPing — heartbeat
-        [HttpPost]
-        [IgnoreAntiforgeryToken]
-        public IActionResult TabPing([FromBody] TabRequest req)
-        {
-            if (HttpContext.Session.GetString(AuthKey) != "true")
-                return Unauthorized();
-
-            // Re-register in case server restarted
-            var tabs = GetTabs();
-            if (!tabs.Contains(req.TabId))
-                tabs.Add(req.TabId);
-            SaveTabs(tabs);
-            return Ok();
-        }
-
-        // POST /Login/TabClose — called when tab closes
+        // POST /Login/TabClose
         [HttpPost]
         [IgnoreAntiforgeryToken]
         public IActionResult TabClose(string tabId)
@@ -101,10 +85,7 @@ namespace inventoryweb.Controllers
 
         // GET /Login/ForgotPassword
         [HttpGet]
-        public IActionResult ForgotPassword()
-        {
-            return View();
-        }
+        public IActionResult ForgotPassword() => View();
 
         // POST /Login/ForgotPassword
         [HttpPost]
@@ -125,33 +106,28 @@ namespace inventoryweb.Controllers
             await _emailService.SendAsync(
                 to: recoveryEmail,
                 subject: "S.M.A.R.T. — Password Reset Request",
-                body: $@"
-                    <div style='font-family:Segoe UI,sans-serif;max-width:480px;margin:auto;'>
-                        <div style='background:#1a1a2e;padding:18px 24px;border-radius:8px 8px 0 0;'>
-                            <span style='color:#fff;font-size:16px;font-weight:600;'>S.M.A.R.T. System</span>
-                        </div>
-                        <div style='background:#fff;padding:28px 24px;border:1px solid #e5e7eb;border-radius:0 0 8px 8px;'>
-                            <h2 style='color:#1a1a2e;font-size:20px;margin:0 0 12px;'>Password Reset</h2>
-                            <p style='color:#6b7280;font-size:14px;margin:0 0 24px;'>Click the button below to set a new system password. This link expires in <strong>30 minutes</strong>.</p>
-                            <a href='{resetLink}' style='display:inline-block;background:#1a1a2e;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-size:15px;font-weight:600;'>Reset password</a>
-                            <p style='color:#9ca3af;font-size:12px;margin:24px 0 0;'>If you didn't request this, ignore this email.</p>
-                        </div>
-                    </div>"
+                body: $@"<div style='font-family:Segoe UI,sans-serif;max-width:480px;margin:auto;'>
+                    <div style='background:#1a1a2e;padding:18px 24px;border-radius:8px 8px 0 0;'>
+                        <span style='color:#fff;font-size:16px;font-weight:600;'>S.M.A.R.T. System</span>
+                    </div>
+                    <div style='background:#fff;padding:28px 24px;border:1px solid #e5e7eb;border-radius:0 0 8px 8px;'>
+                        <h2 style='color:#1a1a2e;font-size:20px;margin:0 0 12px;'>Password Reset</h2>
+                        <p style='color:#6b7280;font-size:14px;margin:0 0 24px;'>Click the button below to set a new system password. This link expires in <strong>30 minutes</strong>.</p>
+                        <a href='{resetLink}' style='display:inline-block;background:#1a1a2e;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-size:15px;font-weight:600;'>Reset password</a>
+                        <p style='color:#9ca3af;font-size:12px;margin:24px 0 0;'>If you didn't request this, ignore this email.</p>
+                    </div>
+                </div>"
             );
 
             ViewBag.Success = "Reset link sent to the recovery email. It expires in 30 minutes.";
             return View();
         }
 
-        // GET /Login/ResetPassword?token=...
+        // GET /Login/ResetPassword
         [HttpGet]
         public IActionResult ResetPassword(string token)
         {
-            if (!IsValidToken(token))
-            {
-                ViewBag.InvalidToken = true;
-                return View();
-            }
+            if (!IsValidToken(token)) { ViewBag.InvalidToken = true; return View(); }
             ViewBag.Token = token;
             return View();
         }
@@ -160,11 +136,7 @@ namespace inventoryweb.Controllers
         [HttpPost]
         public async Task<IActionResult> ResetPassword(string token, string newPassword, string confirmPassword)
         {
-            if (!IsValidToken(token))
-            {
-                ViewBag.InvalidToken = true;
-                return View();
-            }
+            if (!IsValidToken(token)) { ViewBag.InvalidToken = true; return View(); }
 
             if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 4)
             {
@@ -205,7 +177,6 @@ namespace inventoryweb.Controllers
             var filePath = Path.Combine(_env.ContentRootPath, "appsettings.json");
             var json = await System.IO.File.ReadAllTextAsync(filePath);
             var doc = System.Text.Json.Nodes.JsonNode.Parse(json)!.AsObject();
-
             var parts = key.Split(':');
             System.Text.Json.Nodes.JsonObject node = doc;
             for (int i = 0; i < parts.Length - 1; i++)
@@ -218,7 +189,6 @@ namespace inventoryweb.Controllers
                 node = child;
             }
             node[parts[^1]] = value;
-
             var options = new System.Text.Json.JsonSerializerOptions { WriteIndented = true };
             await System.IO.File.WriteAllTextAsync(filePath, doc.ToJsonString(options));
         }
@@ -230,10 +200,8 @@ namespace inventoryweb.Controllers
             return JsonSerializer.Deserialize<List<string>>(json) ?? new List<string>();
         }
 
-        private void SaveTabs(List<string> tabs)
-        {
+        private void SaveTabs(List<string> tabs) =>
             HttpContext.Session.SetString(TabsKey, JsonSerializer.Serialize(tabs));
-        }
     }
 
     public class TabRequest
