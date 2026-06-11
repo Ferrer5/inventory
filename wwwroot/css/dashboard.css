@@ -593,7 +593,8 @@ p {
   display: flex;
   gap: 8px;
   align-items: center;
-  padding: 8px;
+  padding: 0;
+  font-family: math;
 }
 
 
@@ -628,7 +629,7 @@ p {
   font-size: 11px;
   font-family: var(--fontp);
   border-radius: 16px;
-  margin-right: 8px;
+  margin-right: 18px;
   white-space: nowrap;
 }
 
@@ -688,7 +689,7 @@ p {
   font-weight: 100;
   color: #434343;
   font-size: 13px;
-  padding: 0 10px 8px;
+  padding: 8px 10px;
   border-bottom: 1px solid #e8e8e8;
   /* FIX: sticky header so column names stay visible while scrolling */
   position: sticky;
