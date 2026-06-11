@@ -38,16 +38,19 @@ namespace inventoryweb.Controllers
                 while (await colReader.ReadAsync())
                     unitColumns.Add(colReader.GetString(0));
             }
-        
+
+            var periCoreTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "powercordcpu",
+                "avrs",
+                "hdmi",
+                "powercord",
+                "sysunit",
+                "lan"
+            };
             // ── Filter out types that are directly linked to units as FK columns ──
             // e.g. monitor_id, keyboard_id, mouse_id — these are part of a unit, not standalone
-            var filteredTypes = typeNames.Where(t =>
-            {
-                var candidates = t.type.Length > 1
-                    ? new[] { $"{t.type}_id", $"{t.type[..^1]}_id" }
-                    : new[] { $"{t.type}_id" };
-                return !candidates.Any(c => unitColumns.Contains(c));
-            }).ToList();
+            var filteredTypes = typeNames.Where(t => !periCoreTypes.Contains(t.type)).ToList();
         
             // ── Build union parts for filtered peripheral types ───────────────────
             var unionParts = filteredTypes.Select(t =>

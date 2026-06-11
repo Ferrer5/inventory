@@ -88,20 +88,12 @@ public class ItemsController : ControllerBase
             "avrs",
             "hdmi",
             "powercord",
+            "sysunit",
             "lan"
         };
         
-        var filteredTypes = typeNames.Where(t =>
-        {
-            if (periCoreTypes.Contains(t.type)) return false;
+        var filteredTypes = typeNames.Where(t => !periCoreTypes.Contains(t.type)).ToList();
         
-            var candidates = t.type.Length > 1
-                ? new[] { $"{t.type}_id", $"{t.type[..^1]}_id" }
-                : new[] { $"{t.type}_id" };
-        
-            return !candidates.Any(c => unitColumns.Contains(c));
-        }).ToList();
-
         // ── Build UNION query ─────────────────────────────────
         var unionParts = filteredTypes.Select(t =>
             $"SELECT '{t.type}' AS type, '{t.displayName}' AS display_name, COUNT(*) AS cnt " +
