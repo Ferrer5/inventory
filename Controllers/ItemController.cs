@@ -39,6 +39,38 @@ public class ItemsController : ControllerBase
     }
 
     // ─────────────────────────────
+    // CHECK CORE TYPE
+    // ─────────────────────────────
+    private async Task<HashSet<string>> GetUnitFkColumns(MySqlConnection conn)
+    {
+        var unitFkColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        using var cmd = new MySqlCommand(@"
+            SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'units'", conn);
+
+        using var reader = await cmd.ExecuteReaderAsync();
+
+        while (await reader.ReadAsync())
+            unitFkColumns.Add(reader.GetString(0));
+
+        return unitFkColumns;
+    }
+
+    private bool IsCoreType(string name, HashSet<string> unitFkColumns)
+    {
+        if (name.Equals("units", StringComparison.OrdinalIgnoreCase) ||
+            name.Equals("sysunit", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        var candidates = name.Length > 1
+            ? new[] { $"{name}_id", $"{name[..^1]}_id" }
+            : new[] { $"{name}_id" };
+
+        return candidates.Any(c => unitFkColumns.Contains(c));
+    }
+
+    // ─────────────────────────────
     // SYNC BORROW LIST
     // ─────────────────────────────
     private async Task SyncBorrowList(MySqlConnection connection)
@@ -64,38 +96,8 @@ public class ItemsController : ControllerBase
         if (typeNames.Count == 0)
             return;
 
-        // ── Get all FK columns in units ───────────────────────
-        var unitColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        using (var colCmd = new MySqlCommand(@"
-            SELECT COLUMN_NAME 
-            FROM INFORMATION_SCHEMA.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE()
-            AND TABLE_NAME = 'units'", connection))
-
-        using (var colReader = await colCmd.ExecuteReaderAsync())
-        {
-            while (await colReader.ReadAsync())
-            {
-                unitColumns.Add(colReader.GetString(0));
-            }
-        }
-
-        // ── Filter out core types ─────────────────────────────
-        var periCoreTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "powercordcpu",
-            "avrs",
-            "hdmi",
-            "powercord",
-            "sysunit",
-            "lan"
-        };
-        
-        var filteredTypes = typeNames.Where(t => !periCoreTypes.Contains(t.type)).ToList();
-        
-        // ── Build UNION query ─────────────────────────────────
-        var unionParts = filteredTypes.Select(t =>
+        // ── Build UNION query for all types ───────────────────
+        var unionParts = typeNames.Select(t =>
             $"SELECT '{t.type}' AS type, '{t.displayName}' AS display_name, COUNT(*) AS cnt " +
             $"FROM `{t.type}` WHERE status_id = 2"
         ).ToList();
@@ -140,32 +142,29 @@ public class ItemsController : ControllerBase
 
         await SyncBorrowList(connection);
 
-        var coreTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "units",
-            "sysunit",
-            "monitor",
-            "keyboard",
-            "mouse",
-            "lan",
-            "avrs",
-            "hdmi",
-            "powercord",
-            "powercordcpu"
-        };
+        var unitFkColumns = await GetUnitFkColumns(connection);
 
-        var items = await _context.Borrowlists
+        var rawItems = await _context.Borrowlists
             .Select(i => new
             {
-                id           = i.Id,
-                raw_name     = i.Name,
-                name         = i.DisplayName ?? i.Name,
-                stock        = i.Quantity ?? 0,
-                is_deletable = !coreTypes.Contains(i.Name ?? ""),
-                has_image    = i.Pic != null
+                id        = i.Id,
+                raw_name  = i.Name,
+                name      = i.DisplayName ?? i.Name,
+                stock     = i.Quantity ?? 0,
+                has_image = i.Pic != null
             })
             .OrderBy(i => i.name)
             .ToListAsync();
+
+        var items = rawItems.Select(i => new
+        {
+            i.id,
+            i.raw_name,
+            i.name,
+            i.stock,
+            is_deletable = !IsCoreType(i.raw_name ?? "", unitFkColumns),
+            i.has_image
+        });
 
         return Ok(items);
     }
