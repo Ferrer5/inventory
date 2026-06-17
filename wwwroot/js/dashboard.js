@@ -113,7 +113,7 @@ async function loadActivityLog() {
       lastDate = item.date;
       const sep = document.createElement("div");
       sep.id = "activity-log-header";
-      sep.style.cssText = "display:flex; justify-content:center; background:#FFFFFF; padding:5px; font-family:var(--fontp); font-size:13px; color:#9ca3af; border-bottom:1px solid #e8e8e8;";
+      sep.style.cssText = "display:flex; justify-content:center; background:#FFFFFF; padding:5px; font-family:var(--fontp); font-size:13px; color:black; border-bottom:1px solid #e8e8e8;";
       sep.innerHTML = `<span>${item.day}</span><span style="margin:0 4px;">-</span><span>${item.date}</span>`;
       container.appendChild(sep);
     }

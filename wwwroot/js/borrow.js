@@ -51,7 +51,7 @@ imgWrapper.classList.add('item-card-img');
 
 if (item.has_image) {
   const imgEl = document.createElement('img');
-  imgEl.alt = item.name;
+  imgEl.alt = item.name;  
   imgEl.src = `/api/items/${item.id}/pic`;
   imgWrapper.appendChild(imgEl);
 } else {
@@ -79,7 +79,7 @@ if (item.has_image) {
   imgWrapper.appendChild(placeholder);
 }
 
-card.appendChild(imgWrapper);
+  
 
     const nameEl = document.createElement('p');
     nameEl.classList.add('item-card-name');
@@ -647,4 +647,4 @@ function hideBorrowSkeleton() {
   setTimeout(() => sk.remove(), 300);
 }
 
-Promise.all([loadRecords(), loadCounts()]).finally(() => hideBorrowSkeleton());
+Promise.all([loadRecords(), loadCounts(), loadItems()]).finally(() => hideBorrowSkeleton());
