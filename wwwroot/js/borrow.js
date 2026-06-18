@@ -640,12 +640,24 @@ setInterval(() => {
 }, 30000);*/
 
 function hideBorrowSkeleton() {
-  const sk = document.getElementById('borrow-skeleton');
+  const sk = document.getElementById('skeleton-overlay'); // ✅ fixed ID
   if (!sk) return;
   sk.style.opacity    = '0';
   sk.style.transition = 'opacity 0.3s ease';
   setTimeout(() => sk.remove(), 300);
 }
 
-Promise.all([loadRecords(), loadCounts()]).finally(() => hideBorrowSkeleton());
+document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
+document.getElementById('tab-record-content').style.display = 'block';
+document.querySelector('[data-tab="record"]').classList.add('active');
+recordFilters.style.display = 'flex';
+
+activeFilter = 'request';
+switchTableHead('request');
+document.querySelector('[data-filter="request"]').classList.add('active');
+document.querySelector('[data-filter="pending"]').classList.remove('active');
+
+Promise.all([loadRecords(), loadCounts()])
+  .finally(() => hideBorrowSkeleton());
+
 loadItems();
