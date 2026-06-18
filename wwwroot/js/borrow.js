@@ -51,7 +51,7 @@ imgWrapper.classList.add('item-card-img');
 
 if (item.has_image) {
   const imgEl = document.createElement('img');
-  imgEl.alt = item.name;  
+  imgEl.alt = item.name;
   imgEl.src = `/api/items/${item.id}/pic`;
   imgWrapper.appendChild(imgEl);
 } else {
@@ -72,14 +72,14 @@ if (item.has_image) {
     cursor: pointer;
     user-select: none;
     letter-spacing: 0.5px;
-  `;
+  ;
 
 
 
   imgWrapper.appendChild(placeholder);
 }
 
-  
+
 
     const nameEl = document.createElement('p');
     nameEl.classList.add('item-card-name');
@@ -381,7 +381,7 @@ async function openItemEditPopup(itemId, itemName, displayName, isDeletable) {
         </div>
         <div>
           <p style="font-size:12px; color:#686868; margin-bottom:6px;">Photo</p>
-          <input id="item-edit-pic" type="file" accept="image/*" style="width:100%; font-size:13px;">
+          <input id="item-edit-pic" type="file" accept="${image/*}" style="width:100%; font-size:13px;">
         </div>
       </div>
       <div style="padding:0 20px 20px; display:flex; gap:10px; justify-content:${isDeletable ? 'space-between' : 'flex-end'};">
@@ -407,12 +407,12 @@ async function openItemEditPopup(itemId, itemName, displayName, isDeletable) {
     if (picFile) formData.append('pic', picFile);
 
     const res = await fetch(`/api/editdelete/${itemId}/edit`, { method: 'PUT', body: formData });
-    if (res.ok) { 
-      modal.remove(); 
+    if (res.ok) {
+      modal.remove();
       loadItems(); }
-    else 
+    else
       showNotification('Error!', 'Failed to save changes. Please try again.');
-    
+
   });
 
   if (isDeletable) {
@@ -647,6 +647,7 @@ function hideBorrowSkeleton() {
   setTimeout(() => sk.remove(), 300);
 }
 
+<<<<<<< HEAD
 document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
 document.getElementById('tab-record-content').style.display = 'block';
 document.querySelector('[data-tab="record"]').classList.add('active');
@@ -661,3 +662,7 @@ Promise.all([loadRecords(), loadCounts()])
   .finally(() => hideBorrowSkeleton());
 
 loadItems();
+=======
+Promise.all([loadRecords(), loadCounts()]).finally(() => hideBorrowSkeleton());
+loadItems();
+>>>>>>> 9a05ff2d23104456896988c7de0abe94d8f64af8
