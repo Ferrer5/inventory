@@ -246,19 +246,29 @@ public class InventoryController : ControllerBase
     {
         using var connection = new MySqlConnection(_connStr);
         await connection.OpenAsync();
-
-        var newType = dto.Type.ToLower().Trim();
-
+    
+        var inputType = dto.Type.Trim();
+    
+        // ── Resolve actual type name (handles display_name aliases like Unit → sysunit) ──
+        var resolveCmd = new MySqlCommand(@"
+            SELECT type FROM type_peri 
+            WHERE LOWER(type) = LOWER(@input) 
+               OR LOWER(display_name) = LOWER(@input)
+            LIMIT 1", connection);
+        resolveCmd.Parameters.AddWithValue("@input", inputType);
+        var resolvedType = (await resolveCmd.ExecuteScalarAsync())?.ToString();
+    
+        // If found, use the real table name; otherwise treat input as new type
+        var newType = (resolvedType ?? inputType).ToLower().Trim();
+    
         // sanitize — only allow alphanumeric and underscores
         if (!System.Text.RegularExpressions.Regex.IsMatch(newType, @"^[a-z0-9_]+$"))
             return BadRequest("Invalid type name. Only letters, numbers, and underscores allowed.");
-
-        // ── if type doesn't exist, create table + register in type_peri ─────
+    
+        // ── Only create new table if type truly doesn't exist ────────────────
         var typeCheck = new MySqlCommand(
             "SELECT COUNT(*) FROM type_peri WHERE LOWER(type) = @type", connection);
-
         typeCheck.Parameters.AddWithValue("@type", newType);
-
         var exists = Convert.ToInt32(await typeCheck.ExecuteScalarAsync());
 
         if (exists == 0)
