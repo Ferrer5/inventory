@@ -647,4 +647,5 @@ function hideBorrowSkeleton() {
   setTimeout(() => sk.remove(), 300);
 }
 
-Promise.all([loadRecords(), loadCounts(), loadItems()]).finally(() => hideBorrowSkeleton());
+Promise.all([loadRecords(), loadCounts()]).finally(() => hideBorrowSkeleton());
+loadItems();

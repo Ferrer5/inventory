@@ -16,70 +16,86 @@ namespace inventoryweb.Controllers
             _connStr = configuration.GetConnectionString("DefaultConnection");
         }
 
-        private async Task SyncBorrowList(MySqlConnection connection)
+            private async Task SyncBorrowList(MySqlConnection connection)
         {
+            // ── 1. Get all types + metadata from type_peri ────────────
             var typeNames = new List<(string type, string displayName)>();
-            var typesQuery = new MySqlCommand(
-                "SELECT type, COALESCE(display_name, type) FROM type_peri WHERE type IS NOT NULL", connection);
+
+            using var typesQuery = new MySqlCommand(@"
+                SELECT type, COALESCE(display_name, type) 
+                FROM type_peri 
+                WHERE type IS NOT NULL", connection);
+
             using var reader = await typesQuery.ExecuteReaderAsync();
             while (await reader.ReadAsync())
                 typeNames.Add((reader.GetString(0), reader.GetString(1)));
             reader.Close();
-        
+
             if (typeNames.Count == 0) return;
-        
-            // ── Get all column names from units table ─────────────────────────────
-            var unitColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            using (var colCmd = new MySqlCommand(@"
-                SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
-                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'units'", connection))
-            using (var colReader = await colCmd.ExecuteReaderAsync())
+
+            // ── 2. Get current borrowlist quantities in ONE query ──────
+            var currentQuantities = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+            using var currentCmd = new MySqlCommand(
+                "SELECT name, quantity FROM borrowlist", connection);
+            using var currentReader = await currentCmd.ExecuteReaderAsync();
+            while (await currentReader.ReadAsync())
+                currentQuantities[currentReader.GetString(0)] = currentReader.GetInt32(1);
+            currentReader.Close();
+
+            // ── 3. Count each type table, skip if unchanged ────────────
+            var changedRows = new List<(string type, string displayName, int cnt)>();
+
+            foreach (var (type, displayName) in typeNames)
             {
-                while (await colReader.ReadAsync())
-                    unitColumns.Add(colReader.GetString(0));
+                using var countCmd = new MySqlCommand(
+                    $"SELECT COUNT(*) FROM `{type}` WHERE status_id = 2", connection);
+                var cnt = Convert.ToInt32(await countCmd.ExecuteScalarAsync());
+
+                // only queue for update if count changed
+                if (!currentQuantities.TryGetValue(type, out var existing) || existing != cnt)
+                    changedRows.Add((type, displayName, cnt));
             }
 
-            var periCoreTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            // units / PC-Set
+            using var unitsCmd = new MySqlCommand(
+                "SELECT COUNT(*) FROM units WHERE status_id = 2", connection);
+            var unitsCnt = Convert.ToInt32(await unitsCmd.ExecuteScalarAsync());
+            if (!currentQuantities.TryGetValue("units", out var unitsExisting) || unitsExisting != unitsCnt)
+                changedRows.Add(("units", "PC-Set", unitsCnt));
+
+            if (changedRows.Count == 0) return; // ← nothing changed, skip entirely
+
+            // ── 4. Upsert only changed rows, availability inline ───────
+            foreach (var (type, displayName, cnt) in changedRows)
             {
-                "powercordcpu",
-                "avrs",
-                "hdmi",
-                "powercord",
-                "sysunit",
-                "lan"
-            };
-            // ── Filter out types that are directly linked to units as FK columns ──
-            // e.g. monitor_id, keyboard_id, mouse_id — these are part of a unit, not standalone
-            var filteredTypes = typeNames.Where(t => !periCoreTypes.Contains(t.type)).ToList();
-        
-            // ── Build union parts for filtered peripheral types ───────────────────
-            var unionParts = filteredTypes.Select(t =>
-                $"SELECT '{t.type}' AS type, '{t.displayName}' AS display_name, COUNT(*) AS cnt " +
-                $"FROM `{t.type}` JOIN status ON `{t.type}`.status_id = status.id " +
-                $"WHERE status.id = 2"  // inactive status id = 2
-            ).ToList();
-        
-            // ── Add units as PC-Set — count inactive units (status_id = 2) ────────
-            unionParts.Add(
-                "SELECT 'units' AS type, 'PC-Set' AS display_name, COUNT(*) AS cnt " +
-                "FROM units WHERE units.status_id = 2"
-            );
-        
-            var sql = $@"
-                INSERT INTO borrowlist (name, display_name, quantity)
-                SELECT type, display_name, cnt FROM (
-                    {string.Join(" UNION ALL ", unionParts)}
-                ) AS counts
-                ON DUPLICATE KEY UPDATE 
-                    quantity = VALUES(quantity),
-                    display_name = VALUES(display_name)";
-        
-            await new MySqlCommand(sql, connection).ExecuteNonQueryAsync();
-        
-            await new MySqlCommand(@"
-                UPDATE borrowlist 
-                SET availability = CASE WHEN quantity > 0 THEN 1 ELSE 0 END",
-                connection).ExecuteNonQueryAsync();
+                // Try update first
+                using var updateCmd = new MySqlCommand(@"
+                    UPDATE borrowlist 
+                    SET quantity = @cnt, display_name = @displayName, availability = IF(@cnt > 0, 1, 0)
+                    WHERE name = @name", connection);
+
+                updateCmd.Parameters.AddWithValue("@cnt",         cnt);
+                updateCmd.Parameters.AddWithValue("@displayName", displayName);
+                updateCmd.Parameters.AddWithValue("@name",        type);
+
+                var affected = await updateCmd.ExecuteNonQueryAsync();
+
+                // Only INSERT if row doesn't exist yet — won't touch auto_increment on updates
+                if (affected == 0)
+                {
+                    using var insertCmd = new MySqlCommand(@"
+                        INSERT INTO borrowlist (name, display_name, quantity, availability)
+                        VALUES (@name, @displayName, @cnt, @availability)", connection);
+
+                    insertCmd.Parameters.AddWithValue("@name",        type);
+                    insertCmd.Parameters.AddWithValue("@displayName", displayName);
+                    insertCmd.Parameters.AddWithValue("@cnt",         cnt);
+                    insertCmd.Parameters.AddWithValue("@availability", cnt > 0 ? 1 : 0);
+
+                    await insertCmd.ExecuteNonQueryAsync();
+                }
+            }
         }
 
         [HttpGet("available")]
