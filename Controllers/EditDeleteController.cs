@@ -25,7 +25,6 @@ public class EditDeleteController : ControllerBase
     // ─────────────────────────────
     // ACTIVITY LOGGER
     // ─────────────────────────────
-
     private async Task LogActivity(string action, string description)
     {
         using var conn = new MySqlConnection(_connStr);
@@ -45,20 +44,17 @@ public class EditDeleteController : ControllerBase
     // ─────────────────────────────
     // CHECK CORE TYPE
     // ─────────────────────────────
-
     private async Task<bool> IsCoreType(string typeName, MySqlConnection conn)
     {
         // units = PC-Set (parent table), sysunit = Units (referenced by units.sysunit_id)
         var coreTypes = new[] { "units", "sysunit" };
-    
+
         if (coreTypes.Any(c => typeName.Equals(c, StringComparison.OrdinalIgnoreCase)))
             return true;
-    
+
         var candidates = typeName.Length > 1
             ? new[] { $"{typeName}_id", $"{typeName[..^1]}_id" }
             : new[] { $"{typeName}_id" };
-
-
 
         var inList = string.Join(",",
             candidates.Select(c => $"'{c.Replace("'", "''")}'"));
@@ -77,7 +73,6 @@ public class EditDeleteController : ControllerBase
     // ─────────────────────────────
     // EDIT
     // ─────────────────────────────
-
     [HttpPut("{id}/edit")]
     public async Task<IActionResult> Edit(
         int id,
@@ -123,7 +118,6 @@ public class EditDeleteController : ControllerBase
 
         await _context.SaveChangesAsync();
 
-        // LOG UPDATE
         await LogActivity(
             "UPDATE",
             $"Borrowlist type '{item.Name}' was updated"
@@ -138,7 +132,6 @@ public class EditDeleteController : ControllerBase
     // ─────────────────────────────
     // DELETE
     // ─────────────────────────────
-
     [HttpDelete("{id}/delete")]
     public async Task<IActionResult> Delete(int id)
     {
@@ -161,7 +154,7 @@ public class EditDeleteController : ControllerBase
             $"DROP TABLE IF EXISTS `{typeName.Replace("`", "``")}`",
             conn)
             .ExecuteNonQueryAsync();
- 
+
         // DELETE FROM type_peri
         var delTypePeri = new MySqlCommand(
             @"DELETE FROM type_peri 
@@ -177,7 +170,6 @@ public class EditDeleteController : ControllerBase
 
         await _context.SaveChangesAsync();
 
-        // LOG DELETE
         await LogActivity(
             "DELETE",
             $"Borrowlist type '{typeName}' was deleted"

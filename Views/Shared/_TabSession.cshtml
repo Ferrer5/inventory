@@ -1,0 +1,24 @@
+<script>
+(function () {
+    let tabId = sessionStorage.getItem('tabId');
+    if (!tabId) {
+        tabId = 'tab_' + Math.random().toString(36).slice(2) + Date.now();
+        sessionStorage.setItem('tabId', tabId);
+    }
+
+    // Register this tab
+    fetch('/Login/RegisterTab', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tabId: tabId })
+    }).catch(() => {});
+
+    // On tab close, notify server
+    // visibilitychange is more reliable than beforeunload for actual closes
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'hidden') {
+            navigator.sendBeacon('/Login/TabClose?tabId=' + encodeURIComponent(tabId));
+        }
+    });
+})();
+</script>

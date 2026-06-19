@@ -39,102 +39,122 @@ public class ItemsController : ControllerBase
     }
 
     // ─────────────────────────────
+    // CHECK CORE TYPE
+    // ─────────────────────────────
+    private async Task<HashSet<string>> GetUnitFkColumns(MySqlConnection conn)
+    {
+        var unitFkColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        using var cmd = new MySqlCommand(@"
+            SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'units'", conn);
+
+        using var reader = await cmd.ExecuteReaderAsync();
+
+        while (await reader.ReadAsync())
+            unitFkColumns.Add(reader.GetString(0));
+
+        return unitFkColumns;
+    }
+
+    private bool IsCoreType(string name, HashSet<string> unitFkColumns)
+    {
+        if (name.Equals("units", StringComparison.OrdinalIgnoreCase) ||
+            name.Equals("sysunit", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        var candidates = name.Length > 1
+            ? new[] { $"{name}_id", $"{name[..^1]}_id" }
+            : new[] { $"{name}_id" };
+
+        return candidates.Any(c => unitFkColumns.Contains(c));
+    }
+
+    // ─────────────────────────────
     // SYNC BORROW LIST
     // ─────────────────────────────
     private async Task SyncBorrowList(MySqlConnection connection)
+{
+    // ── 1. Get all types + metadata from type_peri ────────────
+    var typeNames = new List<(string type, string displayName)>();
+
+    using var typesQuery = new MySqlCommand(@"
+        SELECT type, COALESCE(display_name, type) 
+        FROM type_peri 
+        WHERE type IS NOT NULL", connection);
+
+    using var reader = await typesQuery.ExecuteReaderAsync();
+    while (await reader.ReadAsync())
+        typeNames.Add((reader.GetString(0), reader.GetString(1)));
+    reader.Close();
+
+    if (typeNames.Count == 0) return;
+
+    // ── 2. Get current borrowlist quantities in ONE query ──────
+    var currentQuantities = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+    using var currentCmd = new MySqlCommand(
+        "SELECT name, quantity FROM borrowlist", connection);
+    using var currentReader = await currentCmd.ExecuteReaderAsync();
+    while (await currentReader.ReadAsync())
+        currentQuantities[currentReader.GetString(0)] = currentReader.GetInt32(1);
+    currentReader.Close();
+
+    // ── 3. Count each type table, skip if unchanged ────────────
+    var changedRows = new List<(string type, string displayName, int cnt)>();
+
+    foreach (var (type, displayName) in typeNames)
     {
-        var typeNames = new List<(string type, string displayName)>();
+        using var countCmd = new MySqlCommand(
+            $"SELECT COUNT(*) FROM `{type}` WHERE status_id = 2", connection);
+        var cnt = Convert.ToInt32(await countCmd.ExecuteScalarAsync());
 
-        var typesQuery = new MySqlCommand(
-            "SELECT type, COALESCE(display_name, type) FROM type_peri WHERE type IS NOT NULL",
-            connection);
-
-        using var reader = await typesQuery.ExecuteReaderAsync();
-
-        while (await reader.ReadAsync())
-        {
-            typeNames.Add((
-                reader.GetString(0),
-                reader.GetString(1)
-            ));
-        }
-
-        reader.Close();
-
-        if (typeNames.Count == 0)
-            return;
-
-        // ── Get all FK columns in units ───────────────────────
-        var unitColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        using (var colCmd = new MySqlCommand(@"
-            SELECT COLUMN_NAME 
-            FROM INFORMATION_SCHEMA.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE()
-            AND TABLE_NAME = 'units'", connection))
-
-        using (var colReader = await colCmd.ExecuteReaderAsync())
-        {
-            while (await colReader.ReadAsync())
-            {
-                unitColumns.Add(colReader.GetString(0));
-            }
-        }
-
-        // ── Filter out core types ─────────────────────────────
-        var periCoreTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "powercordcpu",
-            "avrs",
-            "hdmi",
-            "powercord",
-            "lan"
-        };
-        
-        var filteredTypes = typeNames.Where(t =>
-        {
-            if (periCoreTypes.Contains(t.type)) return false;
-        
-            var candidates = t.type.Length > 1
-                ? new[] { $"{t.type}_id", $"{t.type[..^1]}_id" }
-                : new[] { $"{t.type}_id" };
-        
-            return !candidates.Any(c => unitColumns.Contains(c));
-        }).ToList();
-
-        // ── Build UNION query ─────────────────────────────────
-        var unionParts = filteredTypes.Select(t =>
-            $"SELECT '{t.type}' AS type, '{t.displayName}' AS display_name, COUNT(*) AS cnt " +
-            $"FROM `{t.type}` WHERE status_id = 2"
-        ).ToList();
-
-        // Add PC-Set from units
-        unionParts.Add(
-            "SELECT 'units' AS type, 'PC-Set' AS display_name, COUNT(*) AS cnt " +
-            "FROM units WHERE status_id = 2"
-        );
-
-        var sql = $@"
-            INSERT INTO borrowlist (name, display_name, quantity)
-            SELECT type, display_name, cnt FROM (
-                {string.Join(" UNION ALL ", unionParts)}
-            ) AS counts
-            ON DUPLICATE KEY UPDATE 
-                quantity = VALUES(quantity),
-                display_name = VALUES(display_name)";
-
-        await new MySqlCommand(sql, connection)
-            .ExecuteNonQueryAsync();
-
-        await new MySqlCommand(@"
-            UPDATE borrowlist 
-            SET availability = CASE 
-                WHEN quantity > 0 THEN 1 
-                ELSE 0 
-            END",
-            connection)
-            .ExecuteNonQueryAsync();
+        // only queue for update if count changed
+        if (!currentQuantities.TryGetValue(type, out var existing) || existing != cnt)
+            changedRows.Add((type, displayName, cnt));
     }
+
+    // units / PC-Set
+    using var unitsCmd = new MySqlCommand(
+        "SELECT COUNT(*) FROM units WHERE status_id = 2", connection);
+    var unitsCnt = Convert.ToInt32(await unitsCmd.ExecuteScalarAsync());
+    if (!currentQuantities.TryGetValue("units", out var unitsExisting) || unitsExisting != unitsCnt)
+        changedRows.Add(("units", "PC-Set", unitsCnt));
+
+    if (changedRows.Count == 0) return; // ← nothing changed, skip entirely
+
+    // ── 4. Upsert only changed rows, availability inline ───────
+    foreach (var (type, displayName, cnt) in changedRows)
+    {
+        // Try update first
+        using var updateCmd = new MySqlCommand(@"
+            UPDATE borrowlist 
+            SET quantity = @cnt, display_name = @displayName, availability = IF(@cnt > 0, 1, 0)
+            WHERE name = @name", connection);
+    
+        updateCmd.Parameters.AddWithValue("@cnt",         cnt);
+        updateCmd.Parameters.AddWithValue("@displayName", displayName);
+        updateCmd.Parameters.AddWithValue("@name",        type);
+    
+        var affected = await updateCmd.ExecuteNonQueryAsync();
+    
+        // Only INSERT if row doesn't exist yet — won't touch auto_increment on updates
+        if (affected == 0)
+        {
+            using var insertCmd = new MySqlCommand(@"
+                INSERT INTO borrowlist (name, display_name, quantity, availability)
+                VALUES (@name, @displayName, @cnt, @availability)", connection);
+    
+            insertCmd.Parameters.AddWithValue("@name",        type);
+            insertCmd.Parameters.AddWithValue("@displayName", displayName);
+            insertCmd.Parameters.AddWithValue("@cnt",         cnt);
+            insertCmd.Parameters.AddWithValue("@availability", cnt > 0 ? 1 : 0);
+    
+            await insertCmd.ExecuteNonQueryAsync();
+        }
+    }
+}
+
 
     // ─────────────────────────────
     // GET ITEMS
@@ -148,32 +168,29 @@ public class ItemsController : ControllerBase
 
         await SyncBorrowList(connection);
 
-        var coreTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "units",
-            "sysunit",
-            "monitor",
-            "keyboard",
-            "mouse",
-            "lan",
-            "avrs",
-            "hdmi",
-            "powercord",
-            "powercordcpu"
-        };
+        var unitFkColumns = await GetUnitFkColumns(connection);
 
-        var items = await _context.Borrowlists
+        var rawItems = await _context.Borrowlists
             .Select(i => new
             {
-                id           = i.Id,
-                raw_name     = i.Name,
-                name         = i.DisplayName ?? i.Name,
-                stock        = i.Quantity ?? 0,
-                is_deletable = !coreTypes.Contains(i.Name ?? ""),
-                has_image    = i.Pic != null
+                id        = i.Id,
+                raw_name  = i.Name,
+                name      = i.DisplayName ?? i.Name,
+                stock     = i.Quantity ?? 0,
+                has_image = i.Pic != null
             })
             .OrderBy(i => i.name)
             .ToListAsync();
+
+        var items = rawItems.Select(i => new
+        {
+            i.id,
+            i.raw_name,
+            i.name,
+            i.stock,
+            is_deletable = !IsCoreType(i.raw_name ?? "", unitFkColumns),
+            i.has_image
+        });
 
         return Ok(items);
     }

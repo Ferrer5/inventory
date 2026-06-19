@@ -5,7 +5,6 @@ using inventoryweb.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
 builder.Services.AddControllersWithViews().AddJsonOptions(options =>
 {
     options.JsonSerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
@@ -18,38 +17,46 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     ));
 
 builder.Services.AddControllers();
+
+// CORS: AllowAnyOrigin is incompatible with cookies.
+// Use AllowCredentials + specific origins for cookie-based auth.
 builder.Services.AddCors(options => {
     options.AddPolicy("AllowAll", policy =>
-        policy.AllowAnyOrigin()
+        policy.SetIsOriginAllowed(_ => true)
               .AllowAnyMethod()
-              .AllowAnyHeader());
+              .AllowAnyHeader()
+              .AllowCredentials());
 });
+
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
 });
+
+// --- AUTH ---
+builder.Services.AddScoped<EmailService>();
+builder.Services.AddDistributedMemoryCache();
+builder.Services.AddSession(options =>
+{
+    options.IdleTimeout = TimeSpan.FromMinutes(30);
+    options.Cookie.HttpOnly = true;
+    options.Cookie.IsEssential = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.None;
+    options.Cookie.Name = ".Smart.Session";
+});
+// ------------
 
 var app = builder.Build();
 
 var connStr = builder.Configuration.GetConnectionString("DefaultConnection");
 _ = ReservationChecker.Start(connStr!);
 
-app.UseCors("AllowAll");
 app.UseForwardedHeaders();
-app.MapControllers();
+app.UseCors("AllowAll");
 
-// Configure the HTTP request pipeline.
-if (!app.Environment.IsDevelopment())
-{
-    app.UseExceptionHandler("/Home/Error");
-    app.UseHsts();
-}
-
-//app.UseHttpsRedirection();
-app.UseStaticFiles();
 if (app.Environment.IsDevelopment())
     app.UseDeveloperExceptionPage();
-app.UseRouting();
 
 app.UseExceptionHandler(errorApp =>
 {
@@ -63,12 +70,15 @@ app.UseExceptionHandler(errorApp =>
     });
 });
 
-
-
+app.UseStaticFiles();
+app.UseRouting();
+app.UseSession();
 app.UseAuthorization();
 
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Home}/{action=Dashboard}/{id?}");
+    pattern: "{controller=Login}/{action=Index}/{id?}");
+
+app.MapControllers();
 
 app.Run();

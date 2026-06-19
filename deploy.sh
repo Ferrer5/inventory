@@ -234,11 +234,11 @@ if mysql -u "$DB_USER" -p"$DB_PASSWORD" -e "USE $DB_NAME" 2>/dev/null; then
     warn "Backup failed — continuing anyway"
 fi
 
-if [ -f "schema.sql" ]; then
-  info "Running schema (schema.sql)..."
-  mysql -u "$DB_USER" -p"$DB_PASSWORD" "$DB_NAME" < schema.sql
-  success "Database schema applied"
-fi
+#if [ -f "schema.sql" ]; then
+#  info "Running schema (schema.sql)..."
+#  mysql -u "$DB_USER" -p"$DB_PASSWORD" "$DB_NAME" < schema.sql
+#  success "Database schema applied"
+#fi
 
 # ── Step 3: Prompt for email config ─────────────────────────────────
 if [ -z "${EMAIL_FROM:-}" ]; then
@@ -251,6 +251,12 @@ while [ -z "${EMAIL_PASSWORD:-}" ]; do
   if [ -z "$EMAIL_PASSWORD" ]; then
     err "Email password is required."
   fi
+done
+
+while [ -z "${SYSTEM_PASSWORD:-}" ]; do
+  read -s -p "System login password (what users type to log in): " SYSTEM_PASSWORD
+  echo
+  [ -z "$SYSTEM_PASSWORD" ] && err "System password is required."
 done
 save_env
 
@@ -272,6 +278,16 @@ cat > appsettings.json <<JSONEOF
     "From": "${EMAIL_FROM}",
     "Password": "${EMAIL_PASSWORD}",
     "DisplayName": "Simplified Monitoring And Inventory Tracking (S.M.A.R.T.)"
+  },
+  "Auth": {
+    "SystemPassword": "${SYSTEM_PASSWORD}",
+    "RecoveryEmail": "${EMAIL_FROM}"
+  },
+  "Smtp": {
+    "Host": "smtp.gmail.com",
+    "Port": "587",
+    "Username": "${EMAIL_FROM}",
+    "Password": "${EMAIL_PASSWORD}"
   }
 }
 JSONEOF
