@@ -168,7 +168,7 @@ cat > appsettings.json <<JSONEOF
   "Email": {
     "From": "${EMAIL_FROM}",
     "Password": "${EMAIL_PASSWORD}",
-    "DisplayName": "Simplified Monitoring And Inventory Tracking (S.M.A.R.T.)"
+    "DisplayName": "Simplified Monitoring And Resource Tracking (S.M.A.R.T.)"
   },
   "Auth": {
     "SystemPassword": "${SYSTEM_PASSWORD}",
