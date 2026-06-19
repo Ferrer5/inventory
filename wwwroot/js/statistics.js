@@ -164,7 +164,7 @@ function buildTotalCard(allCards, allStatuses, allSources) {
                             <div class="source-bar-wrap">
                                 <div class="source-bar-fill" style="width:${pct}%; background:#6366f1;"></div>
                             </div>
-                            <span class="source-count" style="color:#1E293B;">${cnt}</span>
+                            <span class="source-count">${cnt}</span>
                         </div>`;
                 }).join('')}</div>
             </div>`;
