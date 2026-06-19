@@ -3,14 +3,17 @@ set -euo pipefail
 
 # ── Config ──────────────────────────────────────────────────────────
 REPO_URL="${1:-https://github.com/NicoleBenlot/inventoryweb.git}"
-DB_USER="${DB_USER:-inventoryweb}"
-DB_NAME="${DB_NAME:-inventorywebdb}"
+DB_USER="${DB_USER:-}"
+DB_NAME="${DB_NAME:-}"
 DB_PASSWORD="${DB_PASSWORD:-}"
-PORT="${PORT:-8084}"
+PORT="${PORT:-}"
+EMAIL_FROM="${EMAIL_FROM:-}"
+EMAIL_PASSWORD="${EMAIL_PASSWORD:-}"
 BRANCH="main"
 NEEDS_REBUILD=false
 APP_DIR="/opt/inventoryweb"
 SERVICE_USER="inventoryweb"
+ENV_FILE=".env"
 
 # ── Colors ──────────────────────────────────────────────────────────
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
@@ -18,6 +21,96 @@ info()    { echo -e "${GREEN}[i]${NC} $1"; }
 success() { echo -e "${GREEN}[✓]${NC} $1"; }
 warn()    { echo -e "${YELLOW}[!]${NC} $1"; }
 err()     { echo -e "${RED}[✗]${NC} $1" >&2; }
+
+edit_env_file() {
+  local editor="${EDITOR:-}"
+  if [ -z "$editor" ]; then
+    if command -v nano &>/dev/null; then
+      editor="nano"
+    else
+      editor="vi"
+    fi
+  fi
+
+  info "Opening $ENV_FILE with $editor"
+  "$editor" "$ENV_FILE"
+  chmod 600 "$ENV_FILE"
+}
+
+prompt_env_file() {
+  [ -t 0 ] || return 0
+
+  local choice
+  if [ -f "$ENV_FILE" ]; then
+    read -r -p "$ENV_FILE found. Press Enter to use it, or type 'e' to edit it: " choice
+    case "${choice,,}" in
+      e|edit)
+        edit_env_file
+        ;;
+      "")
+        ;;
+      *)
+        warn "Unrecognized choice '$choice'; using $ENV_FILE unchanged."
+        ;;
+    esac
+    return 0
+  fi
+
+  read -r -p "No $ENV_FILE found. Create/edit one now? [y/N]: " choice
+  case "${choice,,}" in
+    y|yes)
+      umask 077
+      {
+        printf 'DB_USER=%s\n' "${DB_USER:-inventoryweb}"
+        printf 'DB_NAME=%s\n' "${DB_NAME:-inventorywebdb}"
+        printf 'DB_PASSWORD=%s\n' "$DB_PASSWORD"
+        printf 'PORT=%s\n' "${PORT:-8084}"
+        printf 'EMAIL_FROM=%s\n' "${EMAIL_FROM:-ctuinventory67@gmail.com}"
+        printf 'EMAIL_PASSWORD=%s\n' "$EMAIL_PASSWORD"
+      } > "$ENV_FILE"
+      chmod 600 "$ENV_FILE"
+      edit_env_file
+      ;;
+    *)
+      info "Continuing without $ENV_FILE; missing credentials will be prompted."
+      ;;
+  esac
+}
+
+load_saved_env() {
+  [ -f "$ENV_FILE" ] || return 0
+
+  info "Loading saved deployment settings from $ENV_FILE"
+  while IFS='=' read -r key value || [ -n "${key:-}" ]; do
+    key="${key%$'\r'}"
+    value="${value%$'\r'}"
+
+    case "$key" in
+      ''|\#*) continue ;;
+      DB_USER) [ -n "$DB_USER" ] || DB_USER="$value" ;;
+      DB_NAME) [ -n "$DB_NAME" ] || DB_NAME="$value" ;;
+      DB_PASSWORD) [ -n "$DB_PASSWORD" ] || DB_PASSWORD="$value" ;;
+      PORT) [ -n "$PORT" ] || PORT="$value" ;;
+      EMAIL_FROM) [ -n "$EMAIL_FROM" ] || EMAIL_FROM="$value" ;;
+      EMAIL_PASSWORD) [ -n "$EMAIL_PASSWORD" ] || EMAIL_PASSWORD="$value" ;;
+    esac
+  done < "$ENV_FILE"
+}
+
+save_env() {
+  info "Saving deployment settings to $ENV_FILE"
+  umask 077
+  {
+    printf 'DB_USER=%s\n' "$DB_USER"
+    printf 'DB_NAME=%s\n' "$DB_NAME"
+    printf 'DB_PASSWORD=%s\n' "$DB_PASSWORD"
+    printf 'PORT=%s\n' "$PORT"
+    printf 'EMAIL_FROM=%s\n' "$EMAIL_FROM"
+    printf 'EMAIL_PASSWORD=%s\n' "$EMAIL_PASSWORD"
+  } > "$ENV_FILE"
+  chmod 600 "$ENV_FILE"
+  success "Deployment settings saved to $ENV_FILE"
+}
 
 # ── Verify we're in the right repo ──────────────────────────────────
 check_repo() {
@@ -69,6 +162,20 @@ else
   NEEDS_REBUILD=true
 fi
 
+prompt_env_file
+load_saved_env
+DB_USER="${DB_USER:-inventoryweb}"
+DB_NAME="${DB_NAME:-inventorywebdb}"
+PORT="${PORT:-8084}"
+
+TARGET_FRAMEWORK=$(grep -oPm1 '(?<=<TargetFramework>)[^<]+' inventoryweb.csproj || true)
+if [[ ! "$TARGET_FRAMEWORK" =~ ^net([0-9]+)\. ]]; then
+  err "Cannot determine .NET SDK version from inventoryweb.csproj TargetFramework."
+  exit 1
+fi
+DOTNET_MAJOR="${BASH_REMATCH[1]}"
+DOTNET_SDK_PACKAGE="dotnet-sdk-${DOTNET_MAJOR}.0"
+
 # ── Detect Ubuntu version ──────────────────────────────────────────
 info "Detecting Ubuntu version..."
 UBUNTU_VERSION=$(lsb_release -rs 2>/dev/null || echo "unknown")
@@ -91,16 +198,18 @@ esac
 sudo apt-get update
 sudo apt-get install -y git lsb-release software-properties-common
 
-# ── Step 1: Install .NET 8 SDK (LTS) ─────────────────────────────────
-if ! command -v dotnet &>/dev/null || ! dotnet --list-sdks 2>/dev/null | grep -q "^8."; then
-  info "Installing .NET 8 SDK (LTS)..."
+# ── Step 1: Install project .NET SDK ─────────────────────────────────
+if ! command -v dotnet &>/dev/null || ! dotnet --list-sdks 2>/dev/null | grep -q "^${DOTNET_MAJOR}\."; then
+  info "Installing .NET $DOTNET_MAJOR SDK for $TARGET_FRAMEWORK..."
+
   if [ "$DOTNET_SOURCE" = "ppa" ]; then
     sudo add-apt-repository -y ppa:dotnet/backports
   fi
-  sudo apt-get install -y dotnet-sdk-8.0
-  success ".NET 8 SDK installed ($(dotnet --version))"
+
+  sudo apt-get install -y "$DOTNET_SDK_PACKAGE"
+  success ".NET $DOTNET_MAJOR SDK installed ($(dotnet --version))"
 else
-  success ".NET 8 SDK already present ($(dotnet --version))"
+  success ".NET $DOTNET_MAJOR SDK already present ($(dotnet --version))"
 fi
 
 # ── Step 2: Verify MySQL connection ─────────────────────────────────
@@ -125,11 +234,11 @@ if mysql -u "$DB_USER" -p"$DB_PASSWORD" -e "USE $DB_NAME" 2>/dev/null; then
     warn "Backup failed — continuing anyway"
 fi
 
-if [ -f "schema.sql" ]; then
-  info "Running schema (schema.sql)..."
-  mysql -u "$DB_USER" -p"$DB_PASSWORD" "$DB_NAME" < schema.sql
-  success "Database schema applied"
-fi
+#if [ -f "schema.sql" ]; then
+#  info "Running schema (schema.sql)..."
+#  mysql -u "$DB_USER" -p"$DB_PASSWORD" "$DB_NAME" < schema.sql
+#  success "Database schema applied"
+#fi
 
 # ── Step 3: Prompt for email config ─────────────────────────────────
 if [ -z "${EMAIL_FROM:-}" ]; then
@@ -144,12 +253,12 @@ while [ -z "${EMAIL_PASSWORD:-}" ]; do
   fi
 done
 
-# ── Step 3b: System login password ── ADDED FOR AUTH ────────────────
 while [ -z "${SYSTEM_PASSWORD:-}" ]; do
   read -s -p "System login password (what users type to log in): " SYSTEM_PASSWORD
   echo
   [ -z "$SYSTEM_PASSWORD" ] && err "System password is required."
 done
+save_env
 
 # ── Step 4: Write appsettings.json with real config ──────────────────
 info "Writing appsettings.json..."
@@ -172,8 +281,7 @@ cat > appsettings.json <<JSONEOF
   },
   "Auth": {
     "SystemPassword": "${SYSTEM_PASSWORD}",
-    "RecoveryEmail": "${EMAIL_FROM}",
-    "PasswordVersion": "1"
+    "RecoveryEmail": "${EMAIL_FROM}"
   },
   "Smtp": {
     "Host": "smtp.gmail.com",
@@ -277,11 +385,14 @@ success "Nginx configured on port 80"
 
 # ── Step 10: Open firewall ──────────────────────────────────────────
 if command -v ufw &>/dev/null; then
+  # Remove old app port rule if it exists
   sudo ufw delete allow "$PORT/tcp" 2>/dev/null || true
+  # Ensure SSH is allowed to prevent lockout
   if ufw status | grep -qi active && ! ufw status | grep -qi "22/tcp"; then
     sudo ufw allow ssh
     success "Firewall: allowed SSH (port 22)"
   fi
+  # Allow Nginx public port
   if ufw status | grep -qi active && ! ufw status | grep -q "^80/tcp"; then
     sudo ufw allow 80/tcp
     success "Firewall: allowed port 80/tcp (Nginx)"
