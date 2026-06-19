@@ -94,11 +94,9 @@ sudo apt-get install -y git lsb-release software-properties-common
 # ── Step 1: Install .NET 8 SDK (LTS) ─────────────────────────────────
 if ! command -v dotnet &>/dev/null || ! dotnet --list-sdks 2>/dev/null | grep -q "^8."; then
   info "Installing .NET 8 SDK (LTS)..."
-
   if [ "$DOTNET_SOURCE" = "ppa" ]; then
     sudo add-apt-repository -y ppa:dotnet/backports
   fi
-
   sudo apt-get install -y dotnet-sdk-8.0
   success ".NET 8 SDK installed ($(dotnet --version))"
 else
@@ -174,7 +172,8 @@ cat > appsettings.json <<JSONEOF
   },
   "Auth": {
     "SystemPassword": "${SYSTEM_PASSWORD}",
-    "RecoveryEmail": "${EMAIL_FROM}"
+    "RecoveryEmail": "${EMAIL_FROM}",
+    "PasswordVersion": "1"
   },
   "Smtp": {
     "Host": "smtp.gmail.com",
@@ -278,14 +277,11 @@ success "Nginx configured on port 80"
 
 # ── Step 10: Open firewall ──────────────────────────────────────────
 if command -v ufw &>/dev/null; then
-  # Remove old app port rule if it exists
   sudo ufw delete allow "$PORT/tcp" 2>/dev/null || true
-  # Ensure SSH is allowed to prevent lockout
   if ufw status | grep -qi active && ! ufw status | grep -qi "22/tcp"; then
     sudo ufw allow ssh
     success "Firewall: allowed SSH (port 22)"
   fi
-  # Allow Nginx public port
   if ufw status | grep -qi active && ! ufw status | grep -q "^80/tcp"; then
     sudo ufw allow 80/tcp
     success "Firewall: allowed port 80/tcp (Nginx)"
