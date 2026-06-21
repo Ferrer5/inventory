@@ -285,9 +285,11 @@ cat > appsettings.json <<JSONEOF
   },
   "Smtp": {
     "Host": "smtp.gmail.com",
-    "Port": "587",
+    "Port": 587,
     "Username": "${EMAIL_FROM}",
-    "Password": "${EMAIL_PASSWORD}"
+    "Password": "${EMAIL_PASSWORD}",
+    "EnableSsl": true,
+    "UseStartTls": true
   }
 }
 JSONEOF
