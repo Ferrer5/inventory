@@ -107,6 +107,7 @@ save_env() {
     printf 'PORT=%s\n' "$PORT"
     printf 'EMAIL_FROM=%s\n' "$EMAIL_FROM"
     printf 'EMAIL_PASSWORD=%s\n' "$EMAIL_PASSWORD"
+    printf 'SYSTEM_PASSWORD=%s\n' "$SYSTEM_PASSWORD"
   } > "$ENV_FILE"
   chmod 600 "$ENV_FILE"
   success "Deployment settings saved to $ENV_FILE"
