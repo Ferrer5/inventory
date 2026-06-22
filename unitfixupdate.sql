@@ -11,21 +11,53 @@ UPDATE type_peri
 UPDATE borrowlist 
   SET iscoretype = 1;
 
+
 -- 2. Break old relationships and clean up tables
 ALTER TABLE units
   DROP FOREIGN KEY units_ibfk_5;
 
 ALTER TABLE peripernalia
-  DROP FOREIGN KEY peripernalia_ibfk_1, DROP INDEX peripernalia_ibfk_1,
-  DROP FOREIGN KEY peripernalia_ibfk_2, DROP INDEX peripernalia_ibfk_2,
-  DROP FOREIGN KEY peripernalia_ibfk_3, DROP INDEX peripernalia_ibfk_3,
-  DROP FOREIGN KEY peripernalia_ibfk_4, DROP INDEX peripernalia_ibfk_4,
-  DROP FOREIGN KEY peripernalia_ibfk_5, DROP INDEX peripernalia_ibfk_5;
+  DROP FOREIGN KEY peripernalia_ibfk_1,
+  DROP FOREIGN KEY peripernalia_ibfk_2,
+  DROP FOREIGN KEY peripernalia_ibfk_3,
+  DROP FOREIGN KEY peripernalia_ibfk_4,
+  DROP FOREIGN KEY peripernalia_ibfk_5;
+
+Truncate table units;
+Truncate table peripernalia;
 
 DROP TABLE peripernalia;
 
 ALTER TABLE units
   DROP COLUMN peri_id;
+
+alter table units 
+  add column avr_id int,
+  add column hdmi_id int,
+  add column lan_id int,
+  add column powercord_id int,
+  add column powercordcpu_id int;
+
+
+alter table units 
+  drop foreign key units_ibfk_1,
+  drop foreign key units_ibfk_2,
+  drop foreign key units_ibfk_3,
+  drop foreign key units_ibfk_9;
+
+
+alter table units
+  add constraint unique (avr_id),
+  add constraint unique (lan_id),
+  add constraint unique (hdmi_id),
+  add constraint unique (powercord_id),
+  add constraint unique (powercordcpu_id),
+  add constraint unique (sysunit_id),
+  add constraint unique (monitor_id),
+  add constraint unique (keyboard_id),
+  add constraint unique (mouse_id),
+  add constraint unique (monitor_id);
+
 
 -- 3. Create mapping tables with valid auto-increment keys and constraints
 
