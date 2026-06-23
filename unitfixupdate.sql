@@ -168,3 +168,8 @@ CREATE TABLE template_new_record(
   item_id INT,
   PRIMARY KEY (id)
 );
+
+
+RENAME TABLE uavr TO uavrs;
+
+ALTER TABLE units RENAME COLUMN avr_id TO avrs_id;

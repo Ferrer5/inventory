@@ -4,6 +4,9 @@ let categoryMeta = []; // [{ type, displayName }] from API
 let editMode     = false;
 let pulloutMode  = false;
 
+// Track which unit IDs are currently expanded so re-renders preserve state
+const expandedUnits = new Set();
+
 // Columns that are always present and never come from type_peri
 const LOCKED_COLS = ['pcSet', 'room', 'building', 'status'];
 
@@ -29,19 +32,16 @@ async function loadUnits() {
 
 // ── Map API row → local unit object ───────────────────────────────────────────
 function apiRowToUnit(u) {
-  const obj = {
-    id:       u.id,
-    pcSet:    u.tag      ?? '',
-    status:   u.status   ?? '',
-    room:     u.room     ?? '',
-    building: u.building ?? '',
-    locid:    u.locid    ?? null,
-    // categories: { type → [{ mappingId, itemId, tag, status }] }
-    categories:  u.categories  ?? {},
-    // slotValues: { type → slotValue|null }
-    slotValues:  u.slotValues  ?? {},
+  return {
+    id:         u.id,
+    pcSet:      u.tag      ?? '',
+    status:     u.status   ?? '',
+    room:       u.room     ?? '',
+    building:   u.building ?? '',
+    locid:      u.locid    ?? null,
+    categories: u.categories  ?? {},
+    slotValues: u.slotValues  ?? {},
   };
-  return obj;
 }
 
 // ── Helper: get items array for a category ────────────────────────────────────
@@ -49,7 +49,7 @@ function catItems(unit, type) {
   return unit.categories[type] ?? [];
 }
 
-// ── Helper: get first item tag for a category (for search/display) ────────────
+// ── Helper: get first item tag for a category ─────────────────────────────────
 function catFirstTag(unit, type) {
   const items = catItems(unit, type);
   return items.length > 0 ? items[0].tag : '';
@@ -66,30 +66,25 @@ function rowHasDefect(unit) {
 function buildTableHeader() {
   theadRow.innerHTML = '';
 
-  // 1. Expand toggle col
   const thExpand = document.createElement('th');
   thExpand.style.width = '28px';
   theadRow.appendChild(thExpand);
 
-  // 2. Trash / action col
   const thTrash = document.createElement('th');
   thTrash.style.width = '32px';
   theadRow.appendChild(thTrash);
 
-  // 3. PC Set
   const thPcSet = document.createElement('th');
   thPcSet.textContent = 'PC Set';
   theadRow.appendChild(thPcSet);
 
-  // 4. Dynamic category columns
   categoryMeta.forEach(c => {
     const th = document.createElement('th');
-    th.textContent    = c.displayName;
-    th.dataset.type   = c.type;
+    th.textContent  = c.displayName;
+    th.dataset.type = c.type;
     theadRow.appendChild(th);
   });
 
-  // 5. Room, Building, Status
   ['Room', 'Building', 'Status'].forEach(label => {
     const th = document.createElement('th');
     th.textContent = label;
@@ -121,8 +116,6 @@ function makePlusIcon() {
 }
 
 // ── Category cell content (supports multiple items) ───────────────────────────
-// Shows first item tag + dot. If multiple items, shows count badge.
-// Clicking the row expands accordion sub-rows.
 function makeCatCellContent(items) {
   const frag = document.createDocumentFragment();
   if (items.length === 0) return frag;
@@ -145,13 +138,16 @@ function makeCatCellContent(items) {
 }
 
 // ── Accordion sub-rows ────────────────────────────────────────────────────────
-// One sub-row per category that has items, spanning full table width
+// One sub-row per category, always rendered (including empty ones in edit/pullout)
 function buildSubRows(unit, colCount) {
   const rows = [];
+  const isActionMode = editMode || pulloutMode;
 
   categoryMeta.forEach(c => {
     const items = catItems(unit, c.type);
-    if (items.length === 0) return;
+
+    // In normal view mode, skip categories with no items
+    if (!isActionMode && items.length === 0) return;
 
     const tr = document.createElement('tr');
     tr.classList.add('unit-sub-row');
@@ -167,42 +163,47 @@ function buildSubRows(unit, colCount) {
     label.textContent   = c.displayName + ':';
     td.appendChild(label);
 
-    // One chip per item
-    items.forEach(item => {
-      const chip = document.createElement('span');
-      chip.className = 'sub-item-chip';
-      chip.appendChild(document.createTextNode(item.tag));
-      chip.appendChild(makeDot(item.status));
+    if (items.length === 0) {
+      // Empty slot — show placeholder text in action modes
+      const empty = document.createElement('span');
+      empty.style.cssText = 'font-size:11px; color:#ccc; margin-right:6px;';
+      empty.textContent   = '–';
+      td.appendChild(empty);
+    } else {
+      // One chip per item
+      items.forEach(item => {
+        const chip = document.createElement('span');
+        chip.className = 'sub-item-chip';
+        chip.appendChild(document.createTextNode(item.tag));
+        chip.appendChild(makeDot(item.status));
 
-      // Pull-out on chip click in pullout mode
-      if (pulloutMode) {
-        chip.style.cursor = 'pointer';
-        chip.addEventListener('click', e => {
-          e.stopPropagation();
-          doPullOut(unit, c.type, item.itemId);
-        });
-      }
+        if (pulloutMode) {
+          chip.style.cursor = 'pointer';
+          chip.addEventListener('click', e => {
+            e.stopPropagation();
+            doPullOut(unit, c.type, item.itemId);
+          });
+        }
 
-      // Replace on chip click in edit mode
-      if (editMode) {
-        chip.style.cursor = 'pointer';
-        chip.addEventListener('click', e => {
-          e.stopPropagation();
-          // Open inline search in a mini popup anchored to the chip
-          openReplaceForItem(chip, unit, c.type, item.itemId);
-        });
-      }
+        if (editMode) {
+          chip.style.cursor = 'pointer';
+          chip.addEventListener('click', e => {
+            e.stopPropagation();
+            openReplaceForItem(chip, unit, c.type, item.itemId);
+          });
+        }
 
-      td.appendChild(chip);
-    });
+        td.appendChild(chip);
+      });
+    }
 
-    // In pullout/edit mode show a small + to add another item to this category
-    if (pulloutMode) {
+    // Show + to add another item in either edit or pullout mode
+    if (isActionMode) {
       const plus = makePlusIcon();
       plus.style.marginLeft = '6px';
       plus.addEventListener('click', e => {
         e.stopPropagation();
-        openAssignPopup(unit, c.type);
+        openInlineSearchInSubRow(td, plus, unit, c.type);
       });
       td.appendChild(plus);
     }
@@ -212,6 +213,84 @@ function buildSubRows(unit, colCount) {
   });
 
   return rows;
+}
+
+// ── Inline search anchored inside a sub-row ───────────────────────────────────
+// Inserts an input+dropdown right after the + icon inside the sub-row td
+function openInlineSearchInSubRow(td, plusIcon, unit, type) {
+  // Don't open twice
+  if (td.querySelector('.sub-row-search-input')) return;
+
+  const input = document.createElement('input');
+  input.type        = 'text';
+  input.className   = 'sub-row-search-input';
+  input.placeholder = 'Search…';
+  input.style.cssText = `
+    width:130px; padding:3px 7px; margin-left:6px;
+    border:1.5px solid #4285f4; border-radius:6px;
+    font-size:12px; font-family:inherit; outline:none;
+    box-sizing:border-box; background:#fff; vertical-align:middle;
+  `;
+
+  const list = document.createElement('div');
+  list.style.cssText = `
+    position:fixed; background:#fff; border:1px solid #ddd; border-radius:8px;
+    box-shadow:0 4px 12px rgba(0,0,0,.12); z-index:10000;
+    display:none; overflow:hidden; max-height:160px; overflow-y:auto;
+  `;
+  document.body.appendChild(list);
+
+  function positionList() {
+    const r = input.getBoundingClientRect();
+    list.style.top   = (r.bottom + 2) + 'px';
+    list.style.left  = r.left + 'px';
+    list.style.width = Math.max(r.width, 160) + 'px';
+  }
+
+  async function fetchAndRender(q) {
+    try {
+      const res   = await fetch(`/api/unitsearch/available/${type}?q=${encodeURIComponent(q)}`);
+      const items = await res.json();
+      list.innerHTML = '';
+      if (items.length === 0) {
+        list.innerHTML = '<div style="padding:8px 10px;font-size:11px;color:#bbb;">No inactive items</div>';
+      } else {
+        items.forEach(item => {
+          const opt = document.createElement('div');
+          opt.textContent   = item.tag;
+          opt.style.cssText = 'padding:7px 10px;font-size:12px;cursor:pointer;color:#222;transition:background .1s;';
+          opt.addEventListener('mouseenter', () => opt.style.background = '#f0f5ff');
+          opt.addEventListener('mouseleave', () => opt.style.background = '');
+          opt.addEventListener('mousedown', async e => {
+            e.preventDefault();
+            list.remove();
+            input.remove();
+            const res2 = await fetch('/api/unit/assignitem', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ unitId: unit.id, column: type, itemId: item.id }),
+            });
+            if (!res2.ok) showNotification('FAILED!', 'Failed to assign item.');
+            else          showNotification('SUCCESS!', 'Item assigned.');
+            await loadUnits();
+          });
+          list.appendChild(opt);
+        });
+      }
+      positionList(); list.style.display = 'block';
+    } catch { list.style.display = 'none'; }
+  }
+
+  input.addEventListener('focus',   () => fetchAndRender(input.value));
+  input.addEventListener('input',   () => fetchAndRender(input.value));
+  input.addEventListener('blur',    () => setTimeout(() => { list.remove(); input.remove(); }, 160));
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { list.remove(); input.remove(); }
+  });
+
+  // Insert the input right before the + icon so it appears inline
+  td.insertBefore(input, plusIcon);
+  input.focus();
+  fetchAndRender('');
 }
 
 // ── Status cell ───────────────────────────────────────────────────────────────
@@ -238,7 +317,6 @@ function makeStatusCell(unit) {
     return badge;
   }
 
-  // Edit mode dropdown
   const wrapper  = document.createElement('div');
   wrapper.style.cssText = 'position:relative; display:inline-block;';
 
@@ -333,6 +411,7 @@ function makeTrashCell(unit) {
       const res = await fetch(`/api/unit/delete/${unit.id}`, { method: 'DELETE' });
       if (!res.ok) { showNotification('FAILED!', 'Failed to delete unit.'); return; }
       showNotification('SUCCESS!', 'Unit deleted successfully.');
+      expandedUnits.delete(unit.id);
       await loadUnits();
     });
   });
@@ -342,11 +421,11 @@ function makeTrashCell(unit) {
 }
 
 // ── Expand chevron cell ───────────────────────────────────────────────────────
-function makeExpandCell(hasItems) {
+function makeExpandCell(hasSubRows) {
   const td = document.createElement('td');
   td.classList.add('expand-cell');
 
-  if (!hasItems) return td;
+  if (!hasSubRows) return td;
 
   const chev = document.createElement('span');
   chev.className   = 'expand-chevron';
@@ -355,7 +434,7 @@ function makeExpandCell(hasItems) {
   return td;
 }
 
-// ── Inline search (assign or replace) ────────────────────────────────────────
+// ── Inline search (assign or replace) in a main-row cell ─────────────────────
 function openInlineSearch(td, unit, type, isReplace, oldItemId = null) {
   td.innerHTML = '';
   td.style.overflow = 'visible';
@@ -498,15 +577,6 @@ function openReplaceForItem(anchor, unit, type, oldItemId) {
       if (!popup.contains(e.target)) { popup.remove(); document.removeEventListener('click', handler); }
     });
   }, 0);
-}
-
-// ── Assign popup (add item to existing slot from sub-row) ─────────────────────
-function openAssignPopup(unit, type) {
-  // Re-use openInlineSearch by creating a temp td
-  const tempTd = document.createElement('td');
-  document.body.appendChild(tempTd);
-  openInlineSearch(tempTd, unit, type, false);
-  setTimeout(() => { if (tempTd.parentNode) tempTd.remove(); }, 200);
 }
 
 // ── Inline tag edit ───────────────────────────────────────────────────────────
@@ -655,13 +725,12 @@ function doPullOut(unit, type, itemId) {
 function renderTable(filter = '') {
   tbody.innerHTML = '';
   const q = filter.toLowerCase();
+  const isActionMode = editMode || pulloutMode;
 
-  // Total column count for sub-row colspan
   // expand + trash + pcSet + categories + room + building + status
   const colCount = 2 + 1 + categoryMeta.length + 3;
 
   units.forEach((unit) => {
-    // Search filter — check pcSet, room, building, status, and all item tags
     if (q) {
       const searchable = [
         unit.pcSet, unit.room, unit.building, unit.status,
@@ -671,18 +740,18 @@ function renderTable(filter = '') {
     }
 
     const hasItems = categoryMeta.some(c => catItems(unit, c.type).length > 0);
+    // In action modes, always show sub-rows (even if all slots empty)
+    const hasSubRows = isActionMode ? categoryMeta.length > 0 : hasItems;
 
-    // ── Main row ────────────────────────────────────────────────────────────
+    // ── Main row ─────────────────────────────────────────────────────────────
     const tr = document.createElement('tr');
     tr.classList.add('unit-main-row');
     tr.dataset.unitId = unit.id;
     if (rowHasDefect(unit)) tr.style.background = '#fff8f8';
 
-    // Expand chevron cell
-    const expandTd = makeExpandCell(hasItems);
+    const expandTd = makeExpandCell(hasSubRows);
     tr.appendChild(expandTd);
 
-    // Trash cell
     tr.appendChild(makeTrashCell(unit));
 
     // PC Set cell
@@ -707,11 +776,9 @@ function renderTable(filter = '') {
 
         if (editMode) {
           td.classList.add('draggable'); td.style.cursor = 'pointer';
-          // Click main cell → replace first item
           td.addEventListener('click', () => openInlineSearch(td, unit, c.type, true, items[0].itemId));
         } else if (pulloutMode) {
           td.classList.add('pullout-mode');
-          // Click main cell → pull out first item
           td.addEventListener('click', () => doPullOut(unit, c.type, items[0].itemId));
         }
       } else {
@@ -719,7 +786,7 @@ function renderTable(filter = '') {
         td.style.color = '#ccc';
         td.classList.add('empty-cell');
 
-        if (pulloutMode) {
+        if (isActionMode) {
           td.textContent = '';
           const plus = makePlusIcon();
           plus.addEventListener('click', e => {
@@ -761,19 +828,27 @@ function renderTable(filter = '') {
 
     tbody.appendChild(tr);
 
-    // ── Sub-rows ─────────────────────────────────────────────────────────────
+    // ── Sub-rows ──────────────────────────────────────────────────────────────
     const subRows = buildSubRows(unit, colCount);
-    let expanded  = false;
 
-    if (hasItems) {
+    // Restore expanded state across re-renders
+    const isExpanded = expandedUnits.has(unit.id);
+
+    if (hasSubRows) {
       const chev = expandTd.querySelector('.expand-chevron');
 
+      if (isExpanded) {
+        subRows.forEach(sr => sr.classList.add('visible'));
+        if (chev) chev.classList.add('open');
+      }
+
       tr.addEventListener('click', e => {
-        // Don't expand if clicking a button/input
         if (e.target.closest('button, input, select, .plus-icon, .custom-status-dropdown')) return;
-        expanded = !expanded;
-        subRows.forEach(sr => sr.classList.toggle('visible', expanded));
-        if (chev) chev.classList.toggle('open', expanded);
+        const nowExpanded = !expandedUnits.has(unit.id);
+        if (nowExpanded) expandedUnits.add(unit.id);
+        else             expandedUnits.delete(unit.id);
+        subRows.forEach(sr => sr.classList.toggle('visible', nowExpanded));
+        if (chev) chev.classList.toggle('open', nowExpanded);
       });
     }
 
@@ -815,7 +890,6 @@ function openRegisterPanel() {
 
 function closeRegisterPanel() {
   regOverlay.style.display = 'none';
-  // Clear all inputs
   document.getElementById('reg-tag').value      = '';
   document.getElementById('reg-building').value = '';
   document.getElementById('reg-room').value     = '';
@@ -828,7 +902,6 @@ regCloseBtn.addEventListener('click',  closeRegisterPanel);
 regCancelBtn.addEventListener('click', closeRegisterPanel);
 regOverlay.addEventListener('click', e => { if (e.target === regOverlay) closeRegisterPanel(); });
 
-// Build one dropdown row per category in the register panel
 function buildRegisterCategoryFields() {
   const container = document.getElementById('reg-categories-list');
   container.innerHTML = '';
@@ -866,16 +939,13 @@ function buildRegisterCategoryFields() {
     row.appendChild(wrap);
     container.appendChild(row);
 
-    // Wire up dropdown
     initRegItemDropdown(input, hidden, listDiv, c.type);
   });
 }
 
-// Dropdown for building/room in register panel
 function initRegDropdown(inputId, listId, col) {
   const input   = document.getElementById(inputId);
   const listDiv = document.getElementById(listId);
-  let chosen    = null;
 
   input._chosen = null;
 
@@ -914,7 +984,6 @@ function initRegDropdown(inputId, listId, col) {
   input.addEventListener('blur',  () => setTimeout(() => { listDiv.style.display = 'none'; }, 160));
 }
 
-// Dropdown for item assignment in register panel
 function initRegItemDropdown(input, hidden, listDiv, type) {
   async function fetchAndRender(q) {
     const res   = await fetch(`/api/unitsearch/available/${type}?q=${encodeURIComponent(q)}`);
@@ -930,8 +999,8 @@ function initRegItemDropdown(input, hidden, listDiv, type) {
         div.textContent = item.tag;
         div.addEventListener('mousedown', e => {
           e.preventDefault();
-          input.value         = item.tag;
-          hidden.value        = item.id;
+          input.value           = item.tag;
+          hidden.value          = item.id;
           listDiv.style.display = 'none';
         });
         listDiv.appendChild(div);
@@ -945,7 +1014,6 @@ function initRegItemDropdown(input, hidden, listDiv, type) {
   input.addEventListener('blur',  () => setTimeout(() => { listDiv.style.display = 'none'; }, 160));
 }
 
-// Save register panel
 regSaveBtn.addEventListener('click', async () => {
   const buildingInput = document.getElementById('reg-building');
   const roomInput     = document.getElementById('reg-room');
@@ -954,23 +1022,21 @@ regSaveBtn.addEventListener('click', async () => {
   const buildingChosen = buildingInput._chosen;
   const roomChosen     = roomInput._chosen;
 
-  // Require at least building + room
   if (!buildingInput.value.trim() || !roomInput.value.trim()) {
     showNotification('DENIED!', 'Building and Room are required.');
     return;
   }
 
-  regSaveBtn.disabled   = true;
+  regSaveBtn.disabled    = true;
   regSaveBtn.textContent = 'Saving...';
 
   try {
-    // Step 1: Register the unit (bare — no items yet)
     const regPayload = {
-      tag:        tagVal || null,
-      buildingId: buildingChosen?.id   ?? null,
-      roomId:     roomChosen?.id       ?? null,
+      tag:         tagVal || null,
+      buildingId:  buildingChosen?.id      ?? null,
+      roomId:      roomChosen?.id          ?? null,
       newBuilding: buildingChosen?.newName ?? (!buildingChosen ? buildingInput.value.trim() : null),
-      newRoom:     roomChosen?.newName    ?? (!roomChosen     ? roomInput.value.trim()     : null),
+      newRoom:     roomChosen?.newName     ?? (!roomChosen     ? roomInput.value.trim()     : null),
     };
 
     const regRes = await fetch('/api/unit/register', {
@@ -985,7 +1051,6 @@ regSaveBtn.addEventListener('click', async () => {
 
     const { unitId } = await regRes.json();
 
-    // Step 2: Assign each selected item
     const catHiddens = document.querySelectorAll('.reg-cat-hidden');
     for (const hidden of catHiddens) {
       const itemId = parseInt(hidden.value);
@@ -1002,7 +1067,7 @@ regSaveBtn.addEventListener('click', async () => {
   } catch {
     showNotification('FAILED!', 'An error occurred while registering the unit.');
   } finally {
-    regSaveBtn.disabled   = false;
+    regSaveBtn.disabled    = false;
     regSaveBtn.textContent = 'Register Unit';
   }
 });
@@ -1078,5 +1143,114 @@ function repositionNotifs() {
   document.querySelectorAll('.notification-card').forEach(c => {
     c.style.top = offset + 'px';
     offset += c.offsetHeight + 10;
+  });
+}
+
+
+
+
+
+// ── Manage Categories Panel ───────────────────────────────────────────────────
+
+const managePanelOverlay  = document.getElementById('manage-panel-overlay');
+const managePanelCloseBtn = document.getElementById('manage-panel-close');
+const manageCategoriesBtn = document.getElementById('manage-categories-btn');
+
+manageCategoriesBtn.addEventListener('click',  openManagePanel);
+managePanelCloseBtn.addEventListener('click',  closeManagePanel);
+managePanelOverlay.addEventListener('click', e => {
+  if (e.target === managePanelOverlay) closeManagePanel();
+});
+
+async function openManagePanel() {
+  await renderManageCategoryList();
+  managePanelOverlay.style.display = 'flex';
+}
+
+function closeManagePanel() {
+  managePanelOverlay.style.display = 'none';
+}
+
+async function renderManageCategoryList() {
+  const container = document.getElementById('manage-categories-list');
+  container.innerHTML = '<p style="font-size:12px;color:#9ca3af;padding:8px 0;">Loading...</p>';
+
+  const res  = await fetch('/api/unit/categories');
+  const data = await res.json();
+
+  container.innerHTML = '';
+
+  if (data.length === 0) {
+    container.innerHTML = '<p style="font-size:12px;color:#9ca3af;padding:8px 0;">No categories found.</p>';
+    return;
+  }
+
+  data.forEach(cat => {
+    const row = document.createElement('div');
+    row.classList.add('manage-cat-row');
+
+    // Left side — name + type key
+    const info = document.createElement('div');
+
+    const name = document.createElement('div');
+    name.classList.add('manage-cat-name');
+    name.textContent = cat.displayName;
+
+    const typeKey = document.createElement('div');
+    typeKey.classList.add('manage-cat-type');
+    typeKey.textContent = cat.type;
+
+    info.appendChild(name);
+    info.appendChild(typeKey);
+
+    // Right side — toggle switch
+    const label = document.createElement('label');
+    label.classList.add('toggle-switch');
+    label.title = cat.isCoreType ? 'Remove from units' : 'Add to units';
+
+    const checkbox = document.createElement('input');
+    checkbox.type    = 'checkbox';
+    checkbox.checked = cat.isCoreType;
+
+    const slider = document.createElement('span');
+    slider.classList.add('toggle-slider');
+
+    label.appendChild(checkbox);
+    label.appendChild(slider);
+
+    checkbox.addEventListener('change', async () => {
+      checkbox.disabled = true;
+
+      const res = await fetch('/api/unit/togglecategory', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ type: cat.type, isCore: checkbox.checked }),
+      });
+
+      if (!res.ok) {
+        // Revert on failure
+        checkbox.checked  = !checkbox.checked;
+        checkbox.disabled = false;
+        showNotification('FAILED!', `Failed to update category "${cat.displayName}".`);
+        return;
+      }
+
+      checkbox.disabled = false;
+      label.title = checkbox.checked ? 'Remove from units' : 'Add to units';
+
+      showNotification(
+        'SUCCESS!',
+        checkbox.checked
+          ? `"${cat.displayName}" added to units.`
+          : `"${cat.displayName}" removed from units.`
+      );
+
+      // Reload units so columns rebuild instantly from updated iscoretype
+      await loadUnits();
+    });
+
+    row.appendChild(info);
+    row.appendChild(label);
+    container.appendChild(row);
   });
 }

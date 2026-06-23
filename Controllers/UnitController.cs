@@ -24,15 +24,17 @@ public class UnitController : ControllerBase
 
     private static string EscapeIdentifier(string value) => value.Replace("`", "``");
 
-    // Gets all categories from type_peri
-    // FIX: added MySqlTransaction? tx parameter so it can safely be called
-    //      inside an active transaction without the "not the connection's
-    //      active transaction" error.
+    // Gets all ACTIVE categories from type_peri (iscoretype = 1 only).
+    // These are the categories that appear as columns on the Unit page
+    // and in the Register panel. iscoretype = 0 categories are inventory-only.
     private async Task<List<(string type, string displayName)>> GetCategoriesAsync(
         MySqlConnection conn, MySqlTransaction? tx = null)
     {
         var categories = new List<(string type, string displayName)>();
-        var sql = "SELECT type, COALESCE(display_name, type) FROM type_peri WHERE type IS NOT NULL ORDER BY id";
+        var sql = @"SELECT type, COALESCE(display_name, type)
+                    FROM type_peri
+                    WHERE type IS NOT NULL AND iscoretype = 1
+                    ORDER BY id";
         using var cmd = tx != null
             ? new MySqlCommand(sql, conn, tx)
             : new MySqlCommand(sql, conn);
@@ -582,6 +584,7 @@ public class UnitController : ControllerBase
 
     // ── POST /api/unit/register ───────────────────────────────────────────────
     // Creates a new unit row. No items assigned yet — use assignitem after.
+    // Accepts either existing BuildingId/RoomId or NewBuilding/NewRoom strings.
     [HttpPost("register")]
     public async Task<IActionResult> RegisterUnit([FromBody] RegisterUnitDto dto)
     {
@@ -591,41 +594,92 @@ public class UnitController : ControllerBase
 
         try
         {
-            // Resolve or create loc
-            int? locId = null;
-            if (dto.BuildingId.HasValue && dto.RoomId.HasValue)
+            // ── Resolve building ──────────────────────────────────────────────
+            int? buildingId = dto.BuildingId;
+
+            if (!buildingId.HasValue && !string.IsNullOrWhiteSpace(dto.NewBuilding))
             {
-                using var locCmd = new MySqlCommand(@"
-                    SELECT id FROM loc
-                    WHERE buildingid = @bid AND roomid = @rid LIMIT 1",
+                // Check if it already exists
+                using var existCheck = new MySqlCommand(
+                    "SELECT id FROM building WHERE LOWER(name) = LOWER(@name) LIMIT 1",
                     conn, tx);
-                locCmd.Parameters.AddWithValue("@bid", dto.BuildingId.Value);
-                locCmd.Parameters.AddWithValue("@rid", dto.RoomId.Value);
-                var existing = await locCmd.ExecuteScalarAsync();
+                existCheck.Parameters.AddWithValue("@name", dto.NewBuilding.Trim());
+                var existing = await existCheck.ExecuteScalarAsync();
 
                 if (existing != null)
                 {
-                    locId = Convert.ToInt32(existing);
+                    buildingId = Convert.ToInt32(existing);
                 }
                 else
                 {
-                    using var insertLoc = new MySqlCommand(@"
-                        INSERT INTO loc (buildingid, roomid) VALUES (@bid, @rid)",
+                    using var insertBuilding = new MySqlCommand(
+                        "INSERT INTO building (name) VALUES (@name)", conn, tx);
+                    insertBuilding.Parameters.AddWithValue("@name", dto.NewBuilding.Trim());
+                    await insertBuilding.ExecuteNonQueryAsync();
+                    buildingId = (int)insertBuilding.LastInsertedId;
+                }
+            }
+
+            // ── Resolve room ──────────────────────────────────────────────────
+            int? roomId = dto.RoomId;
+
+            if (!roomId.HasValue && !string.IsNullOrWhiteSpace(dto.NewRoom))
+            {
+                using var existCheck = new MySqlCommand(
+                    "SELECT id FROM room WHERE LOWER(name) = LOWER(@name) LIMIT 1",
+                    conn, tx);
+                existCheck.Parameters.AddWithValue("@name", dto.NewRoom.Trim());
+                var existing = await existCheck.ExecuteScalarAsync();
+
+                if (existing != null)
+                {
+                    roomId = Convert.ToInt32(existing);
+                }
+                else
+                {
+                    using var insertRoom = new MySqlCommand(
+                        "INSERT INTO room (name) VALUES (@name)", conn, tx);
+                    insertRoom.Parameters.AddWithValue("@name", dto.NewRoom.Trim());
+                    await insertRoom.ExecuteNonQueryAsync();
+                    roomId = (int)insertRoom.LastInsertedId;
+                }
+            }
+
+            // ── Resolve or create loc ─────────────────────────────────────────
+            int? locId = null;
+            if (buildingId.HasValue && roomId.HasValue)
+            {
+                using var locCmd = new MySqlCommand(
+                    "SELECT id FROM loc WHERE buildingid = @bid AND roomid = @rid LIMIT 1",
+                    conn, tx);
+                locCmd.Parameters.AddWithValue("@bid", buildingId.Value);
+                locCmd.Parameters.AddWithValue("@rid", roomId.Value);
+                var existingLoc = await locCmd.ExecuteScalarAsync();
+
+                if (existingLoc != null)
+                {
+                    locId = Convert.ToInt32(existingLoc);
+                }
+                else
+                {
+                    using var insertLoc = new MySqlCommand(
+                        "INSERT INTO loc (buildingid, roomid) VALUES (@bid, @rid)",
                         conn, tx);
-                    insertLoc.Parameters.AddWithValue("@bid", dto.BuildingId.Value);
-                    insertLoc.Parameters.AddWithValue("@rid", dto.RoomId.Value);
+                    insertLoc.Parameters.AddWithValue("@bid", buildingId.Value);
+                    insertLoc.Parameters.AddWithValue("@rid", roomId.Value);
                     await insertLoc.ExecuteNonQueryAsync();
                     locId = (int)insertLoc.LastInsertedId;
                 }
             }
 
-            // Insert unit (status_id = 2 = Inactive by default)
-            using var insertUnit = new MySqlCommand(@"
-                INSERT INTO units (tag, status_id, locid)
-                VALUES (@tag, 2, @locid)",
+            // ── Insert unit (Inactive by default) ─────────────────────────────
+            using var insertUnit = new MySqlCommand(
+                "INSERT INTO units (tag, status_id, locid) VALUES (@tag, 2, @locid)",
                 conn, tx);
-            insertUnit.Parameters.AddWithValue("@tag",   string.IsNullOrWhiteSpace(dto.Tag) ? DBNull.Value : dto.Tag);
-            insertUnit.Parameters.AddWithValue("@locid", locId.HasValue ? locId.Value : DBNull.Value);
+            insertUnit.Parameters.AddWithValue("@tag",
+                string.IsNullOrWhiteSpace(dto.Tag) ? DBNull.Value : dto.Tag.Trim());
+            insertUnit.Parameters.AddWithValue("@locid",
+                locId.HasValue ? locId.Value : DBNull.Value);
             await insertUnit.ExecuteNonQueryAsync();
 
             var newUnitId = (int)insertUnit.LastInsertedId;
@@ -639,6 +693,64 @@ public class UnitController : ControllerBase
             return StatusCode(500, ex.Message);
         }
     }
+
+
+    // ── GET /api/unit/categories ──────────────────────────────────────────────
+    // Returns ALL type_peri entries with their iscoretype flag.
+    // Used by the Manage Categories panel to show all available types.
+    [HttpGet("categories")]
+    public async Task<IActionResult> GetAllCategories()
+    {
+        using var conn = new MySqlConnection(_connStr);
+        await conn.OpenAsync();
+ 
+        var categories = new List<object>();
+        using var cmd = new MySqlCommand(
+            "SELECT id, type, COALESCE(display_name, type) AS display_name, iscoretype FROM type_peri WHERE type IS NOT NULL ORDER BY display_name",
+            conn);
+        using var reader = await cmd.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            categories.Add(new
+            {
+                id          = reader.GetInt32(0),
+                type        = reader.GetString(1),
+                displayName = reader.GetString(2),
+                isCoreType  = reader.GetInt32(3) == 1,
+            });
+        }
+ 
+        return Ok(categories);
+    }
+ 
+    // ── POST /api/unit/togglecategory ─────────────────────────────────────────
+    // Toggles a category's membership in the Unit page.
+    // iscoretype = 1 → shows as a column on units, included in register panel
+    // iscoretype = 0 → hidden from units, still exists in inventory
+    // No data is deleted — mapping rows and items are preserved either way.
+    [HttpPost("togglecategory")]
+    public async Task<IActionResult> ToggleCategory([FromBody] ToggleCategoryDto dto)
+    {
+        using var conn = new MySqlConnection(_connStr);
+        await conn.OpenAsync();
+ 
+        // Validate type exists
+        using var typeCheck = new MySqlCommand(
+            "SELECT COUNT(*) FROM type_peri WHERE type = @type", conn);
+        typeCheck.Parameters.AddWithValue("@type", dto.Type);
+        if (Convert.ToInt32(await typeCheck.ExecuteScalarAsync()) == 0)
+            return BadRequest("Unknown type");
+ 
+        // Update iscoretype flag only — no table changes, no data changes
+        using var updateCmd = new MySqlCommand(
+            "UPDATE type_peri SET iscoretype = @val WHERE type = @type", conn);
+        updateCmd.Parameters.AddWithValue("@val",  dto.IsCore ? 1 : 0);
+        updateCmd.Parameters.AddWithValue("@type", dto.Type);
+        await updateCmd.ExecuteNonQueryAsync();
+ 
+        return Ok(new { type = dto.Type, isCoreType = dto.IsCore });
+    }
+
 }
 
 // ── DTOs ──────────────────────────────────────────────────────────────────────
@@ -687,7 +799,16 @@ public class UpdateLocationDto
 
 public class RegisterUnitDto
 {
-    public string? Tag        { get; set; }
-    public int?    BuildingId { get; set; }
-    public int?    RoomId     { get; set; }
+    public string? Tag         { get; set; }
+    public int?    BuildingId  { get; set; }
+    public string? NewBuilding { get; set; }
+    public int?    RoomId      { get; set; }
+    public string? NewRoom     { get; set; }
+}
+
+
+public class ToggleCategoryDto
+{
+    public string Type   { get; set; } = "";
+    public bool   IsCore { get; set; }
 }
