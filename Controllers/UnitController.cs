@@ -25,12 +25,17 @@ public class UnitController : ControllerBase
     private static string EscapeIdentifier(string value) => value.Replace("`", "``");
 
     // Gets all categories from type_peri
-    private async Task<List<(string type, string displayName)>> GetCategoriesAsync(MySqlConnection conn)
+    // FIX: added MySqlTransaction? tx parameter so it can safely be called
+    //      inside an active transaction without the "not the connection's
+    //      active transaction" error.
+    private async Task<List<(string type, string displayName)>> GetCategoriesAsync(
+        MySqlConnection conn, MySqlTransaction? tx = null)
     {
         var categories = new List<(string type, string displayName)>();
-        using var cmd = new MySqlCommand(
-            "SELECT type, COALESCE(display_name, type) FROM type_peri WHERE type IS NOT NULL ORDER BY id",
-            conn);
+        var sql = "SELECT type, COALESCE(display_name, type) FROM type_peri WHERE type IS NOT NULL ORDER BY id";
+        using var cmd = tx != null
+            ? new MySqlCommand(sql, conn, tx)
+            : new MySqlCommand(sql, conn);
         using var reader = await cmd.ExecuteReaderAsync();
         while (await reader.ReadAsync())
             categories.Add((reader.GetString(0), reader.GetString(1)));
@@ -420,11 +425,11 @@ public class UnitController : ControllerBase
 
         try
         {
-            var categories = await GetCategoriesAsync(conn);
+            // FIX: pass tx so GetCategoriesAsync uses the active transaction
+            var categories = await GetCategoriesAsync(conn, tx);
 
             foreach (var (type, _) in categories)
             {
-                // FIX: pass tx so GetSlotValue uses the active transaction
                 var slotVal = await GetSlotValue(conn, id, type, tx);
                 if (!slotVal.HasValue) continue;
 
