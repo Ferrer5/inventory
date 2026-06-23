@@ -45,15 +45,12 @@ public class UnitController : ControllerBase
     }
 
     // Gets the slot column name on units for a given category type
-    // Convention: units.{type}_id  (e.g. monitor → monitor_id)
     private static string SlotColumn(string type) => $"{type}_id";
 
     // Gets the mapping table name for a given category type
-    // Convention: u{type}  (e.g. monitor → umonitor)
     private static string MappingTable(string type) => $"u{type}";
 
     // Gets all items assigned to a unit slot via the mapping table
-    // Returns list of { mappingId, itemId, tag, status }
     private async Task<List<(int mappingId, int itemId, string tag, string status)>> GetMappedItems(
         MySqlConnection conn,
         string type,
@@ -105,9 +102,6 @@ public class UnitController : ControllerBase
     }
 
     // Gets the slot value (units.{type}_id) for a given unit
-    // FIX: added MySqlTransaction? tx parameter so commands inside a transaction
-    //      use the connection's active transaction and avoid the
-    //      "not the connection's active transaction" error.
     private async Task<int?> GetSlotValue(MySqlConnection conn, int unitId, string type,
         MySqlTransaction? tx = null)
     {
@@ -143,11 +137,7 @@ public class UnitController : ControllerBase
         using var conn = new MySqlConnection(_connStr);
         await conn.OpenAsync();
 
-        // 1. Load all categories
         var categories = await GetCategoriesAsync(conn);
-
-        // 2. Load all units with location and status
-        var units = new List<dynamic>();
 
         using var unitCmd = new MySqlCommand(@"
             SELECT u.id, u.tag, u.status_id,
@@ -178,12 +168,10 @@ public class UnitController : ControllerBase
             }
         }
 
-        // 3. For each unit, load slot values then mapped items per category
         var result = new List<object>();
 
         foreach (var u in unitRows)
         {
-            // Load all slot column values for this unit in one query
             var slotCols = categories.Select(c => $"`{EscapeIdentifier(SlotColumn(c.type))}`");
             var slotSql  = $"SELECT {string.Join(", ", slotCols)} FROM units WHERE id = @id";
 
@@ -204,7 +192,6 @@ public class UnitController : ControllerBase
                 }
             }
 
-            // Load items per category
             var categoryItems = new Dictionary<string, List<object>>();
             foreach (var (type, displayName) in categories)
             {
@@ -234,13 +221,11 @@ public class UnitController : ControllerBase
                 room       = u.room,
                 building   = u.building,
                 locid      = u.locid,
-                slotValues,         // { "monitor": 5, "keyboard": null, ... }
-                categories = categoryItems, // { "monitor": [{mappingId,itemId,tag,status}], ... }
+                slotValues,
+                categories = categoryItems,
             });
         }
 
-        // 4. Return category metadata alongside units so the frontend
-        //    can build columns dynamically without a second request
         return Ok(new
         {
             categoryMeta = categories.Select(c => new { type = c.type, displayName = c.displayName }),
@@ -249,9 +234,6 @@ public class UnitController : ControllerBase
     }
 
     // ── POST /api/unit/assignitem ─────────────────────────────────────────────
-    // Assigns a new item to a unit category slot.
-    // If slot is empty, allocates a new slot value (uses itemId as slot key).
-    // Inserts a row into u{type} mapping table. Sets item active.
     [HttpPost("assignitem")]
     public async Task<IActionResult> AssignItem([FromBody] AssignDto dto)
     {
@@ -263,24 +245,20 @@ public class UnitController : ControllerBase
 
         try
         {
-            // Validate type exists
             using var typeCheck = new MySqlCommand(
                 "SELECT COUNT(*) FROM type_peri WHERE type = @type", conn, tx);
             typeCheck.Parameters.AddWithValue("@type", type);
             if (Convert.ToInt32(await typeCheck.ExecuteScalarAsync()) == 0)
                 return BadRequest("Unknown category type");
 
-            // FIX: pass tx so GetSlotValue uses the active transaction
             var slotVal = await GetSlotValue(conn, dto.UnitId, type, tx);
 
-            // If no slot yet, use itemId as the slot value (first item defines the slot)
             if (!slotVal.HasValue)
             {
                 await SetSlotValue(conn, dto.UnitId, type, dto.ItemId, tx);
                 slotVal = dto.ItemId;
             }
 
-            // Insert into mapping table
             var mappingTable = EscapeIdentifier(MappingTable(type));
             using var insertCmd = new MySqlCommand(
                 $"INSERT INTO `{mappingTable}` (record_id, item_id) VALUES (@recordId, @itemId)",
@@ -289,7 +267,6 @@ public class UnitController : ControllerBase
             insertCmd.Parameters.AddWithValue("@itemId", dto.ItemId);
             await insertCmd.ExecuteNonQueryAsync();
 
-            // Set item active (status_id = 1)
             await SetItemStatusRaw(conn, type, dto.ItemId, 1, tx);
 
             await tx.CommitAsync();
@@ -303,9 +280,6 @@ public class UnitController : ControllerBase
     }
 
     // ── POST /api/unit/pullout ────────────────────────────────────────────────
-    // Removes one item from a unit category slot.
-    // Deletes the mapping row. Sets item inactive.
-    // If it was the last item in the slot, clears the slot column too.
     [HttpPost("pullout")]
     public async Task<IActionResult> PullOut([FromBody] PullOutDto dto)
     {
@@ -317,14 +291,12 @@ public class UnitController : ControllerBase
 
         try
         {
-            // FIX: pass tx so GetSlotValue uses the active transaction
             var slotVal = await GetSlotValue(conn, dto.UnitId, type, tx);
             if (!slotVal.HasValue)
                 return BadRequest("No slot assigned for this category");
 
             var mappingTable = EscapeIdentifier(MappingTable(type));
 
-            // Delete the specific mapping row
             using var deleteCmd = new MySqlCommand(
                 $"DELETE FROM `{mappingTable}` WHERE record_id = @recordId AND item_id = @itemId",
                 conn, tx);
@@ -332,17 +304,14 @@ public class UnitController : ControllerBase
             deleteCmd.Parameters.AddWithValue("@itemId", dto.ItemId);
             await deleteCmd.ExecuteNonQueryAsync();
 
-            // Set item inactive (status_id = 2)
             await SetItemStatusRaw(conn, type, dto.ItemId, 2, tx);
 
-            // Check if any items remain in this slot
             using var countCmd = new MySqlCommand(
                 $"SELECT COUNT(*) FROM `{mappingTable}` WHERE record_id = @recordId",
                 conn, tx);
             countCmd.Parameters.AddWithValue("@recordId", slotVal.Value);
             var remaining = Convert.ToInt32(await countCmd.ExecuteScalarAsync());
 
-            // If slot is now empty, clear the slot column on units
             if (remaining == 0)
                 await SetSlotValue(conn, dto.UnitId, type, null, tx);
 
@@ -357,8 +326,6 @@ public class UnitController : ControllerBase
     }
 
     // ── POST /api/unit/replaceitem ────────────────────────────────────────────
-    // Swaps one item for another within the same slot.
-    // Old item → inactive, new item → active. Mapping row updated.
     [HttpPost("replaceitem")]
     public async Task<IActionResult> ReplaceItem([FromBody] ReplaceDto dto)
     {
@@ -370,7 +337,6 @@ public class UnitController : ControllerBase
 
         try
         {
-            // FIX: pass tx so GetSlotValue uses the active transaction
             var slotVal = await GetSlotValue(conn, dto.UnitId, type, tx);
             if (!slotVal.HasValue)
                 return BadRequest("No slot assigned for this category");
@@ -379,7 +345,6 @@ public class UnitController : ControllerBase
 
             if (dto.OldItemId.HasValue)
             {
-                // Remove old mapping row
                 using var deleteCmd = new MySqlCommand(
                     $"DELETE FROM `{mappingTable}` WHERE record_id = @recordId AND item_id = @itemId",
                     conn, tx);
@@ -387,11 +352,9 @@ public class UnitController : ControllerBase
                 deleteCmd.Parameters.AddWithValue("@itemId", dto.OldItemId.Value);
                 await deleteCmd.ExecuteNonQueryAsync();
 
-                // Set old item inactive
                 await SetItemStatusRaw(conn, type, dto.OldItemId.Value, 2, tx);
             }
 
-            // Insert new mapping row
             using var insertCmd = new MySqlCommand(
                 $"INSERT INTO `{mappingTable}` (record_id, item_id) VALUES (@recordId, @itemId)",
                 conn, tx);
@@ -399,7 +362,6 @@ public class UnitController : ControllerBase
             insertCmd.Parameters.AddWithValue("@itemId", dto.NewItemId);
             await insertCmd.ExecuteNonQueryAsync();
 
-            // Set new item active
             await SetItemStatusRaw(conn, type, dto.NewItemId, 1, tx);
 
             await tx.CommitAsync();
@@ -413,11 +375,6 @@ public class UnitController : ControllerBase
     }
 
     // ── DELETE /api/unit/delete/{id} ──────────────────────────────────────────
-    // Deletes a unit. For every category slot that has items:
-    //   - sets all mapped items inactive
-    //   - deletes all mapping rows
-    //   - clears the slot column
-    // Then removes the unit and its loc if applicable.
     [HttpDelete("delete/{id}")]
     public async Task<IActionResult> DeleteUnit(int id)
     {
@@ -427,7 +384,6 @@ public class UnitController : ControllerBase
 
         try
         {
-            // FIX: pass tx so GetCategoriesAsync uses the active transaction
             var categories = await GetCategoriesAsync(conn, tx);
 
             foreach (var (type, _) in categories)
@@ -437,7 +393,6 @@ public class UnitController : ControllerBase
 
                 var mappingTable = EscapeIdentifier(MappingTable(type));
 
-                // Get all items in this slot
                 using var itemsCmd = new MySqlCommand(
                     $"SELECT item_id FROM `{mappingTable}` WHERE record_id = @recordId",
                     conn, tx);
@@ -448,11 +403,9 @@ public class UnitController : ControllerBase
                     while (await reader.ReadAsync())
                         itemIds.Add(reader.GetInt32(0));
 
-                // Set each item inactive
                 foreach (var itemId in itemIds)
                     await SetItemStatusRaw(conn, type, itemId, 2, tx);
 
-                // Delete all mapping rows for this slot
                 using var deleteCmd = new MySqlCommand(
                     $"DELETE FROM `{mappingTable}` WHERE record_id = @recordId",
                     conn, tx);
@@ -460,7 +413,6 @@ public class UnitController : ControllerBase
                 await deleteCmd.ExecuteNonQueryAsync();
             }
 
-            // Get locid before deleting unit
             using var locCmd = new MySqlCommand(
                 "SELECT locid FROM units WHERE id = @id", conn, tx);
             locCmd.Parameters.AddWithValue("@id", id);
@@ -468,17 +420,13 @@ public class UnitController : ControllerBase
             int? locId = (locIdVal == null || locIdVal == DBNull.Value)
                 ? null : Convert.ToInt32(locIdVal);
 
-            // Delete the unit
             using var deleteUnit = new MySqlCommand(
                 "DELETE FROM units WHERE id = @id", conn, tx);
             deleteUnit.Parameters.AddWithValue("@id", id);
             await deleteUnit.ExecuteNonQueryAsync();
 
-            // Clean up loc if it exists
             if (locId.HasValue)
             {
-                // Clear any sysunit rows referencing this loc first,
-                // otherwise fk_sysunit_loc FK constraint blocks the DELETE.
                 using var clearSysUnit = new MySqlCommand(
                     "UPDATE sysunit SET locid = NULL WHERE locid = @locId", conn, tx);
                 clearSysUnit.Parameters.AddWithValue("@locId", locId.Value);
@@ -583,8 +531,8 @@ public class UnitController : ControllerBase
     }
 
     // ── POST /api/unit/register ───────────────────────────────────────────────
-    // Creates a new unit row. No items assigned yet — use assignitem after.
-    // Accepts either existing BuildingId/RoomId or NewBuilding/NewRoom strings.
+    // Creates a new unit row. Tag auto-fills to zero-padded id if not provided.
+    // No items assigned yet — use assignitem after.
     [HttpPost("register")]
     public async Task<IActionResult> RegisterUnit([FromBody] RegisterUnitDto dto)
     {
@@ -599,7 +547,6 @@ public class UnitController : ControllerBase
 
             if (!buildingId.HasValue && !string.IsNullOrWhiteSpace(dto.NewBuilding))
             {
-                // Check if it already exists
                 using var existCheck = new MySqlCommand(
                     "SELECT id FROM building WHERE LOWER(name) = LOWER(@name) LIMIT 1",
                     conn, tx);
@@ -607,9 +554,7 @@ public class UnitController : ControllerBase
                 var existing = await existCheck.ExecuteScalarAsync();
 
                 if (existing != null)
-                {
                     buildingId = Convert.ToInt32(existing);
-                }
                 else
                 {
                     using var insertBuilding = new MySqlCommand(
@@ -632,9 +577,7 @@ public class UnitController : ControllerBase
                 var existing = await existCheck.ExecuteScalarAsync();
 
                 if (existing != null)
-                {
                     roomId = Convert.ToInt32(existing);
-                }
                 else
                 {
                     using var insertRoom = new MySqlCommand(
@@ -657,9 +600,7 @@ public class UnitController : ControllerBase
                 var existingLoc = await locCmd.ExecuteScalarAsync();
 
                 if (existingLoc != null)
-                {
                     locId = Convert.ToInt32(existingLoc);
-                }
                 else
                 {
                     using var insertLoc = new MySqlCommand(
@@ -672,7 +613,7 @@ public class UnitController : ControllerBase
                 }
             }
 
-            // ── Insert unit (Inactive by default) ─────────────────────────────
+            // ── Insert unit (tag = null first, fill after we have the id) ─────
             using var insertUnit = new MySqlCommand(
                 "INSERT INTO units (tag, status_id, locid) VALUES (@tag, 2, @locid)",
                 conn, tx);
@@ -684,6 +625,17 @@ public class UnitController : ControllerBase
 
             var newUnitId = (int)insertUnit.LastInsertedId;
 
+            // ── Auto-fill tag with zero-padded id if no tag was provided ──────
+            if (string.IsNullOrWhiteSpace(dto.Tag))
+            {
+                var autoTag = newUnitId.ToString("D3"); // e.g. 1 → "001"
+                using var updateTag = new MySqlCommand(
+                    "UPDATE units SET tag = @tag WHERE id = @id", conn, tx);
+                updateTag.Parameters.AddWithValue("@tag", autoTag);
+                updateTag.Parameters.AddWithValue("@id",  newUnitId);
+                await updateTag.ExecuteNonQueryAsync();
+            }
+
             await tx.CommitAsync();
             return Ok(new { unitId = newUnitId });
         }
@@ -694,7 +646,6 @@ public class UnitController : ControllerBase
         }
     }
 
-
     // ── GET /api/unit/categories ──────────────────────────────────────────────
     // Returns ALL type_peri entries with their iscoretype flag.
     // Used by the Manage Categories panel to show all available types.
@@ -703,7 +654,7 @@ public class UnitController : ControllerBase
     {
         using var conn = new MySqlConnection(_connStr);
         await conn.OpenAsync();
- 
+
         var categories = new List<object>();
         using var cmd = new MySqlCommand(
             "SELECT id, type, COALESCE(display_name, type) AS display_name, iscoretype FROM type_peri WHERE type IS NOT NULL ORDER BY display_name",
@@ -719,38 +670,70 @@ public class UnitController : ControllerBase
                 isCoreType  = reader.GetInt32(3) == 1,
             });
         }
- 
+
         return Ok(categories);
     }
- 
+
     // ── POST /api/unit/togglecategory ─────────────────────────────────────────
     // Toggles a category's membership in the Unit page.
-    // iscoretype = 1 → shows as a column on units, included in register panel
-    // iscoretype = 0 → hidden from units, still exists in inventory
-    // No data is deleted — mapping rows and items are preserved either way.
+    // When turning OFF (isCore = false):
+    //   - Sets all items assigned via u{type} back to inactive (status_id = 2)
+    //   - Does NOT drop tables or delete mapping rows — data is preserved
+    // When turning ON (isCore = true):
+    //   - Just flips the flag — existing mapping data shows up again immediately
     [HttpPost("togglecategory")]
     public async Task<IActionResult> ToggleCategory([FromBody] ToggleCategoryDto dto)
     {
         using var conn = new MySqlConnection(_connStr);
         await conn.OpenAsync();
- 
-        // Validate type exists
-        using var typeCheck = new MySqlCommand(
-            "SELECT COUNT(*) FROM type_peri WHERE type = @type", conn);
-        typeCheck.Parameters.AddWithValue("@type", dto.Type);
-        if (Convert.ToInt32(await typeCheck.ExecuteScalarAsync()) == 0)
-            return BadRequest("Unknown type");
- 
-        // Update iscoretype flag only — no table changes, no data changes
-        using var updateCmd = new MySqlCommand(
-            "UPDATE type_peri SET iscoretype = @val WHERE type = @type", conn);
-        updateCmd.Parameters.AddWithValue("@val",  dto.IsCore ? 1 : 0);
-        updateCmd.Parameters.AddWithValue("@type", dto.Type);
-        await updateCmd.ExecuteNonQueryAsync();
- 
-        return Ok(new { type = dto.Type, isCoreType = dto.IsCore });
-    }
+        using var tx = await conn.BeginTransactionAsync();
 
+        try
+        {
+            // Validate type exists
+            using var typeCheck = new MySqlCommand(
+                "SELECT COUNT(*) FROM type_peri WHERE type = @type", conn, tx);
+            typeCheck.Parameters.AddWithValue("@type", dto.Type);
+            if (Convert.ToInt32(await typeCheck.ExecuteScalarAsync()) == 0)
+                return BadRequest("Unknown type");
+
+            // If turning OFF — revert all assigned items back to inactive
+            if (!dto.IsCore)
+            {
+                var mappingTable = EscapeIdentifier(MappingTable(dto.Type));
+
+                var itemIds = new List<int>();
+                try
+                {
+                    using var itemsCmd = new MySqlCommand(
+                        $"SELECT DISTINCT item_id FROM `{mappingTable}`",
+                        conn, tx);
+                    using var reader = await itemsCmd.ExecuteReaderAsync();
+                    while (await reader.ReadAsync())
+                        itemIds.Add(reader.GetInt32(0));
+                }
+                catch { /* mapping table may not exist — safe to skip */ }
+
+                foreach (var itemId in itemIds)
+                    await SetItemStatusRaw(conn, dto.Type, itemId, 2, tx);
+            }
+
+            // Flip the flag
+            using var updateCmd = new MySqlCommand(
+                "UPDATE type_peri SET iscoretype = @val WHERE type = @type", conn, tx);
+            updateCmd.Parameters.AddWithValue("@val",  dto.IsCore ? 1 : 0);
+            updateCmd.Parameters.AddWithValue("@type", dto.Type);
+            await updateCmd.ExecuteNonQueryAsync();
+
+            await tx.CommitAsync();
+            return Ok(new { type = dto.Type, isCoreType = dto.IsCore });
+        }
+        catch (Exception ex)
+        {
+            await tx.RollbackAsync();
+            return StatusCode(500, ex.Message);
+        }
+    }
 }
 
 // ── DTOs ──────────────────────────────────────────────────────────────────────
@@ -805,7 +788,6 @@ public class RegisterUnitDto
     public int?    RoomId      { get; set; }
     public string? NewRoom     { get; set; }
 }
-
 
 public class ToggleCategoryDto
 {
