@@ -43,31 +43,25 @@ public class EditDeleteController : ControllerBase
 
     // ─────────────────────────────
     // CHECK CORE TYPE
+    // Reads iscoretype directly from type_peri.
+    // iscoretype = 1 → core (not deletable)
+    // iscoretype = 0 → dynamic (deletable)
+    // "units" is always core (not in type_peri)
     // ─────────────────────────────
     private async Task<bool> IsCoreType(string typeName, MySqlConnection conn)
     {
-        // units = PC-Set (parent table), sysunit = Units (referenced by units.sysunit_id)
-        var coreTypes = new[] { "units", "sysunit" };
-
-        if (coreTypes.Any(c => typeName.Equals(c, StringComparison.OrdinalIgnoreCase)))
+        if (typeName.Equals("units", StringComparison.OrdinalIgnoreCase))
             return true;
 
-        var candidates = typeName.Length > 1
-            ? new[] { $"{typeName}_id", $"{typeName[..^1]}_id" }
-            : new[] { $"{typeName}_id" };
+        using var cmd = new MySqlCommand(
+            "SELECT iscoretype FROM type_peri WHERE LOWER(type) = LOWER(@type) LIMIT 1",
+            conn);
+        cmd.Parameters.AddWithValue("@type", typeName);
 
-        var inList = string.Join(",",
-            candidates.Select(c => $"'{c.Replace("'", "''")}'"));
+        var result = await cmd.ExecuteScalarAsync();
+        if (result == null || result == DBNull.Value) return false;
 
-        using var cmd = new MySqlCommand($@"
-            SELECT COUNT(*) 
-            FROM INFORMATION_SCHEMA.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE()
-            AND TABLE_NAME = 'units'
-            AND COLUMN_NAME IN ({inList})
-        ", conn);
-
-        return Convert.ToInt32(await cmd.ExecuteScalarAsync()) > 0;
+        return Convert.ToInt32(result) == 1;
     }
 
     // ─────────────────────────────
@@ -96,13 +90,8 @@ public class EditDeleteController : ControllerBase
                   WHERE LOWER(type) = LOWER(@type)",
                 conn);
 
-            updateTypePeri.Parameters.AddWithValue(
-                "@display",
-                dto.DisplayName.Trim());
-
-            updateTypePeri.Parameters.AddWithValue(
-                "@type",
-                item.Name ?? "");
+            updateTypePeri.Parameters.AddWithValue("@display", dto.DisplayName.Trim());
+            updateTypePeri.Parameters.AddWithValue("@type", item.Name ?? "");
 
             await updateTypePeri.ExecuteNonQueryAsync();
         }
@@ -110,27 +99,20 @@ public class EditDeleteController : ControllerBase
         if (dto.Pic != null && dto.Pic.Length > 0)
         {
             using var ms = new MemoryStream();
-
             await dto.Pic.CopyToAsync(ms);
-
             item.Pic = ms.ToArray();
         }
 
         await _context.SaveChangesAsync();
 
-        await LogActivity(
-            "UPDATE",
-            $"Borrowlist type '{item.Name}' was updated"
-        );
+        await LogActivity("UPDATE", $"Borrowlist type '{item.Name}' was updated");
 
-        return Ok(new
-        {
-            message = "Updated successfully."
-        });
+        return Ok(new { message = "Updated successfully." });
     }
 
     // ─────────────────────────────
     // DELETE
+    // Also drops the u{type} mapping table and removes units.{type}_id slot column
     // ─────────────────────────────
     [HttpDelete("{id}/delete")]
     public async Task<IActionResult> Delete(int id)
@@ -149,41 +131,47 @@ public class EditDeleteController : ControllerBase
         if (await IsCoreType(typeName, conn))
             return BadRequest("Core types cannot be deleted.");
 
-        // DROP TABLE
+        var safeType    = typeName.Replace("`", "``");
+        var safeMapping = $"u{safeType}";
+        var safeSlotCol = $"{safeType}_id";
+
+        // DROP mapping table u{type}
         await new MySqlCommand(
-            $"DROP TABLE IF EXISTS `{typeName.Replace("`", "``")}`",
-            conn)
+            $"DROP TABLE IF EXISTS `{safeMapping}`", conn)
             .ExecuteNonQueryAsync();
+
+        // DROP item table
+        await new MySqlCommand(
+            $"DROP TABLE IF EXISTS `{safeType}`", conn)
+            .ExecuteNonQueryAsync();
+
+        // DROP slot column from units (safe if not exists)
+        try
+        {
+            await new MySqlCommand(
+                $"ALTER TABLE units DROP COLUMN IF EXISTS `{safeSlotCol}`", conn)
+                .ExecuteNonQueryAsync();
+        }
+        catch { /* ignore if column doesn't exist */ }
 
         // DELETE FROM type_peri
         var delTypePeri = new MySqlCommand(
-            @"DELETE FROM type_peri 
-              WHERE LOWER(type) = LOWER(@type)",
-            conn);
-
+            "DELETE FROM type_peri WHERE LOWER(type) = LOWER(@type)", conn);
         delTypePeri.Parameters.AddWithValue("@type", typeName);
-
         await delTypePeri.ExecuteNonQueryAsync();
 
         // DELETE FROM borrowlist
         _context.Borrowlists.Remove(item);
-
         await _context.SaveChangesAsync();
 
-        await LogActivity(
-            "DELETE",
-            $"Borrowlist type '{typeName}' was deleted"
-        );
+        await LogActivity("DELETE", $"Borrowlist type '{typeName}' and its mapping table deleted");
 
-        return Ok(new
-        {
-            message = $"Type '{typeName}' deleted successfully."
-        });
+        return Ok(new { message = $"Type '{typeName}' deleted successfully." });
     }
 }
 
 public class EditBorrowlistDto
 {
-    public string? DisplayName { get; set; }
-    public IFormFile? Pic { get; set; }
+    public string?    DisplayName { get; set; }
+    public IFormFile? Pic         { get; set; }
 }

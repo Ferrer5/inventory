@@ -2,7 +2,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using inventoryweb.Data;
 using inventoryweb.Models;
-using Monitor = inventoryweb.Models.Monitor;
+using MySqlConnector;
+using Microsoft.Extensions.Configuration;
 
 namespace inventoryweb.Controllers;
 
@@ -11,313 +12,471 @@ namespace inventoryweb.Controllers;
 public class UnitController : ControllerBase
 {
     private readonly AppDbContext _context;
+    private readonly string? _connStr;
 
-    public UnitController(AppDbContext context)
+    public UnitController(AppDbContext context, IConfiguration configuration)
     {
         _context = context;
+        _connStr = configuration.GetConnectionString("DefaultConnection");
     }
 
-    // ── List ─────────────────────────────────────────────────────────────────
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private static string EscapeIdentifier(string value) => value.Replace("`", "``");
+
+    // Gets all categories from type_peri
+    private async Task<List<(string type, string displayName)>> GetCategoriesAsync(MySqlConnection conn)
+    {
+        var categories = new List<(string type, string displayName)>();
+        using var cmd = new MySqlCommand(
+            "SELECT type, COALESCE(display_name, type) FROM type_peri WHERE type IS NOT NULL ORDER BY id",
+            conn);
+        using var reader = await cmd.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+            categories.Add((reader.GetString(0), reader.GetString(1)));
+        return categories;
+    }
+
+    // Gets the slot column name on units for a given category type
+    // Convention: units.{type}_id  (e.g. monitor → monitor_id)
+    private static string SlotColumn(string type) => $"{type}_id";
+
+    // Gets the mapping table name for a given category type
+    // Convention: u{type}  (e.g. monitor → umonitor)
+    private static string MappingTable(string type) => $"u{type}";
+
+    // Gets all items assigned to a unit slot via the mapping table
+    // Returns list of { mappingId, itemId, tag, status }
+    private async Task<List<(int mappingId, int itemId, string tag, string status)>> GetMappedItems(
+        MySqlConnection conn,
+        string type,
+        int slotValue)
+    {
+        var result = new List<(int, int, string, string)>();
+        var mappingTable = MappingTable(type);
+        var itemTable    = EscapeIdentifier(type);
+
+        var sql = $@"
+            SELECT m.id, m.item_id, i.tag, COALESCE(s.status, '') AS status
+            FROM `{EscapeIdentifier(mappingTable)}` m
+            JOIN `{itemTable}` i ON m.item_id = i.id
+            LEFT JOIN status s ON i.status_id = s.id
+            WHERE m.record_id = @slotValue";
+
+        using var cmd = new MySqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("@slotValue", slotValue);
+
+        try
+        {
+            using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                result.Add((
+                    reader.GetInt32(0),
+                    reader.GetInt32(1),
+                    reader.GetString(2),
+                    reader.GetString(3)
+                ));
+            }
+        }
+        catch { /* mapping table may not exist yet for dynamic future categories */ }
+
+        return result;
+    }
+
+    // Sets item status directly on the item's table
+    private async Task SetItemStatusRaw(MySqlConnection conn, string type, int itemId, int statusId,
+        MySqlTransaction? tx = null)
+    {
+        var sql = $"UPDATE `{EscapeIdentifier(type)}` SET status_id = @statusId WHERE id = @id";
+        using var cmd = tx != null
+            ? new MySqlCommand(sql, conn, tx)
+            : new MySqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("@statusId", statusId);
+        cmd.Parameters.AddWithValue("@id", itemId);
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    // Gets the slot value (units.{type}_id) for a given unit
+    private async Task<int?> GetSlotValue(MySqlConnection conn, int unitId, string type)
+    {
+        var col = EscapeIdentifier(SlotColumn(type));
+        using var cmd = new MySqlCommand(
+            $"SELECT `{col}` FROM units WHERE id = @unitId", conn);
+        cmd.Parameters.AddWithValue("@unitId", unitId);
+        var val = await cmd.ExecuteScalarAsync();
+        if (val == null || val == DBNull.Value) return null;
+        return Convert.ToInt32(val);
+    }
+
+    // Sets or clears the slot column on units
+    private async Task SetSlotValue(MySqlConnection conn, int unitId, string type, int? value,
+        MySqlTransaction? tx = null)
+    {
+        var col = EscapeIdentifier(SlotColumn(type));
+        var sql = $"UPDATE units SET `{col}` = @value WHERE id = @unitId";
+        using var cmd = tx != null
+            ? new MySqlCommand(sql, conn, tx)
+            : new MySqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("@value", value.HasValue ? value.Value : DBNull.Value);
+        cmd.Parameters.AddWithValue("@unitId", unitId);
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    // ── GET /api/unit/list ────────────────────────────────────────────────────
     [HttpGet("list")]
     public async Task<IActionResult> GetUnits()
     {
-        var units = await _context.Units
-            .Include(u => u.Sysunit).ThenInclude(s => s!.Status)   // ← FIX: include Sysunit Status
-            .Include(u => u.Monitor).ThenInclude(m => m!.Status)
-            .Include(u => u.Keyboard).ThenInclude(k => k!.Status)
-            .Include(u => u.Mouse).ThenInclude(m => m!.Status)
-            .Include(u => u.Peri).ThenInclude(p => p!.Lan).ThenInclude(l => l!.Status)
-            .Include(u => u.Peri).ThenInclude(p => p!.Avr).ThenInclude(a => a!.Status)
-            .Include(u => u.Peri).ThenInclude(p => p!.Hdmi).ThenInclude(h => h!.Status)
-            .Include(u => u.Peri).ThenInclude(p => p!.Powercord).ThenInclude(pc => pc!.Status)
-            .Include(u => u.Peri).ThenInclude(p => p!.PowercordCpu).ThenInclude(pc => pc!.Status)
-            .Include(u => u.Loc).ThenInclude(l => l!.Room)
-            .Include(u => u.Loc).ThenInclude(l => l!.Building)
-            .Include(u => u.Status)
-            .ToListAsync();
+        using var conn = new MySqlConnection(_connStr);
+        await conn.OpenAsync();
 
-        var result = units.Select(u => new {
-            id               = u.Id,
-            tag              = u.Tag,
-            status           = u.Status?.Status1,
-            sysunit_id       = u.Sysunitid,
-            sysunit          = u.Sysunit?.Tag,
-            sysunit_status   = u.Sysunit?.Status?.Status1,   // ← FIX: was missing
-            room             = u.Loc?.Room?.Name,
-            building         = u.Loc?.Building?.Name,
-            monitor_id       = u.MonitorId,
-            monitor          = u.Monitor?.Tag,
-            monitor_status   = u.Monitor?.Status?.Status1,
-            keyboard_id      = u.KeyboardId,
-            keyboard         = u.Keyboard?.Tag,
-            keyboard_status  = u.Keyboard?.Status?.Status1,
-            mouse_id         = u.MouseId,
-            mouse            = u.Mouse?.Tag,
-            mouse_status     = u.Mouse?.Status?.Status1,
-            peri_id          = u.PeriId,
-            lan_id           = u.Peri?.LanId,
-            lan              = u.Peri?.Lan?.Tag,
-            lan_status       = u.Peri?.Lan?.Status?.Status1,
-            avr_id           = u.Peri?.AvrId,
-            avr              = u.Peri?.Avr?.Tag,
-            avr_status       = u.Peri?.Avr?.Status?.Status1,
-            hdmi_id          = u.Peri?.HdmiId,
-            hdmi             = u.Peri?.Hdmi?.Tag,
-            hdmi_status      = u.Peri?.Hdmi?.Status?.Status1,
-            powercord_id     = u.Peri?.PowercordId,
-            powercord        = u.Peri?.Powercord?.Tag,
-            powercord_status = u.Peri?.Powercord?.Status?.Status1,
-            powercord_cpu_id     = u.Peri?.PowercordCpuId,
-            powercord_cpu        = u.Peri?.PowercordCpu?.Tag,
-            powercord_cpu_status = u.Peri?.PowercordCpu?.Status?.Status1,
-        }).ToList();
+        // 1. Load all categories
+        var categories = await GetCategoriesAsync(conn);
 
-        return Ok(result);
-    }
+        // 2. Load all units with location and status
+        var units = new List<dynamic>();
 
-    // ── Pull out (detach item from unit + set item inactive) ─────────────────
-    [HttpPost("pullout")]
-    public async Task<IActionResult> PullOut([FromBody] PullOutDto dto)
-    {
-        var unit = await _context.Units
-            .Include(u => u.Peri)
-            .FirstOrDefaultAsync(u => u.Id == dto.UnitId);
+        using var unitCmd = new MySqlCommand(@"
+            SELECT u.id, u.tag, u.status_id,
+                   COALESCE(s.status, '') AS status,
+                   COALESCE(r.name, '')  AS room,
+                   COALESCE(b.name, '')  AS building,
+                   u.locid
+            FROM units u
+            LEFT JOIN status s   ON u.status_id   = s.id
+            LEFT JOIN loc l      ON u.locid        = l.id
+            LEFT JOIN room r     ON l.roomid       = r.id
+            LEFT JOIN building b ON l.buildingid   = b.id
+            ORDER BY u.id", conn);
 
-        if (unit == null) return BadRequest("Unit not found");
-
-        switch (dto.Column.ToLower())
+        var unitRows = new List<(int id, string tag, string status, string room, string building, int? locid)>();
+        using (var reader = await unitCmd.ExecuteReaderAsync())
         {
-            case "sysunit":
-                if (dto.ItemId.HasValue)
-                    await SetItemStatus(_context.Sysunits, dto.ItemId.Value, 2);
-                unit.Sysunitid = null;
-                break;
-            case "monitor":
-                if (dto.ItemId.HasValue)
-                    await SetItemStatus(_context.Monitors, dto.ItemId.Value, 2);
-                unit.MonitorId = null;
-                break;
-            case "keyboard":
-                if (dto.ItemId.HasValue)
-                    await SetItemStatus(_context.Keyboards, dto.ItemId.Value, 2);
-                unit.KeyboardId = null;
-                break;
-            case "mouse":
-                if (dto.ItemId.HasValue)
-                    await SetItemStatus(_context.Mice, dto.ItemId.Value, 2);
-                unit.MouseId = null;
-                break;
-            case "lan":
-                if (unit.Peri != null)
-                {
-                    if (dto.ItemId.HasValue)
-                        await SetItemStatus(_context.Lans, dto.ItemId.Value, 2);
-                    unit.Peri.LanId = null;
-                }
-                break;
-            case "avr":
-                if (unit.Peri != null)
-                {
-                    if (dto.ItemId.HasValue)
-                        await SetItemStatus(_context.Avrs, dto.ItemId.Value, 2);
-                    unit.Peri.AvrId = null;
-                }
-                break;
-            case "hdmi":
-                if (unit.Peri != null)
-                {
-                    if (dto.ItemId.HasValue)
-                        await SetItemStatus(_context.Hdmis, dto.ItemId.Value, 2);
-                    unit.Peri.HdmiId = null;
-                }
-                break;
-            case "powercord":
-                if (unit.Peri != null)
-                {
-                    if (dto.ItemId.HasValue)
-                        await SetItemStatus(_context.Powercords, dto.ItemId.Value, 2);
-                    unit.Peri.PowercordId = null;
-                }
-                break;
-            case "powercordcpu":
-                if (unit.Peri != null)
-                {
-                    if (dto.ItemId.HasValue)
-                        await SetItemStatus(_context.PowercordCpus, dto.ItemId.Value, 2);
-                    unit.Peri.PowercordCpuId = null;
-                }
-                break;
-            default:
-                return BadRequest("Unknown column");
+            while (await reader.ReadAsync())
+            {
+                unitRows.Add((
+                    reader.GetInt32(0),
+                    reader.IsDBNull(1) ? "" : reader.GetString(1),
+                    reader.GetString(3),
+                    reader.GetString(4),
+                    reader.GetString(5),
+                    reader.IsDBNull(6) ? null : reader.GetInt32(6)
+                ));
+            }
         }
 
-        await _context.SaveChangesAsync();
-        return Ok();
+        // 3. For each unit, load slot values then mapped items per category
+        var result = new List<object>();
+
+        foreach (var u in unitRows)
+        {
+            // Load all slot column values for this unit in one query
+            var slotCols = categories.Select(c => $"`{EscapeIdentifier(SlotColumn(c.type))}`");
+            var slotSql  = $"SELECT {string.Join(", ", slotCols)} FROM units WHERE id = @id";
+
+            using var slotCmd = new MySqlCommand(slotSql, conn);
+            slotCmd.Parameters.AddWithValue("@id", u.id);
+
+            var slotValues = new Dictionary<string, int?>();
+            using (var reader = await slotCmd.ExecuteReaderAsync())
+            {
+                if (await reader.ReadAsync())
+                {
+                    for (int i = 0; i < categories.Count; i++)
+                    {
+                        slotValues[categories[i].type] = reader.IsDBNull(i)
+                            ? null
+                            : reader.GetInt32(i);
+                    }
+                }
+            }
+
+            // Load items per category
+            var categoryItems = new Dictionary<string, List<object>>();
+            foreach (var (type, displayName) in categories)
+            {
+                var slotVal = slotValues.GetValueOrDefault(type);
+                if (slotVal.HasValue)
+                {
+                    var items = await GetMappedItems(conn, type, slotVal.Value);
+                    categoryItems[type] = items.Select(i => (object)new
+                    {
+                        mappingId = i.mappingId,
+                        itemId    = i.itemId,
+                        tag       = i.tag,
+                        status    = i.status,
+                    }).ToList();
+                }
+                else
+                {
+                    categoryItems[type] = new List<object>();
+                }
+            }
+
+            result.Add(new
+            {
+                id         = u.id,
+                tag        = u.tag,
+                status     = u.status,
+                room       = u.room,
+                building   = u.building,
+                locid      = u.locid,
+                slotValues,         // { "monitor": 5, "keyboard": null, ... }
+                categories = categoryItems, // { "monitor": [{mappingId,itemId,tag,status}], ... }
+            });
+        }
+
+        // 4. Return category metadata alongside units so the frontend
+        //    can build columns dynamically without a second request
+        return Ok(new
+        {
+            categoryMeta = categories.Select(c => new { type = c.type, displayName = c.displayName }),
+            units        = result
+        });
     }
 
-    // ── Assign item to unit (+ set item active) ───────────────────────────────
+    // ── POST /api/unit/assignitem ─────────────────────────────────────────────
+    // Assigns a new item to a unit category slot.
+    // If slot is empty, allocates a new slot value (uses itemId as slot key).
+    // Inserts a row into u{type} mapping table. Sets item active.
     [HttpPost("assignitem")]
     public async Task<IActionResult> AssignItem([FromBody] AssignDto dto)
     {
-        var unit = await _context.Units
-            .Include(u => u.Peri)
-            .FirstOrDefaultAsync(u => u.Id == dto.UnitId);
+        var type = dto.Column.ToLower();
 
-        if (unit == null) return BadRequest("Unit not found");
+        using var conn = new MySqlConnection(_connStr);
+        await conn.OpenAsync();
+        using var tx = await conn.BeginTransactionAsync();
 
-        switch (dto.Column.ToLower())
+        try
         {
-            case "sysunit":
-                await SetItemStatus(_context.Sysunits, dto.ItemId, 1);
-                unit.Sysunitid = dto.ItemId;
-                break;
-            case "monitor":
-                await SetItemStatus(_context.Monitors, dto.ItemId, 1);
-                unit.MonitorId = dto.ItemId;
-                break;
-            case "keyboard":
-                await SetItemStatus(_context.Keyboards, dto.ItemId, 1);
-                unit.KeyboardId = dto.ItemId;
-                break;
-            case "mouse":
-                await SetItemStatus(_context.Mice, dto.ItemId, 1);
-                unit.MouseId = dto.ItemId;
-                break;
-            case "lan":
-                await SetItemStatus(_context.Lans, dto.ItemId, 1);
-                if (unit.Peri != null)
-                    unit.Peri.LanId = dto.ItemId;
-                else
-                    unit.Peri = new Peripernalium { LanId = dto.ItemId };
-                break;
-            case "avr":
-                await SetItemStatus(_context.Avrs, dto.ItemId, 1);
-                if (unit.Peri != null)
-                    unit.Peri.AvrId = dto.ItemId;
-                else
-                    unit.Peri = new Peripernalium { AvrId = dto.ItemId };
-                break;
-            case "hdmi":
-                await SetItemStatus(_context.Hdmis, dto.ItemId, 1);
-                if (unit.Peri != null)
-                    unit.Peri.HdmiId = dto.ItemId;
-                else
-                    unit.Peri = new Peripernalium { HdmiId = dto.ItemId };
-                break;
-            case "powercord":
-                await SetItemStatus(_context.Powercords, dto.ItemId, 1);
-                if (unit.Peri != null)
-                    unit.Peri.PowercordId = dto.ItemId;
-                else
-                    unit.Peri = new Peripernalium { PowercordId = dto.ItemId };
-                break;
+            // Validate type exists
+            using var typeCheck = new MySqlCommand(
+                "SELECT COUNT(*) FROM type_peri WHERE type = @type", conn, tx);
+            typeCheck.Parameters.AddWithValue("@type", type);
+            if (Convert.ToInt32(await typeCheck.ExecuteScalarAsync()) == 0)
+                return BadRequest("Unknown category type");
 
-            case "powercordcpu":
-                await SetItemStatus(_context.PowercordCpus, dto.ItemId, 1);
-                if (unit.Peri != null)
-                    unit.Peri.PowercordCpuId = dto.ItemId;
-                else
-                    unit.Peri = new Peripernalium { PowercordCpuId = dto.ItemId };
-                break;
-            default:
-                return BadRequest("Unknown column");
+            var slotVal = await GetSlotValue(conn, dto.UnitId, type);
+
+            // If no slot yet, use itemId as the slot value (first item defines the slot)
+            if (!slotVal.HasValue)
+            {
+                await SetSlotValue(conn, dto.UnitId, type, dto.ItemId, tx);
+                slotVal = dto.ItemId;
+            }
+
+            // Insert into mapping table
+            var mappingTable = EscapeIdentifier(MappingTable(type));
+            using var insertCmd = new MySqlCommand(
+                $"INSERT INTO `{mappingTable}` (record_id, item_id) VALUES (@recordId, @itemId)",
+                conn, tx);
+            insertCmd.Parameters.AddWithValue("@recordId", slotVal.Value);
+            insertCmd.Parameters.AddWithValue("@itemId", dto.ItemId);
+            await insertCmd.ExecuteNonQueryAsync();
+
+            // Set item active (status_id = 1)
+            await SetItemStatusRaw(conn, type, dto.ItemId, 1, tx);
+
+            await tx.CommitAsync();
+            return Ok();
         }
-
-        await _context.SaveChangesAsync();
-        return Ok();
+        catch (Exception ex)
+        {
+            await tx.RollbackAsync();
+            return StatusCode(500, ex.Message);
+        }
     }
 
-    // ── Replace item (old → inactive, new → active) ───────────────────────────
+    // ── POST /api/unit/pullout ────────────────────────────────────────────────
+    // Removes one item from a unit category slot.
+    // Deletes the mapping row. Sets item inactive.
+    // If it was the last item in the slot, clears the slot column too.
+    [HttpPost("pullout")]
+    public async Task<IActionResult> PullOut([FromBody] PullOutDto dto)
+    {
+        var type = dto.Column.ToLower();
+
+        using var conn = new MySqlConnection(_connStr);
+        await conn.OpenAsync();
+        using var tx = await conn.BeginTransactionAsync();
+
+        try
+        {
+            var slotVal = await GetSlotValue(conn, dto.UnitId, type);
+            if (!slotVal.HasValue)
+                return BadRequest("No slot assigned for this category");
+
+            var mappingTable = EscapeIdentifier(MappingTable(type));
+
+            // Delete the specific mapping row
+            using var deleteCmd = new MySqlCommand(
+                $"DELETE FROM `{mappingTable}` WHERE record_id = @recordId AND item_id = @itemId",
+                conn, tx);
+            deleteCmd.Parameters.AddWithValue("@recordId", slotVal.Value);
+            deleteCmd.Parameters.AddWithValue("@itemId", dto.ItemId);
+            await deleteCmd.ExecuteNonQueryAsync();
+
+            // Set item inactive (status_id = 2)
+            await SetItemStatusRaw(conn, type, dto.ItemId, 2, tx);
+
+            // Check if any items remain in this slot
+            using var countCmd = new MySqlCommand(
+                $"SELECT COUNT(*) FROM `{mappingTable}` WHERE record_id = @recordId",
+                conn, tx);
+            countCmd.Parameters.AddWithValue("@recordId", slotVal.Value);
+            var remaining = Convert.ToInt32(await countCmd.ExecuteScalarAsync());
+
+            // If slot is now empty, clear the slot column on units
+            if (remaining == 0)
+                await SetSlotValue(conn, dto.UnitId, type, null, tx);
+
+            await tx.CommitAsync();
+            return Ok();
+        }
+        catch (Exception ex)
+        {
+            await tx.RollbackAsync();
+            return StatusCode(500, ex.Message);
+        }
+    }
+
+    // ── POST /api/unit/replaceitem ────────────────────────────────────────────
+    // Swaps one item for another within the same slot.
+    // Old item → inactive, new item → active. Mapping row updated.
     [HttpPost("replaceitem")]
     public async Task<IActionResult> ReplaceItem([FromBody] ReplaceDto dto)
     {
-        var unit = await _context.Units
-            .Include(u => u.Peri)
-            .FirstOrDefaultAsync(u => u.Id == dto.UnitId);
+        var type = dto.Column.ToLower();
 
-        if (unit == null) return BadRequest("Unit not found");
+        using var conn = new MySqlConnection(_connStr);
+        await conn.OpenAsync();
+        using var tx = await conn.BeginTransactionAsync();
 
-        switch (dto.Column.ToLower())
+        try
         {
-            case "sysunit":
-                if (dto.OldItemId.HasValue)
-                    await SetItemStatus(_context.Sysunits, dto.OldItemId.Value, 2);
-                await SetItemStatus(_context.Sysunits, dto.NewItemId, 1);
-                unit.Sysunitid = dto.NewItemId;
-                break;
-            case "monitor":
-                if (dto.OldItemId.HasValue)
-                    await SetItemStatus(_context.Monitors, dto.OldItemId.Value, 2);
-                await SetItemStatus(_context.Monitors, dto.NewItemId, 1);
-                unit.MonitorId = dto.NewItemId;
-                break;
-            case "keyboard":
-                if (dto.OldItemId.HasValue)
-                    await SetItemStatus(_context.Keyboards, dto.OldItemId.Value, 2);
-                await SetItemStatus(_context.Keyboards, dto.NewItemId, 1);
-                unit.KeyboardId = dto.NewItemId;
-                break;
-            case "mouse":
-                if (dto.OldItemId.HasValue)
-                    await SetItemStatus(_context.Mice, dto.OldItemId.Value, 2);
-                await SetItemStatus(_context.Mice, dto.NewItemId, 1);
-                unit.MouseId = dto.NewItemId;
-                break;
-            case "lan":
-                if (unit.Peri != null)
-                {
-                    if (dto.OldItemId.HasValue)
-                        await SetItemStatus(_context.Lans, dto.OldItemId.Value, 2);
-                    await SetItemStatus(_context.Lans, dto.NewItemId, 1);
-                    unit.Peri.LanId = dto.NewItemId;
-                }
-                break;
-            case "avr":
-                if (unit.Peri != null)
-                {
-                    if (dto.OldItemId.HasValue)
-                        await SetItemStatus(_context.Avrs, dto.OldItemId.Value, 2);
-                    await SetItemStatus(_context.Avrs, dto.NewItemId, 1);
-                    unit.Peri.AvrId = dto.NewItemId;
-                }
-                break;
-            case "hdmi":
-                if (unit.Peri != null)
-                {
-                    if (dto.OldItemId.HasValue)
-                        await SetItemStatus(_context.Hdmis, dto.OldItemId.Value, 2);
-                    await SetItemStatus(_context.Hdmis, dto.NewItemId, 1);
-                    unit.Peri.HdmiId = dto.NewItemId;
-                }
-                break;
-            case "powercord":
-                if (unit.Peri != null)
-                {
-                    if (dto.OldItemId.HasValue)
-                        await SetItemStatus(_context.Powercords, dto.OldItemId.Value, 2);
-                    await SetItemStatus(_context.Powercords, dto.NewItemId, 1);
-                    unit.Peri.PowercordId = dto.NewItemId;
-                }
-                break;
+            var slotVal = await GetSlotValue(conn, dto.UnitId, type);
+            if (!slotVal.HasValue)
+                return BadRequest("No slot assigned for this category");
 
-            case "powercordcpu":
-                if (unit.Peri != null)
-                {
-                    if (dto.OldItemId.HasValue)
-                        await SetItemStatus(_context.PowercordCpus, dto.OldItemId.Value, 2);
-                    await SetItemStatus(_context.PowercordCpus, dto.NewItemId, 1);
-                    unit.Peri.PowercordCpuId = dto.NewItemId;
-                }
-                break;
-            default:
-                return BadRequest("Unknown column");
+            var mappingTable = EscapeIdentifier(MappingTable(type));
+
+            if (dto.OldItemId.HasValue)
+            {
+                // Remove old mapping row
+                using var deleteCmd = new MySqlCommand(
+                    $"DELETE FROM `{mappingTable}` WHERE record_id = @recordId AND item_id = @itemId",
+                    conn, tx);
+                deleteCmd.Parameters.AddWithValue("@recordId", slotVal.Value);
+                deleteCmd.Parameters.AddWithValue("@itemId", dto.OldItemId.Value);
+                await deleteCmd.ExecuteNonQueryAsync();
+
+                // Set old item inactive
+                await SetItemStatusRaw(conn, type, dto.OldItemId.Value, 2, tx);
+            }
+
+            // Insert new mapping row
+            using var insertCmd = new MySqlCommand(
+                $"INSERT INTO `{mappingTable}` (record_id, item_id) VALUES (@recordId, @itemId)",
+                conn, tx);
+            insertCmd.Parameters.AddWithValue("@recordId", slotVal.Value);
+            insertCmd.Parameters.AddWithValue("@itemId", dto.NewItemId);
+            await insertCmd.ExecuteNonQueryAsync();
+
+            // Set new item active
+            await SetItemStatusRaw(conn, type, dto.NewItemId, 1, tx);
+
+            await tx.CommitAsync();
+            return Ok();
         }
-
-        await _context.SaveChangesAsync();
-        return Ok();
+        catch (Exception ex)
+        {
+            await tx.RollbackAsync();
+            return StatusCode(500, ex.Message);
+        }
     }
 
-    // ── Update unit status ────────────────────────────────────────────────────
+    // ── DELETE /api/unit/delete/{id} ──────────────────────────────────────────
+    // Deletes a unit. For every category slot that has items:
+    //   - sets all mapped items inactive
+    //   - deletes all mapping rows
+    //   - clears the slot column
+    // Then removes the unit and its loc if applicable.
+    [HttpDelete("delete/{id}")]
+    public async Task<IActionResult> DeleteUnit(int id)
+    {
+        using var conn = new MySqlConnection(_connStr);
+        await conn.OpenAsync();
+        using var tx = await conn.BeginTransactionAsync();
+
+        try
+        {
+            var categories = await GetCategoriesAsync(conn);
+
+            foreach (var (type, _) in categories)
+            {
+                var slotVal = await GetSlotValue(conn, id, type);
+                if (!slotVal.HasValue) continue;
+
+                var mappingTable = EscapeIdentifier(MappingTable(type));
+
+                // Get all items in this slot
+                using var itemsCmd = new MySqlCommand(
+                    $"SELECT item_id FROM `{mappingTable}` WHERE record_id = @recordId",
+                    conn, tx);
+                itemsCmd.Parameters.AddWithValue("@recordId", slotVal.Value);
+
+                var itemIds = new List<int>();
+                using (var reader = await itemsCmd.ExecuteReaderAsync())
+                    while (await reader.ReadAsync())
+                        itemIds.Add(reader.GetInt32(0));
+
+                // Set each item inactive
+                foreach (var itemId in itemIds)
+                    await SetItemStatusRaw(conn, type, itemId, 2, tx);
+
+                // Delete all mapping rows for this slot
+                using var deleteCmd = new MySqlCommand(
+                    $"DELETE FROM `{mappingTable}` WHERE record_id = @recordId",
+                    conn, tx);
+                deleteCmd.Parameters.AddWithValue("@recordId", slotVal.Value);
+                await deleteCmd.ExecuteNonQueryAsync();
+            }
+
+            // Get locid before deleting unit
+            using var locCmd = new MySqlCommand(
+                "SELECT locid FROM units WHERE id = @id", conn, tx);
+            locCmd.Parameters.AddWithValue("@id", id);
+            var locIdVal = await locCmd.ExecuteScalarAsync();
+            int? locId = (locIdVal == null || locIdVal == DBNull.Value)
+                ? null : Convert.ToInt32(locIdVal);
+
+            // Delete the unit
+            using var deleteUnit = new MySqlCommand(
+                "DELETE FROM units WHERE id = @id", conn, tx);
+            deleteUnit.Parameters.AddWithValue("@id", id);
+            await deleteUnit.ExecuteNonQueryAsync();
+
+            // Clean up loc if it exists
+            if (locId.HasValue)
+            {
+                using var deleteLoc = new MySqlCommand(
+                    "DELETE FROM loc WHERE id = @id", conn, tx);
+                deleteLoc.Parameters.AddWithValue("@id", locId.Value);
+                await deleteLoc.ExecuteNonQueryAsync();
+            }
+
+            await tx.CommitAsync();
+            return Ok();
+        }
+        catch (Exception ex)
+        {
+            await tx.RollbackAsync();
+            return StatusCode(500, ex.Message);
+        }
+    }
+
+    // ── POST /api/unit/update ─────────────────────────────────────────────────
     [HttpPost("update")]
     public async Task<IActionResult> UpdateUnit([FromBody] UpdateDto dto)
     {
@@ -327,10 +486,9 @@ public class UnitController : ControllerBase
         if (dto.Column.ToLower() == "status")
         {
             var status = await _context.Statuses
-                .FirstOrDefaultAsync(s => s.Status1 != null && s.Status1.ToLower() == dto.Value.ToLower());
-
+                .FirstOrDefaultAsync(s => s.Status1 != null &&
+                                          s.Status1.ToLower() == dto.Value.ToLower());
             if (status == null) return BadRequest("Status not found");
-
             unit.StatusId = status.Id;
         }
 
@@ -338,6 +496,7 @@ public class UnitController : ControllerBase
         return Ok();
     }
 
+    // ── POST /api/unit/updatetag ──────────────────────────────────────────────
     [HttpPost("updatetag")]
     public async Task<IActionResult> UpdateTag([FromBody] UpdateTagDto dto)
     {
@@ -348,6 +507,7 @@ public class UnitController : ControllerBase
         return Ok();
     }
 
+    // ── POST /api/unit/updatelocation ─────────────────────────────────────────
     [HttpPost("updatelocation")]
     public async Task<IActionResult> UpdateLocation([FromBody] UpdateLocationDto dto)
     {
@@ -356,8 +516,8 @@ public class UnitController : ControllerBase
             .FirstOrDefaultAsync(u => u.Id == dto.UnitId);
         if (unit == null) return BadRequest("Unit not found");
 
-        int buildingId = unit.Loc?.Buildingid ?? 6; //fallback to default building (6 = "Unassigned") if no loc or building assigned yet
-        int roomId     = unit.Loc?.Roomid     ?? 11; //fallback to default room (11 = "Unassigned") if no loc or room assigned yet
+        int buildingId = unit.Loc?.Buildingid ?? 6;
+        int roomId     = unit.Loc?.Roomid     ?? 11;
 
         if (dto.Column.ToLower() == "building")
         {
@@ -392,56 +552,70 @@ public class UnitController : ControllerBase
             _context.Locs.Add(loc);
             await _context.SaveChangesAsync();
         }
+
         unit.Locid = loc.Id;
-
         await _context.SaveChangesAsync();
         return Ok();
     }
 
-    [HttpDelete("delete/{id}")]
-    public async Task<IActionResult> DeleteUnit(int id)
+    // ── POST /api/unit/register ───────────────────────────────────────────────
+    // Creates a new unit row. No items assigned yet — use assignitem after.
+    [HttpPost("register")]
+    public async Task<IActionResult> RegisterUnit([FromBody] RegisterUnitDto dto)
     {
-        var unit = await _context.Units
-            .Include(u => u.Peri)
-            .FirstOrDefaultAsync(u => u.Id == id);
-        if (unit == null) return NotFound();
-    
-        // ── Reset all item statuses back to inactive (2) ──
-        if (unit.MonitorId.HasValue)   await SetItemStatus(_context.Monitors,   unit.MonitorId.Value,  2);
-        if (unit.KeyboardId.HasValue)  await SetItemStatus(_context.Keyboards,  unit.KeyboardId.Value, 2);
-        if (unit.MouseId.HasValue)     await SetItemStatus(_context.Mice,       unit.MouseId.Value,    2);
-        if (unit.Sysunitid.HasValue)   await SetItemStatus(_context.Sysunits,   unit.Sysunitid.Value,  2);
-    
-        if (unit.Peri != null)
+        using var conn = new MySqlConnection(_connStr);
+        await conn.OpenAsync();
+        using var tx = await conn.BeginTransactionAsync();
+
+        try
         {
-            if (unit.Peri.LanId.HasValue)       await SetItemStatus(_context.Lans,       unit.Peri.LanId.Value,       2);
-            if (unit.Peri.AvrId.HasValue)       await SetItemStatus(_context.Avrs,       unit.Peri.AvrId.Value,       2);
-            if (unit.Peri.HdmiId.HasValue)      await SetItemStatus(_context.Hdmis,      unit.Peri.HdmiId.Value,      2);
-            if (unit.Peri.PowercordId.HasValue) await SetItemStatus(_context.Powercords, unit.Peri.PowercordId.Value, 2);
-            if (unit.Peri.PowercordCpuId.HasValue) await SetItemStatus(_context.PowercordCpus, unit.Peri.PowercordCpuId.Value, 2);
-    
-            _context.Peripernalia.Remove(unit.Peri);
+            // Resolve or create loc
+            int? locId = null;
+            if (dto.BuildingId.HasValue && dto.RoomId.HasValue)
+            {
+                using var locCmd = new MySqlCommand(@"
+                    SELECT id FROM loc
+                    WHERE buildingid = @bid AND roomid = @rid LIMIT 1",
+                    conn, tx);
+                locCmd.Parameters.AddWithValue("@bid", dto.BuildingId.Value);
+                locCmd.Parameters.AddWithValue("@rid", dto.RoomId.Value);
+                var existing = await locCmd.ExecuteScalarAsync();
+
+                if (existing != null)
+                {
+                    locId = Convert.ToInt32(existing);
+                }
+                else
+                {
+                    using var insertLoc = new MySqlCommand(@"
+                        INSERT INTO loc (buildingid, roomid) VALUES (@bid, @rid)",
+                        conn, tx);
+                    insertLoc.Parameters.AddWithValue("@bid", dto.BuildingId.Value);
+                    insertLoc.Parameters.AddWithValue("@rid", dto.RoomId.Value);
+                    await insertLoc.ExecuteNonQueryAsync();
+                    locId = (int)insertLoc.LastInsertedId;
+                }
+            }
+
+            // Insert unit (status_id = 2 = Inactive by default)
+            using var insertUnit = new MySqlCommand(@"
+                INSERT INTO units (tag, status_id, locid)
+                VALUES (@tag, 2, @locid)",
+                conn, tx);
+            insertUnit.Parameters.AddWithValue("@tag",   string.IsNullOrWhiteSpace(dto.Tag) ? DBNull.Value : dto.Tag);
+            insertUnit.Parameters.AddWithValue("@locid", locId.HasValue ? locId.Value : DBNull.Value);
+            await insertUnit.ExecuteNonQueryAsync();
+
+            var newUnitId = (int)insertUnit.LastInsertedId;
+
+            await tx.CommitAsync();
+            return Ok(new { unitId = newUnitId });
         }
-    
-        if (unit.Locid.HasValue)
+        catch (Exception ex)
         {
-            var sysUnit = await _context.Sysunits
-                .FirstOrDefaultAsync(s => s.Locid == unit.Locid.Value);
-            if (sysUnit != null) sysUnit.Locid = null;
-    
-            var loc = await _context.Locs.FindAsync(unit.Locid.Value);
-            if (loc != null) _context.Locs.Remove(loc);
+            await tx.RollbackAsync();
+            return StatusCode(500, ex.Message);
         }
-    
-        _context.Units.Remove(unit);
-        await _context.SaveChangesAsync();
-        return Ok();
-    }
-    private async Task SetItemStatus<T>(DbSet<T> dbSet, int id, int statusId)
-        where T : class, IHasStatus
-    {
-        var item = await dbSet.FindAsync(id);
-        if (item != null) item.StatusId = statusId;
     }
 }
 
@@ -450,7 +624,7 @@ public class PullOutDto
 {
     public int    UnitId { get; set; }
     public string Column { get; set; } = "";
-    public int?   ItemId { get; set; }
+    public int    ItemId { get; set; }
 }
 
 public class AssignDto
@@ -487,4 +661,11 @@ public class UpdateLocationDto
     public string  Column     { get; set; } = "";
     public int?    ExistingId { get; set; }
     public string? NewName    { get; set; }
+}
+
+public class RegisterUnitDto
+{
+    public string? Tag        { get; set; }
+    public int?    BuildingId { get; set; }
+    public int?    RoomId     { get; set; }
 }

@@ -19,52 +19,16 @@ public class ActionController : ControllerBase
     // HELPERS
     // ─────────────────────────────
 
-    private static string EscapeSqlString(string value) => value.Replace("'", "''");
-    private static string EscapeIdentifier(string value) => value.Replace("`", "``");
+    private static string EscapeSqlString(string value)   => value.Replace("'", "''");
+    private static string EscapeIdentifier(string value)  => value.Replace("`", "``");
 
-    private static IEnumerable<string> FkCandidates(string type)
-    {
-        yield return $"{type}_id";
-        if (type.EndsWith("s", StringComparison.OrdinalIgnoreCase) && type.Length > 1)
-            yield return $"{type[..^1]}_id";
-    }
+    // Gets the mapping table name for a category type
+    // Convention: u{type}  (e.g. monitor → umonitor)
+    private static string MappingTable(string type) => $"u{type}";
 
-    private static async Task<(string? directColumn, string? periColumn)> GetLinkColumns(
-        MySqlConnection connection,
-        string normalizedType)
-    {
-        var candidateColumns = FkCandidates(normalizedType).ToList();
-        var inList = string.Join(",", candidateColumns.Select(c => $"'{EscapeSqlString(c)}'"));
-
-        string? directColumn = null;
-        string? periColumn   = null;
-
-        using (var colCmd = new MySqlCommand($@"
-            SELECT COLUMN_NAME
-            FROM INFORMATION_SCHEMA.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE()
-            AND TABLE_NAME = 'units'
-            AND COLUMN_NAME IN ({inList})
-            LIMIT 1
-        ", connection))
-        {
-            directColumn = (await colCmd.ExecuteScalarAsync())?.ToString();
-        }
-
-        using (var colCmd = new MySqlCommand($@"
-            SELECT COLUMN_NAME
-            FROM INFORMATION_SCHEMA.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE()
-            AND TABLE_NAME = 'peripernalia'
-            AND COLUMN_NAME IN ({inList})
-            LIMIT 1
-        ", connection))
-        {
-            periColumn = (await colCmd.ExecuteScalarAsync())?.ToString();
-        }
-
-        return (directColumn, periColumn);
-    }
+    // Gets the slot column name on units for a category type
+    // Convention: {type}_id  (e.g. monitor → monitor_id)
+    private static string SlotColumn(string type) => $"{type}_id";
 
     private async Task LogActivity(
         MySqlConnection connection,
@@ -117,6 +81,11 @@ public class ActionController : ControllerBase
 
     // ─────────────────────────────
     // DELETE ITEM
+    // Removes an item from its category table.
+    // Before deleting:
+    //   1. Find if this item is in any u{type} mapping table
+    //   2. Remove the mapping row
+    //   3. If it was the last item in that slot, clear units.{type}_id
     // ─────────────────────────────
 
     [HttpDelete("delete/{type}/{id}")]
@@ -127,49 +96,72 @@ public class ActionController : ControllerBase
         using var connection = new MySqlConnection(_connStr);
         await connection.OpenAsync();
 
-        var typeCheck = new MySqlCommand(
-            "SELECT COUNT(*) FROM type_peri WHERE type = @type",
-            connection);
+        // Validate type exists in type_peri
+        using var typeCheck = new MySqlCommand(
+            "SELECT COUNT(*) FROM type_peri WHERE type = @type", connection);
         typeCheck.Parameters.AddWithValue("@type", normalizedType);
         var exists = Convert.ToInt32(await typeCheck.ExecuteScalarAsync());
-
         if (exists == 0) return BadRequest("Unknown type");
-
-        var (directColumn, periColumn) = await GetLinkColumns(connection, normalizedType);
 
         using var transaction = await connection.BeginTransactionAsync();
 
         try
         {
-            if (!string.IsNullOrEmpty(directColumn))
+            var mappingTable = EscapeIdentifier(MappingTable(normalizedType));
+            var slotCol      = EscapeIdentifier(SlotColumn(normalizedType));
+
+            // ── 1. Find which slot this item belongs to in the mapping table ──
+            int? slotValue = null;
+            try
             {
-                var detachCmd = new MySqlCommand(
-                    $"UPDATE units SET `{EscapeIdentifier(directColumn)}` = NULL WHERE `{EscapeIdentifier(directColumn)}` = @id",
+                using var findSlot = new MySqlCommand(
+                    $"SELECT record_id FROM `{mappingTable}` WHERE item_id = @id LIMIT 1",
                     connection, (MySqlTransaction)transaction);
-                detachCmd.Parameters.AddWithValue("@id", id);
-                await detachCmd.ExecuteNonQueryAsync();
+                findSlot.Parameters.AddWithValue("@id", id);
+                var slotResult = await findSlot.ExecuteScalarAsync();
+                if (slotResult != null && slotResult != DBNull.Value)
+                    slotValue = Convert.ToInt32(slotResult);
+            }
+            catch { /* mapping table may not exist for this type, safe to skip */ }
+
+            if (slotValue.HasValue)
+            {
+                // ── 2. Remove the mapping row ─────────────────────────────────
+                using var deleteMapping = new MySqlCommand(
+                    $"DELETE FROM `{mappingTable}` WHERE item_id = @id",
+                    connection, (MySqlTransaction)transaction);
+                deleteMapping.Parameters.AddWithValue("@id", id);
+                await deleteMapping.ExecuteNonQueryAsync();
 
                 await LogActivity(connection, (MySqlTransaction)transaction,
-                    "UPDATE", $"{normalizedType.ToUpper()} ID {id} detached from UNITS");
-            }
+                    "UPDATE", $"{normalizedType.ToUpper()} ID {id} detached from mapping table");
 
-            if (!string.IsNullOrEmpty(periColumn))
-            {
-                var detachCmd = new MySqlCommand(
-                    $"UPDATE peripernalia SET `{EscapeIdentifier(periColumn)}` = NULL WHERE `{EscapeIdentifier(periColumn)}` = @id",
+                // ── 3. Check if slot is now empty — if so clear units slot col ─
+                using var countCmd = new MySqlCommand(
+                    $"SELECT COUNT(*) FROM `{mappingTable}` WHERE record_id = @slotValue",
                     connection, (MySqlTransaction)transaction);
-                detachCmd.Parameters.AddWithValue("@id", id);
-                await detachCmd.ExecuteNonQueryAsync();
+                countCmd.Parameters.AddWithValue("@slotValue", slotValue.Value);
+                var remaining = Convert.ToInt32(await countCmd.ExecuteScalarAsync());
 
-                await LogActivity(connection, (MySqlTransaction)transaction,
-                    "UPDATE", $"{normalizedType.ToUpper()} ID {id} detached from PERIPERNALIA");
+                if (remaining == 0)
+                {
+                    using var clearSlot = new MySqlCommand(
+                        $"UPDATE units SET `{slotCol}` = NULL WHERE `{slotCol}` = @slotValue",
+                        connection, (MySqlTransaction)transaction);
+                    clearSlot.Parameters.AddWithValue("@slotValue", slotValue.Value);
+                    await clearSlot.ExecuteNonQueryAsync();
+
+                    await LogActivity(connection, (MySqlTransaction)transaction,
+                        "UPDATE", $"units.{SlotColumn(normalizedType)} cleared (slot {slotValue.Value} emptied)");
+                }
             }
 
-            var cmd = new MySqlCommand(
+            // ── 4. Delete the item itself ─────────────────────────────────────
+            using var deleteItem = new MySqlCommand(
                 $"DELETE FROM `{EscapeIdentifier(normalizedType)}` WHERE id = @id",
                 connection, (MySqlTransaction)transaction);
-            cmd.Parameters.AddWithValue("@id", id);
-            var affected = await cmd.ExecuteNonQueryAsync();
+            deleteItem.Parameters.AddWithValue("@id", id);
+            var affected = await deleteItem.ExecuteNonQueryAsync();
 
             if (affected == 0)
             {
@@ -376,7 +368,7 @@ public class ActionController : ControllerBase
                 return NotFound("Item not found");
             }
 
-            // ── if status is changing away from defect, remove defect_info row ──
+            // ── if status changed away from defect, remove defect_info row ────
             if (!string.IsNullOrEmpty(dto.Status) && dto.Status.ToLower() != "defect")
             {
                 var deleteDefect = new MySqlCommand(
@@ -415,9 +407,9 @@ public class ActionController : ControllerBase
             "INSERT INTO defective_info (date, text, type, itemid) VALUES (@date, @text, @type, @itemid)",
             connection);
 
-        cmd.Parameters.AddWithValue("@date", dto.Date);
-        cmd.Parameters.AddWithValue("@text", dto.Text);
-        cmd.Parameters.AddWithValue("@type", dto.Type);
+        cmd.Parameters.AddWithValue("@date",   dto.Date);
+        cmd.Parameters.AddWithValue("@text",   dto.Text);
+        cmd.Parameters.AddWithValue("@type",   dto.Type);
         cmd.Parameters.AddWithValue("@itemid", dto.ItemId);
 
         await cmd.ExecuteNonQueryAsync();
@@ -427,26 +419,26 @@ public class ActionController : ControllerBase
 }
 
 // ─────────────────────────────
-// DTO
+// DTOs
 // ─────────────────────────────
 
 public class EditItemDto
 {
-    public string? Tag { get; set; }
-    public string? Serial { get; set; }
-    public string? Status { get; set; }
-    public int? BuildingId { get; set; }
+    public string? Tag        { get; set; }
+    public string? Serial     { get; set; }
+    public string? Status     { get; set; }
+    public int?    BuildingId { get; set; }
     public string? NewBuilding { get; set; }
-    public int? RoomId { get; set; }
-    public string? NewRoom { get; set; }
-    public int? FromId { get; set; }
-    public string? NewFrom { get; set; }
+    public int?    RoomId     { get; set; }
+    public string? NewRoom    { get; set; }
+    public int?    FromId     { get; set; }
+    public string? NewFrom    { get; set; }
 }
 
 public class DefectInfoDto
 {
-    public DateTime Date { get; set; }
-    public string? Text { get; set; }
-    public string? Type { get; set; }
-    public int ItemId { get; set; }
+    public DateTime Date    { get; set; }
+    public string?  Text    { get; set; }
+    public string?  Type    { get; set; }
+    public int      ItemId  { get; set; }
 }

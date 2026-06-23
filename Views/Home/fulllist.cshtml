@@ -8,359 +8,225 @@
   <link rel="icon" type="png" src="~/img/logo1.png">
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="~/css/fulllist.css">
-    <title>Document</title>
-  </head>
+  <title>Document</title>
+</head>
 
-  <body>
-    <div id="header">
-      <div class="left">
-        <img src="~/img/logo1.png" alt="School Logo">
-          <p>Simplified Monitoring and Resource Tracking</p>
-        </div>
-      </div>
-    
-      <div id="container">
-        <div id="background-sidebar">
-          <nav class="sidebar">
-            <div class="nav-btn"onclick="window.location.href='/Home/dashboard'">
-        <img src="~/img/dashboard.png" alt="Dashboard">
-            </div>
-            <div class="nav-btn active-nav" onclick="window.location.href='/Home/fulllist'">
-              <img src="~/img/fulllist.png" alt="Full List">
-            </div>
-            <div class="nav-btn" onclick="window.location.href='/Home/unit'">
-              <img src="~/img/unit.png" alt="Unit">
-            </div>
-            <div class="nav-btn" onclick="window.location.href='/Home/borrow'">
-              <img src="~/img/borrow.png" alt="borrow">
-            </div>
-            <div class="nav-btn" onclick="window.location.href='/Home/statistics'">
-              <img src="~/img/statistics.png" alt="statistics">
-          </nav>
-        </div>
-  
-        <div id="main-content">
-          <div id="main-content-header" style="display:none;">
-            <div class="MCHleft">
-              <div class="search-wrapper">
-                <img src="~/img/search.png" alt="searchicon" class="search-icon">
-                <input type="text" name="find" placeholder="ex. Tag/Mouse/CPU/Room....">
-              </div>
-              <p class="active">Active</p>
-              <p class="inactive">Inactive</p>
-              <p class="defect">Defect</p>
-              <p class="borrow">Borrow</p>
-              <p class="borrow">Lost</p>
-            </div>
-            <div class="MCHright">
-              <button type="button" class="newasset">Add New Asset</button>
-            </div>
-          </div>
-    
-          <div id="overlay" style="display:none;">
-            <div id="overlay-card">
-              <div id="overlay-card-header">
-                <p id="item" class="active">Register Item</p>
-                <p id="unit">Register Unit</p>
-                <img class="discard-changes" src="~/img/back.png" alt="back">
-              </div>
-              <div id="overlay-card-lower">
-
-                <form id="add-asset-box">
-
-                    <div class="row">
-                      <div class="field">
-                        <p>Type</p>
-                        <div class="unit-dropdown" data-column="type" data-selected-id="">
-                          <input class="add-asset-input unit-search" type="text" placeholder="Search or create type...">
-                          <div class="unit-dropdown-options" style="display:none;"></div>
-                          <input type="hidden" class="unit-selected-id">
-                        </div>
-                      </div>
-                      <div class="field">
-                        <p>Tag</p>
-                        <input class="add-asset-input" type="text" pattern="[A-Za-z0-9-]+" name="tag" required>
-                      </div>
-                    </div>
-
-                    <div class="row">
-                      <div class="field">
-                        <p>Serial Number</p>
-                        <input class="add-asset-input" type="text" pattern="[A-Za-z0-9-]+" name="serial">
-                      </div>
-                      <div class="field">
-                        <p>Building</p>
-                        <div class="unit-dropdown" data-column="building" data-selected-id="">
-                          <input class="add-asset-input unit-search" type="text" placeholder="Search building...">
-                          <div class="unit-dropdown-options" style="display:none;"></div>
-                          <input type="hidden" class="unit-selected-id">
-                        </div>
-                      </div>
-                    </div>
-
-                    <div class="row">
-                      <div class="field">
-                        <p>Room</p>
-                        <div class="unit-dropdown" data-column="room" data-selected-id="">
-                          <input class="add-asset-input unit-search" type="text" placeholder="Search room...">
-                          <div class="unit-dropdown-options" style="display:none;"></div>
-                          <input type="hidden" class="unit-selected-id">
-                        </div>
-                      </div>
-                      <div class="field">
-                        <p>From</p>
-                        <div class="unit-dropdown" data-column="from" data-selected-id="">
-                          <input class="add-asset-input unit-search" type="text" placeholder="Search source...">
-                          <div class="unit-dropdown-options" style="display:none;"></div>
-                          <input type="hidden" class="unit-selected-id">
-                        </div>
-                      </div>
-                    </div>
-
-                    <div class="row">
-                      <div class="field">
-                        <p>Status</p>
-                        <input type="hidden" name="status" id="status-item-input" value="inactive">
-                        <div id="add-asset-select">
-                          <p class="selected" value="inactive">Inactive</p>
-                          <div class="option">
-                            <p class="select" value="active">Active</p>
-                            <p class="select" value="inactive">Inactive</p>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div id="item-button">
-                      <button type="button" class="discard-changes" style="background:#E2E0E0;">Cancel</button>
-                      <button type="button" id="save-item" style="background:black; color:white;">Save</button>
-                    </div>
-                  </form>
-
-                  <form id="add-unit-box">
-
-                    <!-- Row 1: No. + Unit -->
-                    <div class="row">
-                      <div class="field">
-                        <p>No.</p>
-                        <input class="add-unit-input" type="text" id="unit-no" readonly>
-                      </div>
-                      <div class="field">
-                        <p>Unit</p>
-                        <div class="unit-dropdown" data-column="sysunit" data-selected-id="">
-                          <input class="add-unit-input unit-search" type="text" placeholder="Search unit...">
-                          <div class="unit-dropdown-options" style="display:none;"></div>
-                          <input type="hidden" class="unit-selected-id">
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Row 2: Building + Room -->
-                    <div class="row">
-                      <div class="field">
-                        <p>Building</p>
-                        <div class="unit-dropdown" data-column="building" data-selected-id="">
-                          <input class="add-unit-input unit-search" type="text" placeholder="Search building...">
-                          <div class="unit-dropdown-options" style="display:none;"></div>
-                          <input type="hidden" class="unit-selected-id">
-                        </div>
-                      </div>
-                      <div class="field">
-                        <p>Room</p>
-                        <div class="unit-dropdown" data-column="room" data-selected-id="">
-                          <input class="add-unit-input unit-search" type="text" placeholder="Search room...">
-                          <div class="unit-dropdown-options" style="display:none;"></div>
-                          <input type="hidden" class="unit-selected-id">
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Row 3: Monitor + Keyboard -->
-                    <div class="row">
-                      <div class="field">
-                        <p>Monitor</p>
-                        <div class="unit-dropdown" data-column="monitor" data-selected-id="">
-                          <input class="add-unit-input unit-search" type="text" placeholder="Search monitor...">
-                          <div class="unit-dropdown-options" style="display:none;"></div>
-                          <input type="hidden" class="unit-selected-id">
-                        </div>
-                      </div>
-                      <div class="field">
-                        <p>Keyboard</p>
-                        <div class="unit-dropdown" data-column="keyboard" data-selected-id="">
-                          <input class="add-unit-input unit-search" type="text" placeholder="Search keyboard...">
-                          <div class="unit-dropdown-options" style="display:none;"></div>
-                          <input type="hidden" class="unit-selected-id">
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Row 4: Mouse + LAN -->
-                    <div class="row">
-                      <div class="field">
-                        <p>Mouse</p>
-                        <div class="unit-dropdown" data-column="mouse" data-selected-id="">
-                          <input class="add-unit-input unit-search" type="text" placeholder="Search mouse...">
-                          <div class="unit-dropdown-options" style="display:none;"></div>
-                          <input type="hidden" class="unit-selected-id">
-                        </div>
-                      </div>
-                      <div class="field">
-                        <p>LAN</p>
-                        <div class="unit-dropdown" data-column="lan" data-selected-id="">
-                          <input class="add-unit-input unit-search" type="text" placeholder="Search LAN...">
-                          <div class="unit-dropdown-options" style="display:none;"></div>
-                          <input type="hidden" class="unit-selected-id">
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Row 5: AVR + HDMI -->
-                    <div class="row">
-                      <div class="field">
-                        <p>AVR</p>
-                        <div class="unit-dropdown" data-column="avrs" data-selected-id="">
-                          <input class="add-unit-input unit-search" type="text" placeholder="Search AVR...">
-                          <div class="unit-dropdown-options" style="display:none;"></div>
-                          <input type="hidden" class="unit-selected-id">
-                        </div>
-                      </div>
-                      <div class="field">
-                        <p>HDMI</p>
-                        <div class="unit-dropdown" data-column="hdmi" data-selected-id="">
-                          <input class="add-unit-input unit-search" type="text" placeholder="Search HDMI...">
-                          <div class="unit-dropdown-options" style="display:none;"></div>
-                          <input type="hidden" class="unit-selected-id">
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Row 6: Powercord M + Powercord CPU -->
-                    <div class="row">
-                      <div class="field">
-                        <p>Powercord M</p>
-                        <div class="unit-dropdown" data-column="powercord" data-selected-id="">
-                          <input class="add-unit-input unit-search" type="text" placeholder="Search powercord...">
-                          <div class="unit-dropdown-options" style="display:none;"></div>
-                          <input type="hidden" class="unit-selected-id">
-                        </div>
-                      </div>
-                      <div class="field">
-                        <p>Powercord CPU</p>
-                        <div class="unit-dropdown" data-column="powercordcpu" data-selected-id="">
-                          <input class="add-unit-input unit-search" type="text" placeholder="Search powercord CPU...">
-                          <div class="unit-dropdown-options" style="display:none;"></div>
-                          <input type="hidden" class="unit-selected-id">
-                        </div>
-                      </div>
-                    </div>
-
-                    <div id="unit-button">
-                      <button type="button" class="discard-changes" style="background:#E2E0E0;">Cancel</button>
-                      <button type="button" id="save-unit" style="background:black; color:white;">Save</button>
-                    </div>
-                  </form>
-
-                </div>
-
-                <div id="save-data">
-                  <div id="save-data-icon">
-                    <img src="~/img/save.png" alt="save-icon"
-                         style="height:24px; width:24px;">
-                  </div>
-                  <p style="font-size:20px;">Save Changes?</p>
-                  <p style="color:#1C1C1C;">Are you sure you want to save your<br>changes? This will update the
-                    current<br>record.</p>
-                    <div id="item-save-button">
-                      <button type="button" class="discard-save" style="background:#E2E0E0;">Cancel</button>
-                      <button type="button" id="confirm-save-unit" style="background:#1E40AF; color:white;">Save</button>
-                    </div>
-                  </div>
-
-                  <div id="discard-data">
-                    <div id="discard-data-icon">
-                      <img src="~/img/trash.png" alt="discard-icon"
-                           style="height:24px; width:24px;">
-                    </div>
-                    <p style="font-size:20px;">Discard Changes?</p>
-                    <p style="color:#1C1C1C;">Are you sure you want to discard your<br>changes? This will update the
-                      current<br>record.</p>
-                      <div id="item-discard-button">
-                        <button type="button" id="goback" style="background:#E2E0E0;">Keep editing</button>
-                        <button type="button" id="confirm-discard-unit" style="background:#991B1B; color:white;">Discard</button>
-                      </div>
-                    </div>
-
-                  </div>
-                </div>
-
-                <hr class="hr" id="hr-top" style="display:none;">
-    
-                <div id="main-content-categories">
-                  <div id="category"></div>
-                </div>
-
-<!-- SKELETON -->
-<div id="skeleton-overlay">
-  <div class="sk-topbar">
-    <div class="skeleton sk-searchbar"></div>
-    <div class="sk-filters">
-      <div class="skeleton sk-filter"></div>
-      <div class="skeleton sk-filter"></div>
-      <div class="skeleton sk-filter"></div>
-      <div class="skeleton sk-filter"></div>
+<body>
+  <div id="header">
+    <div class="left">
+      <img src="~/img/logo1.png" alt="School Logo">
+      <p>Simplified Monitoring and Resource Tracking</p>
     </div>
-    <div class="skeleton sk-button"></div>
   </div>
 
-  <div class="sk-divider"></div>
+  <div id="container">
+    <div id="background-sidebar">
+      <nav class="sidebar">
+        <div class="nav-btn" onclick="window.location.href='/Home/dashboard'">
+          <img src="~/img/dashboard.png" alt="Dashboard">
+        </div>
+        <div class="nav-btn active-nav" onclick="window.location.href='/Home/fulllist'">
+          <img src="~/img/fulllist.png" alt="Full List">
+        </div>
+        <div class="nav-btn" onclick="window.location.href='/Home/unit'">
+          <img src="~/img/unit.png" alt="Unit">
+        </div>
+        <div class="nav-btn" onclick="window.location.href='/Home/borrow'">
+          <img src="~/img/borrow.png" alt="borrow">
+        </div>
+        <div class="nav-btn" onclick="window.location.href='/Home/statistics'">
+          <img src="~/img/statistics.png" alt="statistics">
+        </div>
+      </nav>
+    </div>
 
-  <div class="sk-table-header">
-  <div class="sk-th"></div>
-  <div class="sk-th"></div>
-  <div class="sk-th"></div>
-  <div class="sk-th"></div>
-  <div class="sk-th"></div>
-  <div class="sk-th"></div>
-  <div class="sk-th"></div>
-  <div class="sk-th"></div>
-  <div class="sk-th"></div>
-  <div class="sk-th"></div>
-</div>
+    <div id="main-content">
+      <div id="main-content-header" style="display:none;">
+        <div class="MCHleft">
+          <div class="search-wrapper">
+            <img src="~/img/search.png" alt="searchicon" class="search-icon">
+            <input type="text" name="find" placeholder="ex. Tag/Mouse/CPU/Room....">
+          </div>
+          <p class="active">Active</p>
+          <p class="inactive">Inactive</p>
+          <p class="defect">Defect</p>
+          <p class="borrow">Borrow</p>
+          <p class="borrow">Lost</p>
+        </div>
+        <div class="MCHright">
+          <button type="button" class="newasset">Add New Asset</button>
+        </div>
+      </div>
 
-  <!-- skeleton rows -->
-  <div class="sk-row"><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-lg"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-badge"></div></div>
-  <div class="sk-row"><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-lg"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-badge"></div></div>
-  <div class="sk-row"><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-lg"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-badge"></div></div>
-  <div class="sk-row"><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-lg"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-badge"></div></div>
-  <div class="sk-row"><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-lg"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-badge"></div></div>
-  <div class="sk-row"><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-lg"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-badge"></div></div>
-  <div class="sk-row"><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-lg"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-badge"></div></div>
-  <div class="sk-row"><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-lg"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-badge"></div></div>
-</div>
-<!-- END SKELETON -->
+      <!-- ── ADD ITEM OVERLAY ─────────────────────────────────────────────── -->
+      <div id="overlay" style="display:none;">
+        <div id="overlay-card">
+          <div id="overlay-card-header">
+            <p id="item" class="active">Register Item</p>
+            <img class="discard-changes" src="~/img/back.png" alt="back">
+          </div>
+          <div id="overlay-card-lower">
 
-                <hr class="hr" id="hr-bottom" style="display:none;">
-                <div id="table" style="display:none;">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>No.</th>
-                        <th>Category</th>
-                        <th>Tag</th>
-                        <th>Serial Number</th>
-                        <th>Unit No.</th>
-                        <th>Building</th>
-                        <th>Room</th>
-                        <th>From</th>
-                        <th>Status</th>
-                        <th>Action</th>
-                      </tr>
-                    </thead>
-                    <tbody id="table-body"></tbody>
-                  </table>
+            <form id="add-asset-box">
+              <div class="row">
+                <div class="field">
+                  <p>Type</p>
+                  <div class="unit-dropdown" data-column="type" data-selected-id="">
+                    <input class="add-asset-input unit-search" type="text" placeholder="Search or create type...">
+                    <div class="unit-dropdown-options" style="display:none;"></div>
+                    <input type="hidden" class="unit-selected-id">
+                  </div>
                 </div>
-                <script src="~/js/fulllist.js"></script>
-              </body>
+                <div class="field">
+                  <p>Tag</p>
+                  <input class="add-asset-input" type="text" pattern="[A-Za-z0-9-]+" name="tag" required>
+                </div>
+              </div>
 
-            </html>
+              <div class="row">
+                <div class="field">
+                  <p>Serial Number</p>
+                  <input class="add-asset-input" type="text" pattern="[A-Za-z0-9-]+" name="serial">
+                </div>
+                <div class="field">
+                  <p>Building</p>
+                  <div class="unit-dropdown" data-column="building" data-selected-id="">
+                    <input class="add-asset-input unit-search" type="text" placeholder="Search building...">
+                    <div class="unit-dropdown-options" style="display:none;"></div>
+                    <input type="hidden" class="unit-selected-id">
+                  </div>
+                </div>
+              </div>
+
+              <div class="row">
+                <div class="field">
+                  <p>Room</p>
+                  <div class="unit-dropdown" data-column="room" data-selected-id="">
+                    <input class="add-asset-input unit-search" type="text" placeholder="Search room...">
+                    <div class="unit-dropdown-options" style="display:none;"></div>
+                    <input type="hidden" class="unit-selected-id">
+                  </div>
+                </div>
+                <div class="field">
+                  <p>From</p>
+                  <div class="unit-dropdown" data-column="from" data-selected-id="">
+                    <input class="add-asset-input unit-search" type="text" placeholder="Search source...">
+                    <div class="unit-dropdown-options" style="display:none;"></div>
+                    <input type="hidden" class="unit-selected-id">
+                  </div>
+                </div>
+              </div>
+
+              <div class="row">
+                <div class="field">
+                  <p>Status</p>
+                  <input type="hidden" name="status" id="status-item-input" value="inactive">
+                  <div id="add-asset-select">
+                    <p class="selected" value="inactive">Inactive</p>
+                    <div class="option">
+                      <p class="select" value="active">Active</p>
+                      <p class="select" value="inactive">Inactive</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div id="item-button">
+                <button type="button" class="discard-changes" style="background:#E2E0E0;">Cancel</button>
+                <button type="button" id="save-item" style="background:black; color:white;">Save</button>
+              </div>
+            </form>
+
+          </div>
+
+          <div id="save-data">
+            <div id="save-data-icon">
+              <img src="~/img/save.png" alt="save-icon" style="height:24px; width:24px;">
+            </div>
+            <p style="font-size:20px;">Save Changes?</p>
+            <p style="color:#1C1C1C;">Are you sure you want to save your<br>changes? This will update the current<br>record.</p>
+            <div id="item-save-button">
+              <button type="button" class="discard-save" style="background:#E2E0E0;">Cancel</button>
+              <button type="button" id="confirm-save-item" style="background:#1E40AF; color:white;">Save</button>
+            </div>
+          </div>
+
+          <div id="discard-data">
+            <div id="discard-data-icon">
+              <img src="~/img/trash.png" alt="discard-icon" style="height:24px; width:24px;">
+            </div>
+            <p style="font-size:20px;">Discard Changes?</p>
+            <p style="color:#1C1C1C;">Are you sure you want to discard your<br>changes? This will update the current<br>record.</p>
+            <div id="item-discard-button">
+              <button type="button" id="goback" style="background:#E2E0E0;">Keep editing</button>
+              <button type="button" id="confirm-discard-item" style="background:#991B1B; color:white;">Discard</button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+      <!-- ── END OVERLAY ──────────────────────────────────────────────────── -->
+
+      <hr class="hr" id="hr-top" style="display:none;">
+
+      <div id="main-content-categories">
+        <div id="category"></div>
+      </div>
+
+      <!-- SKELETON -->
+      <div id="skeleton-overlay">
+        <div class="sk-topbar">
+          <div class="skeleton sk-searchbar"></div>
+          <div class="sk-filters">
+            <div class="skeleton sk-filter"></div>
+            <div class="skeleton sk-filter"></div>
+            <div class="skeleton sk-filter"></div>
+            <div class="skeleton sk-filter"></div>
+          </div>
+          <div class="skeleton sk-button"></div>
+        </div>
+        <div class="sk-divider"></div>
+        <div class="sk-table-header">
+          <div class="sk-th"></div><div class="sk-th"></div><div class="sk-th"></div>
+          <div class="sk-th"></div><div class="sk-th"></div><div class="sk-th"></div>
+          <div class="sk-th"></div><div class="sk-th"></div><div class="sk-th"></div>
+          <div class="sk-th"></div>
+        </div>
+        <div class="sk-row"><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-lg"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-badge"></div></div>
+        <div class="sk-row"><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-lg"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-badge"></div></div>
+        <div class="sk-row"><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-lg"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-badge"></div></div>
+        <div class="sk-row"><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-lg"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-badge"></div></div>
+        <div class="sk-row"><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-lg"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-badge"></div></div>
+        <div class="sk-row"><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-lg"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-badge"></div></div>
+        <div class="sk-row"><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-lg"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-badge"></div></div>
+        <div class="sk-row"><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-lg"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-sm"></div><div class="skeleton sk-cell-md"></div><div class="skeleton sk-cell-badge"></div></div>
+      </div>
+      <!-- END SKELETON -->
+
+      <hr class="hr" id="hr-bottom" style="display:none;">
+      <div id="table" style="display:none;">
+        <table>
+          <thead>
+            <tr>
+              <th>No.</th>
+              <th>Category</th>
+              <th>Tag</th>
+              <th>Serial Number</th>
+              <th>Unit No.</th>
+              <th>Building</th>
+              <th>Room</th>
+              <th>From</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="table-body"></tbody>
+        </table>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="~/js/fulllist.js"></script>
+</body>
+</html>

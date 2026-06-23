@@ -17,6 +17,7 @@ public class InventoryController : ControllerBase
         _context = context;
         _connStr = configuration.GetConnectionString("DefaultConnection");
     }
+
     private async Task LogActivity(
         MySqlConnection connection,
         string action,
@@ -33,26 +34,30 @@ public class InventoryController : ControllerBase
         await cmd.ExecuteNonQueryAsync();
     }
 
+    private static string EscapeSqlString(string value)  => value.Replace("'", "''");
+    private static string EscapeIdentifier(string value) => value.Replace("`", "``");
+
+    // Mapping table name convention: u{type}
+    private static string MappingTable(string type) => $"u{type}";
+
+    // ─────────────────────────────
+    // GET LIST
+    // Builds a UNION ALL across all type_peri types.
+    // unit_no is resolved via the u{type} mapping table:
+    //   u{type}.item_id = p.id → u{type}.record_id = units.{type}_id → units.id
+    // Falls back to the item's own locid for building/room if not assigned to a unit.
+    // ─────────────────────────────
     [HttpGet("list")]
     public async Task<IActionResult> GetList()
     {
-        static string EscapeSqlString(string value) => value.Replace("'", "''");
-        static string EscapeIdentifier(string value) => value.Replace("`", "``");
-        static IEnumerable<string> FkCandidates(string type)
-        {
-            yield return $"{type}_id";
-
-            if (type.EndsWith("s", StringComparison.OrdinalIgnoreCase) && type.Length > 1)
-                yield return $"{type[..^1]}_id";
-        }
-
         using var connection = new MySqlConnection(_connStr);
         await connection.OpenAsync();
 
-        // 1. Load all types
+        // 1. Load all types from type_peri
         var typeNames = new List<(string type, string displayName)>();
         using (var typesQuery = new MySqlCommand(
-            "SELECT type, COALESCE(display_name, type) FROM type_peri WHERE type IS NOT NULL", connection))
+            "SELECT type, COALESCE(display_name, type) FROM type_peri WHERE type IS NOT NULL ORDER BY id",
+            connection))
         {
             using var typeReader = await typesQuery.ExecuteReaderAsync();
             while (await typeReader.ReadAsync())
@@ -61,131 +66,90 @@ public class InventoryController : ControllerBase
 
         if (typeNames.Count == 0) return Ok(new List<object>());
 
-        // 2. Detect direct FK types on units (e.g. monitor_id, keyboard_id, mouse_id)
-        var directTypeColumns = new Dictionary<string, string>();
-        var candidateColumns = typeNames
-            .SelectMany(t => FkCandidates(t.type))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-        var inList = string.Join(",", candidateColumns.Select(c => $"'{EscapeSqlString(c)}'"));
-        using (var colCmd = new MySqlCommand($@"
-            SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'units'
-            AND COLUMN_NAME IN ({inList})", connection))
-        {
-            using var colReader = await colCmd.ExecuteReaderAsync();
-            while (await colReader.ReadAsync())
-            {
-                var columnName = colReader.GetString(0);
-                var matchingType = typeNames.FirstOrDefault(t =>
-                    FkCandidates(t.type).Contains(columnName, StringComparer.OrdinalIgnoreCase));
-
-                if (!string.IsNullOrEmpty(matchingType.type))
-                    directTypeColumns[matchingType.type] = columnName;
-            }
-        }
-
-        // 3. Detect peri FK types on peripernalia (e.g. avr_id, lan_id, hdmi_id, powercord_id)
-        var periTypeColumns = new Dictionary<string, string>();
-        var periCandidates = typeNames.Where(t => !directTypeColumns.ContainsKey(t.type)).ToList();
-        if (periCandidates.Any())
-        {
-            var periCandidateColumns = periCandidates
-                .SelectMany(t => FkCandidates(t.type))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
-            var periInList = string.Join(",", periCandidateColumns.Select(c => $"'{EscapeSqlString(c)}'"));
-            using var periCmd = new MySqlCommand($@"
-                SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
-                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'peripernalia'
-                AND COLUMN_NAME IN ({periInList})", connection);
-            using var periReader = await periCmd.ExecuteReaderAsync();
-            while (await periReader.ReadAsync())
-            {
-                var columnName = periReader.GetString(0);
-                var matchingType = periCandidates.FirstOrDefault(t =>
-                    FkCandidates(t.type).Contains(columnName, StringComparer.OrdinalIgnoreCase));
-
-                if (!string.IsNullOrEmpty(matchingType.type))
-                    periTypeColumns[matchingType.type] = columnName;
-            }
-        }
-
-        // 4. Build UNION ALL
-        // building/room: COALESCE(unit's locid location, item's own locid location)
-        // from: always from the item itself (p.from), never overridden
+        // 2. Build UNION ALL — one SELECT per type
+        // unit_no: look up via u{type} mapping table
+        //   - u{type}.item_id = p.id  → gives us record_id (= units.{type}_id slot value)
+        //   - units.{type}_id = record_id → gives us units.id
+        // building/room: prefer the unit's location, fall back to item's own locid
         var unionParts = typeNames.Select(t =>
         {
-            string unitIdSubquery, buildingIdExpr, roomIdExpr, buildingExpr, roomExpr;
-            var typeTable = EscapeIdentifier(t.type);
+            var typeTable    = EscapeIdentifier(t.type);
+            var mappingTable = EscapeIdentifier(MappingTable(t.type));
+            var slotCol      = EscapeIdentifier($"{t.type}_id");
 
-            if (directTypeColumns.TryGetValue(t.type, out var directColumn))
-            {
-                var fkColumn = EscapeIdentifier(directColumn);
-                unitIdSubquery = $@"(SELECT u.id FROM units u WHERE u.`{fkColumn}` = p.id LIMIT 1)";
-                buildingIdExpr = $@"COALESCE(
-                                    (SELECT l.buildingid FROM units u JOIN loc l ON u.locid = l.id WHERE u.`{fkColumn}` = p.id LIMIT 1),
-                                    (SELECT l.buildingid FROM loc l WHERE l.id = p.locid))";
-                roomIdExpr     = $@"COALESCE(
-                                    (SELECT l.roomid FROM units u JOIN loc l ON u.locid = l.id WHERE u.`{fkColumn}` = p.id LIMIT 1),
-                                    (SELECT l.roomid FROM loc l WHERE l.id = p.locid))";
-                buildingExpr   = $@"COALESCE(
-                                    (SELECT b.name FROM units u JOIN loc l ON u.locid = l.id JOIN building b ON l.buildingid = b.id WHERE u.`{fkColumn}` = p.id LIMIT 1),
-                                    (SELECT b.name FROM loc l JOIN building b ON l.buildingid = b.id WHERE l.id = p.locid))";
-                roomExpr       = $@"COALESCE(
-                                    (SELECT r.name FROM units u JOIN loc l ON u.locid = l.id JOIN room r ON l.roomid = r.id WHERE u.`{fkColumn}` = p.id LIMIT 1),
-                                    (SELECT r.name FROM loc l JOIN room r ON l.roomid = r.id WHERE l.id = p.locid))";
-            }
-            else if (periTypeColumns.TryGetValue(t.type, out var periColumn))
-            {
-                var fkColumn = EscapeIdentifier(periColumn);
-                unitIdSubquery = $@"(SELECT u.id FROM units u JOIN peripernalia pr ON u.peri_id = pr.id WHERE pr.`{fkColumn}` = p.id LIMIT 1)";
-                buildingIdExpr = $@"COALESCE(
-                                    (SELECT l.buildingid FROM units u JOIN peripernalia pr ON u.peri_id = pr.id JOIN loc l ON u.locid = l.id WHERE pr.`{fkColumn}` = p.id LIMIT 1),
-                                    (SELECT l.buildingid FROM loc l WHERE l.id = p.locid))";
-                roomIdExpr     = $@"COALESCE(
-                                    (SELECT l.roomid FROM units u JOIN peripernalia pr ON u.peri_id = pr.id JOIN loc l ON u.locid = l.id WHERE pr.`{fkColumn}` = p.id LIMIT 1),
-                                    (SELECT l.roomid FROM loc l WHERE l.id = p.locid))";
-                buildingExpr   = $@"COALESCE(
-                                    (SELECT b.name FROM units u JOIN peripernalia pr ON u.peri_id = pr.id JOIN loc l ON u.locid = l.id JOIN building b ON l.buildingid = b.id WHERE pr.`{fkColumn}` = p.id LIMIT 1),
-                                    (SELECT b.name FROM loc l JOIN building b ON l.buildingid = b.id WHERE l.id = p.locid))";
-                roomExpr       = $@"COALESCE(
-                                    (SELECT r.name FROM units u JOIN peripernalia pr ON u.peri_id = pr.id JOIN loc l ON u.locid = l.id JOIN room r ON l.roomid = r.id WHERE pr.`{fkColumn}` = p.id LIMIT 1),
-                                    (SELECT r.name FROM loc l JOIN room r ON l.roomid = r.id WHERE l.id = p.locid))";
-            }
-            else
-            {
-                unitIdSubquery = "NULL";
-                buildingIdExpr = "(SELECT l.buildingid FROM loc l WHERE l.id = p.locid)";
-                roomIdExpr     = "(SELECT l.roomid FROM loc l WHERE l.id = p.locid)";
-                buildingExpr   = "(SELECT b.name FROM loc l JOIN building b ON l.buildingid = b.id WHERE l.id = p.locid)";
-                roomExpr       = "(SELECT r.name FROM loc l JOIN room r ON l.roomid = r.id WHERE l.id = p.locid)";
-            }
+            var unitIdSubquery = $@"(
+                SELECT u.id FROM `{mappingTable}` m
+                JOIN units u ON u.`{slotCol}` = m.record_id
+                WHERE m.item_id = p.id
+                LIMIT 1
+            )";
+
+            var buildingExpr = $@"COALESCE(
+                (SELECT b.name
+                 FROM `{mappingTable}` m
+                 JOIN units u   ON u.`{slotCol}` = m.record_id
+                 JOIN loc l     ON u.locid = l.id
+                 JOIN building b ON l.buildingid = b.id
+                 WHERE m.item_id = p.id LIMIT 1),
+                (SELECT b.name
+                 FROM loc l JOIN building b ON l.buildingid = b.id
+                 WHERE l.id = p.locid)
+            )";
+
+            var roomExpr = $@"COALESCE(
+                (SELECT r.name
+                 FROM `{mappingTable}` m
+                 JOIN units u ON u.`{slotCol}` = m.record_id
+                 JOIN loc l  ON u.locid = l.id
+                 JOIN room r ON l.roomid = r.id
+                 WHERE m.item_id = p.id LIMIT 1),
+                (SELECT r.name
+                 FROM loc l JOIN room r ON l.roomid = r.id
+                 WHERE l.id = p.locid)
+            )";
+
+            var buildingIdExpr = $@"COALESCE(
+                (SELECT l.buildingid
+                 FROM `{mappingTable}` m
+                 JOIN units u ON u.`{slotCol}` = m.record_id
+                 JOIN loc l  ON u.locid = l.id
+                 WHERE m.item_id = p.id LIMIT 1),
+                (SELECT l.buildingid FROM loc l WHERE l.id = p.locid)
+            )";
+
+            var roomIdExpr = $@"COALESCE(
+                (SELECT l.roomid
+                 FROM `{mappingTable}` m
+                 JOIN units u ON u.`{slotCol}` = m.record_id
+                 JOIN loc l  ON u.locid = l.id
+                 WHERE m.item_id = p.id LIMIT 1),
+                (SELECT l.roomid FROM loc l WHERE l.id = p.locid)
+            )";
 
             return $@"
                 SELECT
-                    p.id              AS id,
-                    '{EscapeSqlString(t.displayName)}' AS category,
-                    '{EscapeSqlString(t.type)}'        AS type_key,
+                    p.id                                    AS id,
+                    '{EscapeSqlString(t.displayName)}'      AS category,
+                    '{EscapeSqlString(t.type)}'             AS type_key,
                     p.tag,
-                    p.serialno        AS serial,
-                    s.status          AS status,
-                    {unitIdSubquery}  AS unit_no,
-                    {buildingIdExpr}  AS building_id,
-                    {buildingExpr}    AS building,
-                    {roomIdExpr}      AS room_id,
-                    {roomExpr}        AS room,
-                    p.`from`          AS from_id,
-                    f.source          AS `from`
+                    p.serialno                              AS serial,
+                    s.status                                AS status,
+                    {unitIdSubquery}                        AS unit_no,
+                    {buildingIdExpr}                        AS building_id,
+                    {buildingExpr}                          AS building,
+                    {roomIdExpr}                            AS room_id,
+                    {roomExpr}                              AS room,
+                    p.`from`                                AS from_id,
+                    f.source                                AS `from`
                 FROM `{typeTable}` p
                 LEFT JOIN status s ON p.status_id = s.id
-                LEFT JOIN `from` f ON p.`from` = f.id";
+                LEFT JOIN `from` f ON p.`from`    = f.id";
         });
 
-        var sql = string.Join(" UNION ALL ", unionParts) + " ORDER BY category";
+        var sql = string.Join("\nUNION ALL\n", unionParts) + "\nORDER BY category, tag";
 
         var items = new List<object>();
-        using var cmd = new MySqlCommand(sql, connection);
+        using var cmd    = new MySqlCommand(sql, connection);
         using var reader = await cmd.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {
@@ -218,6 +182,9 @@ public class InventoryController : ControllerBase
         return Ok(items);
     }
 
+    // ─────────────────────────────
+    // GET CATEGORIES
+    // ─────────────────────────────
     [HttpGet("categories")]
     public async Task<IActionResult> GetCategories()
     {
@@ -225,7 +192,8 @@ public class InventoryController : ControllerBase
         await connection.OpenAsync();
 
         var query = new MySqlCommand(
-            "SELECT id, type, COALESCE(display_name, type) AS display_name FROM type_peri", connection);
+            "SELECT id, type, COALESCE(display_name, type) AS display_name FROM type_peri ORDER BY id",
+            connection);
 
         var categories = new List<object>();
         using var reader = await query.ExecuteReaderAsync();
@@ -241,31 +209,39 @@ public class InventoryController : ControllerBase
 
         return Ok(categories);
     }
+
+    // ─────────────────────────────
+    // ADD ITEM
+    // When a new type is created:
+    //   1. Creates the item table ({type})
+    //   2. Creates the mapping table (u{type})
+    //   3. Adds a column {type}_id to units (nullable, unique)
+    //   4. Registers in type_peri with iscoretype = 0 (dynamic/deletable)
+    // ─────────────────────────────
     [HttpPost("additem")]
     public async Task<IActionResult> AddItem([FromBody] AddItemDto dto)
     {
         using var connection = new MySqlConnection(_connStr);
         await connection.OpenAsync();
-    
+
         var inputType = dto.Type.Trim();
-    
-        // ── Resolve actual type name (handles display_name aliases like Unit → sysunit) ──
+
+        // Resolve actual type name (handles display_name aliases e.g. Unit → sysunit)
         var resolveCmd = new MySqlCommand(@"
-            SELECT type FROM type_peri 
-            WHERE LOWER(type) = LOWER(@input) 
+            SELECT type FROM type_peri
+            WHERE LOWER(type) = LOWER(@input)
                OR LOWER(display_name) = LOWER(@input)
             LIMIT 1", connection);
         resolveCmd.Parameters.AddWithValue("@input", inputType);
         var resolvedType = (await resolveCmd.ExecuteScalarAsync())?.ToString();
-    
-        // If found, use the real table name; otherwise treat input as new type
+
         var newType = (resolvedType ?? inputType).ToLower().Trim();
-    
-        // sanitize — only allow alphanumeric and underscores
+
+        // Sanitize — only allow alphanumeric and underscores
         if (!System.Text.RegularExpressions.Regex.IsMatch(newType, @"^[a-z0-9_]+$"))
             return BadRequest("Invalid type name. Only letters, numbers, and underscores allowed.");
-    
-        // ── Only create new table if type truly doesn't exist ────────────────
+
+        // ── Only create new tables/columns if type truly doesn't exist ────────
         var typeCheck = new MySqlCommand(
             "SELECT COUNT(*) FROM type_peri WHERE LOWER(type) = @type", connection);
         typeCheck.Parameters.AddWithValue("@type", newType);
@@ -273,8 +249,9 @@ public class InventoryController : ControllerBase
 
         if (exists == 0)
         {
-            var createTable = new MySqlCommand($@"
-                CREATE TABLE IF NOT EXISTS `{newType}` (
+            // 1. Create item table
+            await new MySqlCommand($@"
+                CREATE TABLE IF NOT EXISTS `{EscapeIdentifier(newType)}` (
                     id        INT(11)      NOT NULL AUTO_INCREMENT,
                     tag       VARCHAR(255) NULL DEFAULT NULL,
                     status_id INT(11)      NULL DEFAULT NULL,
@@ -282,97 +259,95 @@ public class InventoryController : ControllerBase
                     locid     INT(11)      NULL DEFAULT NULL,
                     `from`    INT(11)      NULL DEFAULT NULL,
                     PRIMARY KEY (id),
-                    CONSTRAINT `fk_{newType}_status`
-                        FOREIGN KEY (status_id) REFERENCES status(id),
-                    CONSTRAINT `fk_{newType}_loc`
-                        FOREIGN KEY (locid) REFERENCES loc(id),
-                    CONSTRAINT `fk_{newType}_from`
-                        FOREIGN KEY (`from`) REFERENCES `from`(id)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;", connection);
+                    CONSTRAINT `fk_{newType}_status` FOREIGN KEY (status_id) REFERENCES status(id),
+                    CONSTRAINT `fk_{newType}_loc`    FOREIGN KEY (locid)     REFERENCES loc(id),
+                    CONSTRAINT `fk_{newType}_from`   FOREIGN KEY (`from`)    REFERENCES `from`(id)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;", connection)
+                .ExecuteNonQueryAsync();
 
-            await createTable.ExecuteNonQueryAsync();
+            // 2. Create mapping table u{type}
+            //    record_id → units.{type}_id (slot key)
+            //    item_id   → {type}.id
+            await new MySqlCommand($@"
+                CREATE TABLE IF NOT EXISTS `{EscapeIdentifier(MappingTable(newType))}` (
+                    id        INT NOT NULL AUTO_INCREMENT,
+                    record_id INT NULL,
+                    item_id   INT NULL,
+                    PRIMARY KEY (id),
+                    CONSTRAINT `fk_u{newType}_item`
+                        FOREIGN KEY (item_id) REFERENCES `{EscapeIdentifier(newType)}`(id)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;", connection)
+                .ExecuteNonQueryAsync();
 
-            var insertType = new MySqlCommand(
-                "INSERT INTO type_peri (type, display_name) VALUES (@type, @display)",
-                connection);
+            // 3. Add slot column to units table (nullable, unique)
+            //    Wrapped in try/catch — safe if column already exists
+            try
+            {
+                await new MySqlCommand($@"
+                    ALTER TABLE units
+                    ADD COLUMN `{EscapeIdentifier(newType + "_id")}` INT NULL DEFAULT NULL,
+                    ADD UNIQUE KEY `uq_{newType}_id` (`{EscapeIdentifier(newType + "_id")}`);",
+                    connection)
+                    .ExecuteNonQueryAsync();
+            }
+            catch (MySqlException ex) when (ex.Number == 1060)
+            {
+                // Column already exists — safe to ignore
+            }
 
-            insertType.Parameters.AddWithValue("@type", newType);
-            insertType.Parameters.AddWithValue("@display", dto.Type.Trim());
+            // 4. Register in type_peri (iscoretype = 0 = dynamic/deletable)
+            await new MySqlCommand(@"
+                INSERT INTO type_peri (type, display_name, iscoretype)
+                VALUES (@type, @display, 0)", connection)
+            {
+                Parameters =
+                {
+                    new MySqlParameter("@type",    newType),
+                    new MySqlParameter("@display", dto.Type.Trim()),
+                }
+            }.ExecuteNonQueryAsync();
 
-            await insertType.ExecuteNonQueryAsync();
-
-            // LOG NEW TYPE
-            await LogActivity(
-                connection,
-                "INSERT",
-                $"New type created: {newType.ToUpper()}"
-            );
+            await LogActivity(connection, "INSERT",
+                $"New category created: {newType.ToUpper()} (item table + mapping table + units slot)");
         }
 
-        // ── resolve status ──────────────────────────────────────────────────
+        // ── Resolve status ────────────────────────────────────────────────────
         var statusCmd = new MySqlCommand(
-            "SELECT id FROM status WHERE LOWER(status) = LOWER(@status)",
-            connection);
-
+            "SELECT id FROM status WHERE LOWER(status) = LOWER(@status)", connection);
         statusCmd.Parameters.AddWithValue("@status", dto.Status);
-
         var statusId = await statusCmd.ExecuteScalarAsync();
+        if (statusId == null) return BadRequest("Invalid status");
 
-        if (statusId == null)
-            return BadRequest("Invalid status");
-
-        // ── resolve building ────────────────────────────────────────────────
+        // ── Resolve building ──────────────────────────────────────────────────
         int? buildingId = dto.BuildingId;
-
         if (buildingId == null && !string.IsNullOrWhiteSpace(dto.NewBuilding))
         {
             var buildingCmd = new MySqlCommand(
-                "INSERT INTO building (name) VALUES (@name); SELECT LAST_INSERT_ID();",
-                connection);
-
+                "INSERT INTO building (name) VALUES (@name); SELECT LAST_INSERT_ID();", connection);
             buildingCmd.Parameters.AddWithValue("@name", dto.NewBuilding.Trim());
-
             buildingId = Convert.ToInt32(await buildingCmd.ExecuteScalarAsync());
-
-            await LogActivity(
-                connection,
-                "INSERT",
-                $"Building added: {dto.NewBuilding}"
-            );
+            await LogActivity(connection, "INSERT", $"Building added: {dto.NewBuilding}");
         }
 
-        // ── resolve room ────────────────────────────────────────────────────
+        // ── Resolve room ──────────────────────────────────────────────────────
         int? roomId = dto.RoomId;
-
         if (roomId == null && !string.IsNullOrWhiteSpace(dto.NewRoom))
         {
             var roomCmd = new MySqlCommand(
-                "INSERT INTO room (name) VALUES (@name); SELECT LAST_INSERT_ID();",
-                connection);
-
+                "INSERT INTO room (name) VALUES (@name); SELECT LAST_INSERT_ID();", connection);
             roomCmd.Parameters.AddWithValue("@name", dto.NewRoom.Trim());
-
             roomId = Convert.ToInt32(await roomCmd.ExecuteScalarAsync());
-
-            await LogActivity(
-                connection,
-                "INSERT",
-                $"Room added: {dto.NewRoom}"
-            );
+            await LogActivity(connection, "INSERT", $"Room added: {dto.NewRoom}");
         }
 
-        // ── resolve loc ─────────────────────────────────────────────────────
+        // ── Resolve loc ───────────────────────────────────────────────────────
         int? locId = null;
-
         if (buildingId.HasValue && roomId.HasValue)
         {
             var locCheck = new MySqlCommand(
-                "SELECT id FROM loc WHERE buildingid = @b AND roomid = @r LIMIT 1",
-                connection);
-
+                "SELECT id FROM loc WHERE buildingid = @b AND roomid = @r LIMIT 1", connection);
             locCheck.Parameters.AddWithValue("@b", buildingId.Value);
             locCheck.Parameters.AddWithValue("@r", roomId.Value);
-
             var existingLoc = await locCheck.ExecuteScalarAsync();
 
             if (existingLoc != null)
@@ -384,87 +359,53 @@ public class InventoryController : ControllerBase
                 var locCmd = new MySqlCommand(
                     "INSERT INTO loc (buildingid, roomid) VALUES (@b, @r); SELECT LAST_INSERT_ID();",
                     connection);
-
                 locCmd.Parameters.AddWithValue("@b", buildingId.Value);
                 locCmd.Parameters.AddWithValue("@r", roomId.Value);
-
                 locId = Convert.ToInt32(await locCmd.ExecuteScalarAsync());
             }
         }
 
-        // ── resolve from ────────────────────────────────────────────────────
+        // ── Resolve from ──────────────────────────────────────────────────────
         int? fromId = dto.FromId;
-
         if (fromId == null && !string.IsNullOrWhiteSpace(dto.NewFrom))
         {
             var newFromCmd = new MySqlCommand(
-                "INSERT INTO `from` (source) VALUES (@source); SELECT LAST_INSERT_ID();",
-                connection);
-
+                "INSERT INTO `from` (source) VALUES (@source); SELECT LAST_INSERT_ID();", connection);
             newFromCmd.Parameters.AddWithValue("@source", dto.NewFrom.Trim());
-
             fromId = Convert.ToInt32(await newFromCmd.ExecuteScalarAsync());
-
-            await LogActivity(
-                connection,
-                "INSERT",
-                $"New source added: {dto.NewFrom}"
-            );
+            await LogActivity(connection, "INSERT", $"New source added: {dto.NewFrom}");
         }
 
-        // ── insert item ─────────────────────────────────────────────────────
+        // ── Insert item ───────────────────────────────────────────────────────
         var insertCmd = new MySqlCommand($@"
-            INSERT INTO `{newType}` (tag, serialno, status_id, `from`, locid)
-            VALUES (@tag, @serial, @statusId, @fromId, @locId)",
-            connection);
+            INSERT INTO `{EscapeIdentifier(newType)}` (tag, serialno, status_id, `from`, locid)
+            VALUES (@tag, @serial, @statusId, @fromId, @locId)", connection);
 
-        insertCmd.Parameters.AddWithValue("@tag", dto.Tag);
-        insertCmd.Parameters.AddWithValue("@serial",
-            string.IsNullOrEmpty(dto.Serial)
-                ? DBNull.Value
-                : dto.Serial);
-
+        insertCmd.Parameters.AddWithValue("@tag",      dto.Tag);
+        insertCmd.Parameters.AddWithValue("@serial",   string.IsNullOrEmpty(dto.Serial) ? DBNull.Value : dto.Serial);
         insertCmd.Parameters.AddWithValue("@statusId", statusId);
-
-        insertCmd.Parameters.AddWithValue("@fromId",
-            fromId.HasValue
-                ? fromId.Value
-                : DBNull.Value);
-
-        insertCmd.Parameters.AddWithValue("@locId",
-            locId.HasValue
-                ? locId.Value
-                : DBNull.Value);
+        insertCmd.Parameters.AddWithValue("@fromId",   fromId.HasValue ? fromId.Value : DBNull.Value);
+        insertCmd.Parameters.AddWithValue("@locId",    locId.HasValue  ? locId.Value  : DBNull.Value);
 
         await insertCmd.ExecuteNonQueryAsync();
 
-        // ─────────────────────────────
-        // LOG ITEM INSERT
-        // ─────────────────────────────
-        await LogActivity(
-            connection,
-            "INSERT",
-            $"{newType.ToUpper()} item added (Tag: {dto.Tag})"
-        );
+        await LogActivity(connection, "INSERT", $"{newType.ToUpper()} item added (Tag: {dto.Tag})");
 
-        return Ok(new
-        {
-            message = "Item added successfully."
-        });
+        return Ok(new { message = "Item added successfully." });
     }
 }
 
 public class AddItemDto
 {
-    public string Type { get; set; } = "";
-    public string Tag { get; set; } = "";
-    public string? Serial { get; set; }
-    public string Status { get; set; } = "";
-    public int? FromId { get; set; }
-    public int? BuildingId { get; set; }
+    public string  Type        { get; set; } = "";
+    public string  Tag         { get; set; } = "";
+    public string? Serial      { get; set; }
+    public string  Status      { get; set; } = "";
+    public int?    FromId      { get; set; }
+    public int?    BuildingId  { get; set; }
     public string? NewBuilding { get; set; }
-    public int? RoomId { get; set; }
-    public string? NewRoom { get; set; }
-    public string? NewType { get; set; }
-    public string? NewFrom { get; set; }
+    public int?    RoomId      { get; set; }
+    public string? NewRoom     { get; set; }
+    public string? NewType     { get; set; }
+    public string? NewFrom     { get; set; }
 }
