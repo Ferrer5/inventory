@@ -98,11 +98,17 @@ public class UnitController : ControllerBase
     }
 
     // Gets the slot value (units.{type}_id) for a given unit
-    private async Task<int?> GetSlotValue(MySqlConnection conn, int unitId, string type)
+    // FIX: added MySqlTransaction? tx parameter so commands inside a transaction
+    //      use the connection's active transaction and avoid the
+    //      "not the connection's active transaction" error.
+    private async Task<int?> GetSlotValue(MySqlConnection conn, int unitId, string type,
+        MySqlTransaction? tx = null)
     {
         var col = EscapeIdentifier(SlotColumn(type));
-        using var cmd = new MySqlCommand(
-            $"SELECT `{col}` FROM units WHERE id = @unitId", conn);
+        var sql = $"SELECT `{col}` FROM units WHERE id = @unitId";
+        using var cmd = tx != null
+            ? new MySqlCommand(sql, conn, tx)
+            : new MySqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("@unitId", unitId);
         var val = await cmd.ExecuteScalarAsync();
         if (val == null || val == DBNull.Value) return null;
@@ -257,7 +263,8 @@ public class UnitController : ControllerBase
             if (Convert.ToInt32(await typeCheck.ExecuteScalarAsync()) == 0)
                 return BadRequest("Unknown category type");
 
-            var slotVal = await GetSlotValue(conn, dto.UnitId, type);
+            // FIX: pass tx so GetSlotValue uses the active transaction
+            var slotVal = await GetSlotValue(conn, dto.UnitId, type, tx);
 
             // If no slot yet, use itemId as the slot value (first item defines the slot)
             if (!slotVal.HasValue)
@@ -303,7 +310,8 @@ public class UnitController : ControllerBase
 
         try
         {
-            var slotVal = await GetSlotValue(conn, dto.UnitId, type);
+            // FIX: pass tx so GetSlotValue uses the active transaction
+            var slotVal = await GetSlotValue(conn, dto.UnitId, type, tx);
             if (!slotVal.HasValue)
                 return BadRequest("No slot assigned for this category");
 
@@ -355,7 +363,8 @@ public class UnitController : ControllerBase
 
         try
         {
-            var slotVal = await GetSlotValue(conn, dto.UnitId, type);
+            // FIX: pass tx so GetSlotValue uses the active transaction
+            var slotVal = await GetSlotValue(conn, dto.UnitId, type, tx);
             if (!slotVal.HasValue)
                 return BadRequest("No slot assigned for this category");
 
@@ -415,7 +424,8 @@ public class UnitController : ControllerBase
 
             foreach (var (type, _) in categories)
             {
-                var slotVal = await GetSlotValue(conn, id, type);
+                // FIX: pass tx so GetSlotValue uses the active transaction
+                var slotVal = await GetSlotValue(conn, id, type, tx);
                 if (!slotVal.HasValue) continue;
 
                 var mappingTable = EscapeIdentifier(MappingTable(type));
