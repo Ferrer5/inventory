@@ -475,6 +475,13 @@ public class UnitController : ControllerBase
             // Clean up loc if it exists
             if (locId.HasValue)
             {
+                // Clear any sysunit rows referencing this loc first,
+                // otherwise fk_sysunit_loc FK constraint blocks the DELETE.
+                using var clearSysUnit = new MySqlCommand(
+                    "UPDATE sysunit SET locid = NULL WHERE locid = @locId", conn, tx);
+                clearSysUnit.Parameters.AddWithValue("@locId", locId.Value);
+                await clearSysUnit.ExecuteNonQueryAsync();
+
                 using var deleteLoc = new MySqlCommand(
                     "DELETE FROM loc WHERE id = @id", conn, tx);
                 deleteLoc.Parameters.AddWithValue("@id", locId.Value);
