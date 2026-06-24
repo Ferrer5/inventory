@@ -674,65 +674,303 @@ public class UnitController : ControllerBase
         return Ok(categories);
     }
 
+    // ── GET /api/unit/toggleprecheck/{type} ───────────────────────────────────
+    // Called BEFORE the user confirms toggle OFF.
+    // Returns how many items are currently assigned so the warning dialog
+    // can show a meaningful count without any side effects.
+    [HttpGet("toggleprecheck/{type}")]
+    public async Task<IActionResult> TogglePrecheck(string type)
+    {
+        using var conn = new MySqlConnection(_connStr);
+        await conn.OpenAsync();
+
+        string dbName;
+        using (var dbCmd = new MySqlCommand("SELECT DATABASE()", conn))
+            dbName = (string)(await dbCmd.ExecuteScalarAsync())!;
+
+        bool mappingExists = await TableExists(conn, null, dbName, MappingTable(type));
+        if (!mappingExists)
+            return Ok(new { assignedItems = 0 });
+
+        var mappingTable = EscapeIdentifier(MappingTable(type));
+        using var countCmd = new MySqlCommand(
+            $"SELECT COUNT(DISTINCT item_id) FROM `{mappingTable}`", conn);
+        var count = Convert.ToInt32(await countCmd.ExecuteScalarAsync());
+        return Ok(new { assignedItems = count });
+    }
+
     // ── POST /api/unit/togglecategory ─────────────────────────────────────────
-    // Toggles a category's membership in the Unit page.
-    // When turning OFF (isCore = false):
-    //   - Sets all items assigned via u{type} back to inactive (status_id = 2)
-    //   - Does NOT drop tables or delete mapping rows — data is preserved
-    // When turning ON (isCore = true):
-    //   - Just flips the flag — existing mapping data shows up again immediately
+    // Toggle OFF (isCore = false):
+    //   1. Set all items in u{type} to inactive (status_id = 2)
+    //   2. Drop FK constraints on u{type} (looked up dynamically via information_schema)
+    //   3. DROP TABLE u{type}
+    //   4. Drop FK constraint on units.{type}_id, then DROP COLUMN
+    //   5. Set iscoretype = 0
+    //
+    // Toggle ON (isCore = true):
+    //   1. ADD COLUMN units.{type}_id INT NULL UNIQUE
+    //   2. CREATE TABLE u{type} (id, record_id, item_id)
+    //   3. ADD FK u{type}.item_id → {type}(id)
+    //   4. ADD FK u{type}.record_id → units({type}_id)
+    //   5. Set iscoretype = 1
     [HttpPost("togglecategory")]
     public async Task<IActionResult> ToggleCategory([FromBody] ToggleCategoryDto dto)
     {
         using var conn = new MySqlConnection(_connStr);
         await conn.OpenAsync();
-        using var tx = await conn.BeginTransactionAsync();
 
-        try
+        // ── Validate type exists ───────────────────────────────────────────────
+        using (var typeCheck = new MySqlCommand(
+            "SELECT COUNT(*) FROM type_peri WHERE type = @type", conn))
         {
-            // Validate type exists
-            using var typeCheck = new MySqlCommand(
-                "SELECT COUNT(*) FROM type_peri WHERE type = @type", conn, tx);
             typeCheck.Parameters.AddWithValue("@type", dto.Type);
             if (Convert.ToInt32(await typeCheck.ExecuteScalarAsync()) == 0)
                 return BadRequest("Unknown type");
+        }
 
-            // If turning OFF — revert all assigned items back to inactive
-            if (!dto.IsCore)
+        var safeType     = EscapeIdentifier(dto.Type);
+        var mappingTable = EscapeIdentifier(MappingTable(dto.Type));
+        var slotCol      = EscapeIdentifier(SlotColumn(dto.Type));
+
+        // ── Need database name for information_schema lookups ──────────────────
+        string dbName;
+        using (var dbCmd = new MySqlCommand("SELECT DATABASE()", conn))
+            dbName = (string)(await dbCmd.ExecuteScalarAsync())!;
+
+        // NOTE: DDL statements (ALTER TABLE, DROP TABLE, CREATE TABLE) auto-commit
+        // in MySQL InnoDB and cannot be rolled back. The transaction below covers
+        // only the DML steps (status updates, iscoretype flip). The DDL steps run
+        // on the bare connection before the transaction is opened.
+
+        if (!dto.IsCore)
+        {
+            // ── TOGGLE OFF ─────────────────────────────────────────────────────
+
+            bool mappingExists = await TableExists(conn, null, dbName, MappingTable(dto.Type));
+
+            // 1. Collect item_ids and set them inactive (DML — do inside tx)
+            var itemIds = new List<int>();
+
+            if (mappingExists)
             {
-                var mappingTable = EscapeIdentifier(MappingTable(dto.Type));
-
-                var itemIds = new List<int>();
-                try
-                {
-                    using var itemsCmd = new MySqlCommand(
-                        $"SELECT DISTINCT item_id FROM `{mappingTable}`",
-                        conn, tx);
-                    using var reader = await itemsCmd.ExecuteReaderAsync();
-                    while (await reader.ReadAsync())
-                        itemIds.Add(reader.GetInt32(0));
-                }
-                catch { /* mapping table may not exist — safe to skip */ }
-
-                foreach (var itemId in itemIds)
-                    await SetItemStatusRaw(conn, dto.Type, itemId, 2, tx);
+                using var itemsCmd = new MySqlCommand(
+                    $"SELECT DISTINCT item_id FROM `{mappingTable}`", conn);
+                using var reader = await itemsCmd.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                    itemIds.Add(reader.GetInt32(0));
             }
 
-            // Flip the flag
-            using var updateCmd = new MySqlCommand(
-                "UPDATE type_peri SET iscoretype = @val WHERE type = @type", conn, tx);
-            updateCmd.Parameters.AddWithValue("@val",  dto.IsCore ? 1 : 0);
-            updateCmd.Parameters.AddWithValue("@type", dto.Type);
-            await updateCmd.ExecuteNonQueryAsync();
+            // Open tx for DML only
+            using var tx = await conn.BeginTransactionAsync();
+            try
+            {
+                foreach (var itemId in itemIds)
+                    await SetItemStatusRaw(conn, dto.Type, itemId, 2, tx);
 
-            await tx.CommitAsync();
-            return Ok(new { type = dto.Type, isCoreType = dto.IsCore });
+                // Flip iscoretype inside the same tx
+                using var updateOff = new MySqlCommand(
+                    "UPDATE type_peri SET iscoretype = 0 WHERE type = @type", conn, tx);
+                updateOff.Parameters.AddWithValue("@type", dto.Type);
+                await updateOff.ExecuteNonQueryAsync();
+
+                await tx.CommitAsync();
+            }
+            catch (Exception ex)
+            {
+                await tx.RollbackAsync();
+                return StatusCode(500, ex.Message);
+            }
+
+            // 2–4. DDL — runs outside any transaction (auto-commits in MySQL)
+            try
+            {
+                if (mappingExists)
+                {
+                    // Drop FKs on u{type}
+                    var fkNames = await GetForeignKeyNames(conn, null, dbName, MappingTable(dto.Type));
+                    foreach (var fk in fkNames)
+                    {
+                        using var dropFk = new MySqlCommand(
+                            $"ALTER TABLE `{mappingTable}` DROP FOREIGN KEY `{EscapeIdentifier(fk)}`",
+                            conn);
+                        await dropFk.ExecuteNonQueryAsync();
+                    }
+
+                    // Drop the mapping table
+                    using var dropTable = new MySqlCommand(
+                        $"DROP TABLE `{mappingTable}`", conn);
+                    await dropTable.ExecuteNonQueryAsync();
+                }
+
+                // Drop FK on units.{type}_id then drop the column
+                bool slotColExists = await ColumnExists(conn, null, dbName, "units", SlotColumn(dto.Type));
+                if (slotColExists)
+                {
+                    var unitsFkNames = await GetForeignKeyNamesForColumn(
+                        conn, null, dbName, "units", SlotColumn(dto.Type));
+                    foreach (var fk in unitsFkNames)
+                    {
+                        using var dropFk = new MySqlCommand(
+                            $"ALTER TABLE `units` DROP FOREIGN KEY `{EscapeIdentifier(fk)}`",
+                            conn);
+                        await dropFk.ExecuteNonQueryAsync();
+                    }
+
+                    using var dropCol = new MySqlCommand(
+                        $"ALTER TABLE `units` DROP COLUMN `{slotCol}`", conn);
+                    await dropCol.ExecuteNonQueryAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"DDL error during toggle OFF: {ex.Message}");
+            }
+
+            return Ok(new { type = dto.Type, isCoreType = false, affectedItems = itemIds.Count });
         }
-        catch (Exception ex)
+        else
         {
-            await tx.RollbackAsync();
-            return StatusCode(500, ex.Message);
+            // ── TOGGLE ON ──────────────────────────────────────────────────────
+
+            // All DDL — runs outside any transaction
+            try
+            {
+                // 1. Add units.{type}_id INT NULL UNIQUE if missing
+                bool slotColExists = await ColumnExists(conn, null, dbName, "units", SlotColumn(dto.Type));
+                if (!slotColExists)
+                {
+                    using var addCol = new MySqlCommand(
+                        $"ALTER TABLE `units` ADD COLUMN `{slotCol}` INT NULL, ADD UNIQUE(`{slotCol}`)",
+                        conn);
+                    await addCol.ExecuteNonQueryAsync();
+                }
+
+                // 2. Create u{type} mapping table if missing
+                bool mappingExists = await TableExists(conn, null, dbName, MappingTable(dto.Type));
+                if (!mappingExists)
+                {
+                    using var createTable = new MySqlCommand($@"
+                        CREATE TABLE `{mappingTable}` (
+                            id        INT NOT NULL AUTO_INCREMENT,
+                            record_id INT NULL,
+                            item_id   INT NULL,
+                            PRIMARY KEY (id)
+                        )", conn);
+                    await createTable.ExecuteNonQueryAsync();
+
+                    // 3. FK: u{type}.item_id → {type}(id)
+                    using var fk1 = new MySqlCommand($@"
+                        ALTER TABLE `{mappingTable}`
+                            ADD CONSTRAINT `{mappingTable}_ibfk_item`
+                            FOREIGN KEY (item_id) REFERENCES `{safeType}`(id)",
+                        conn);
+                    await fk1.ExecuteNonQueryAsync();
+
+                    // 4. FK: u{type}.record_id → units({type}_id)
+                    using var fk2 = new MySqlCommand($@"
+                        ALTER TABLE `{mappingTable}`
+                            ADD CONSTRAINT `{mappingTable}_ibfk_record`
+                            FOREIGN KEY (record_id) REFERENCES `units`(`{slotCol}`)",
+                        conn);
+                    await fk2.ExecuteNonQueryAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"DDL error during toggle ON: {ex.Message}");
+            }
+
+            // Flip iscoretype (DML — use a small tx)
+            using var tx = await conn.BeginTransactionAsync();
+            try
+            {
+                using var updateOn = new MySqlCommand(
+                    "UPDATE type_peri SET iscoretype = 1 WHERE type = @type", conn, tx);
+                updateOn.Parameters.AddWithValue("@type", dto.Type);
+                await updateOn.ExecuteNonQueryAsync();
+                await tx.CommitAsync();
+            }
+            catch (Exception ex)
+            {
+                await tx.RollbackAsync();
+                return StatusCode(500, ex.Message);
+            }
+
+            return Ok(new { type = dto.Type, isCoreType = true, affectedItems = 0 });
         }
+    }
+
+    // ── Schema helpers ─────────────────────────────────────────────────────────
+
+    private static async Task<bool> TableExists(
+        MySqlConnection conn, MySqlTransaction? tx, string dbName, string tableName)
+    {
+        const string sql = @"SELECT COUNT(*) FROM information_schema.TABLES
+                             WHERE TABLE_SCHEMA = @db AND TABLE_NAME = @tbl";
+        using var cmd = tx != null
+            ? new MySqlCommand(sql, conn, tx)
+            : new MySqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("@db",  dbName);
+        cmd.Parameters.AddWithValue("@tbl", tableName);
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync()) > 0;
+    }
+
+    private static async Task<bool> ColumnExists(
+        MySqlConnection conn, MySqlTransaction? tx, string dbName, string tableName, string columnName)
+    {
+        const string sql = @"SELECT COUNT(*) FROM information_schema.COLUMNS
+                             WHERE TABLE_SCHEMA = @db AND TABLE_NAME = @tbl AND COLUMN_NAME = @col";
+        using var cmd = tx != null
+            ? new MySqlCommand(sql, conn, tx)
+            : new MySqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("@db",  dbName);
+        cmd.Parameters.AddWithValue("@tbl", tableName);
+        cmd.Parameters.AddWithValue("@col", columnName);
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync()) > 0;
+    }
+
+    // Returns all FK constraint names on a given table
+    private static async Task<List<string>> GetForeignKeyNames(
+        MySqlConnection conn, MySqlTransaction? tx, string dbName, string tableName)
+    {
+        var names = new List<string>();
+        const string sql = @"SELECT DISTINCT CONSTRAINT_NAME
+                             FROM information_schema.KEY_COLUMN_USAGE
+                             WHERE TABLE_SCHEMA = @db
+                               AND TABLE_NAME   = @tbl
+                               AND REFERENCED_TABLE_NAME IS NOT NULL";
+        using var cmd = tx != null
+            ? new MySqlCommand(sql, conn, tx)
+            : new MySqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("@db",  dbName);
+        cmd.Parameters.AddWithValue("@tbl", tableName);
+        using var reader = await cmd.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+            names.Add(reader.GetString(0));
+        return names;
+    }
+
+    // Returns FK constraint names that reference a specific column on a table
+    private static async Task<List<string>> GetForeignKeyNamesForColumn(
+        MySqlConnection conn, MySqlTransaction? tx, string dbName, string tableName, string columnName)
+    {
+        var names = new List<string>();
+        const string sql = @"SELECT DISTINCT CONSTRAINT_NAME
+                             FROM information_schema.KEY_COLUMN_USAGE
+                             WHERE TABLE_SCHEMA = @db
+                               AND TABLE_NAME   = @tbl
+                               AND COLUMN_NAME  = @col
+                               AND REFERENCED_TABLE_NAME IS NOT NULL";
+        using var cmd = tx != null
+            ? new MySqlCommand(sql, conn, tx)
+            : new MySqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("@db",  dbName);
+        cmd.Parameters.AddWithValue("@tbl", tableName);
+        cmd.Parameters.AddWithValue("@col", columnName);
+        using var reader = await cmd.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+            names.Add(reader.GetString(0));
+        return names;
     }
 }
 

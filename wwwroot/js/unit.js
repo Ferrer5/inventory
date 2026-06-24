@@ -1094,6 +1094,42 @@ function showConfirm(message, onConfirm) {
   confirmOverlay.classList.add('active');
 }
 
+// ── Destructive confirm dialog ────────────────────────────────────────────────
+// Like showConfirm but with a red confirm button, multi-line HTML message,
+// and a separate cancel callback. Used for toggle OFF warnings.
+function showDestructiveConfirm(message, onConfirm, onCancel) {
+  const msgEl = document.getElementById('confirm-message');
+  msgEl.innerHTML = message;
+
+  // Style the yes button as destructive
+  confirmYes.style.cssText = `
+    background:#dc2626; color:#fff; border:none;
+    border-radius:8px; padding:8px 20px; font-size:13px;
+    font-weight:600; cursor:pointer;
+  `;
+  confirmYes.textContent = 'Remove category';
+
+  const cleanup = () => {
+    confirmOverlay.classList.remove('active');
+    // Restore button to its original stylesheet-driven state
+    confirmYes.removeAttribute('style');
+    confirmYes.textContent = 'Yes';
+    msgEl.innerHTML        = '';
+    confirmYes.removeEventListener('click', onYes);
+    confirmNo.removeEventListener('click', onNo);
+    confirmOverlay.removeEventListener('click', onOutside);
+  };
+
+  const onYes     = () => { cleanup(); onConfirm(); };
+  const onNo      = () => { cleanup(); if (onCancel) onCancel(); };
+  const onOutside = e  => { if (e.target === confirmOverlay) { cleanup(); if (onCancel) onCancel(); } };
+
+  confirmYes.addEventListener('click', onYes);
+  confirmNo.addEventListener('click', onNo);
+  confirmOverlay.addEventListener('click', onOutside);
+  confirmOverlay.classList.add('active');
+}
+
 // ── Skeleton ──────────────────────────────────────────────────────────────────
 function hideSkeleton() {
   const skeleton = document.getElementById('skeleton-overlay');
@@ -1145,10 +1181,6 @@ function repositionNotifs() {
     offset += c.offsetHeight + 10;
   });
 }
-
-
-
-
 
 // ── Manage Categories Panel ───────────────────────────────────────────────────
 
@@ -1219,34 +1251,93 @@ async function renderManageCategoryList() {
     label.appendChild(slider);
 
     checkbox.addEventListener('change', async () => {
-      checkbox.disabled = true;
+      // ── Toggle ON — no warning, just proceed ────────────────────────────
+      if (checkbox.checked) {
+        checkbox.disabled = true;
 
-      const res = await fetch('/api/unit/togglecategory', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ type: cat.type, isCore: checkbox.checked }),
-      });
+        const res = await fetch('/api/unit/togglecategory', {
+          method:  'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body:    JSON.stringify({ type: cat.type, isCore: true }),
+        });
 
-      if (!res.ok) {
-        // Revert on failure
-        checkbox.checked  = !checkbox.checked;
+        if (!res.ok) {
+          checkbox.checked  = false;
+          checkbox.disabled = false;
+          showNotification('FAILED!', `Failed to enable "${cat.displayName}".`);
+          return;
+        }
+
         checkbox.disabled = false;
-        showNotification('FAILED!', `Failed to update category "${cat.displayName}".`);
+        label.title = 'Remove from units';
+        showNotification('SUCCESS!', `"${cat.displayName}" added to units.`);
+        await loadUnits();
         return;
       }
 
+      // ── Toggle OFF — precheck first, then show destructive warning ───────
+
+      // Revert checkbox visually while the confirm dialog is open
+      // (user hasn't confirmed yet)
+      checkbox.checked  = true;
+      checkbox.disabled = true;
+
+      let assignedItems = 0;
+      try {
+        const pre = await fetch(`/api/unit/toggleprecheck/${encodeURIComponent(cat.type)}`);
+        if (pre.ok) ({ assignedItems } = await pre.json());
+      } catch { /* proceed with 0 if precheck fails */ }
+
       checkbox.disabled = false;
-      label.title = checkbox.checked ? 'Remove from units' : 'Add to units';
 
-      showNotification(
-        'SUCCESS!',
-        checkbox.checked
-          ? `"${cat.displayName}" added to units.`
-          : `"${cat.displayName}" removed from units.`
+      // Build the HTML warning message
+      const itemWarning = assignedItems > 0
+        ? `<p style="margin:0 0 8px;padding:6px 10px;background:#fef2f2;border-left:3px solid #dc2626;border-radius:4px;font-size:12px;color:#991b1b;">
+             ⚠ <strong>${assignedItems} item${assignedItems !== 1 ? 's are' : ' is'} currently assigned</strong> and will be set to inactive.
+           </p>`
+        : '';
+
+      const message = `
+        ${itemWarning}
+        <p style="margin:0 0 6px;font-size:13px;">Removing <strong>${cat.displayName}</strong> from units will:</p>
+        <ul style="margin:0 0 8px;padding-left:18px;font-size:12px;color:#374151;line-height:1.7;">
+          <li>Set all assigned items to <strong>inactive</strong></li>
+          <li>Drop the mapping table <code>u${cat.type}</code></li>
+          <li>Remove the <code>${cat.type}_id</code> column from <code>units</code></li>
+        </ul>
+        <p style="margin:0;font-size:11px;color:#6b7280;">
+          ✓ Item data in the <code>${cat.type}</code> table itself is <strong>not deleted</strong>.
+        </p>
+      `;
+
+      showDestructiveConfirm(
+        message,
+        // onConfirm
+        async () => {
+          checkbox.disabled = true;
+
+          const res = await fetch('/api/unit/togglecategory', {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body:    JSON.stringify({ type: cat.type, isCore: false }),
+          });
+
+          if (!res.ok) {
+            checkbox.checked  = true;
+            checkbox.disabled = false;
+            showNotification('FAILED!', `Failed to disable "${cat.displayName}".`);
+            return;
+          }
+
+          checkbox.checked  = false;
+          checkbox.disabled = false;
+          label.title = 'Add to units';
+          showNotification('SUCCESS!', `"${cat.displayName}" removed from units.`);
+          await loadUnits();
+        },
+        // onCancel — checkbox was already reverted to true above, nothing to do
+        () => {}
       );
-
-      // Reload units so columns rebuild instantly from updated iscoretype
-      await loadUnits();
     });
 
     row.appendChild(info);
