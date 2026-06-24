@@ -380,10 +380,17 @@ public class UnitController : ControllerBase
     {
         using var conn = new MySqlConnection(_connStr);
         await conn.OpenAsync();
+
+        // Need the database name for information_schema lookups
+        string dbName;
+        using (var dbCmd = new MySqlCommand("SELECT DATABASE()", conn))
+            dbName = (string)(await dbCmd.ExecuteScalarAsync())!;
+
         using var tx = await conn.BeginTransactionAsync();
 
         try
         {
+            // ── 1. Pull out all assigned items across every active category ────
             var categories = await GetCategoriesAsync(conn, tx);
 
             foreach (var (type, _) in categories)
@@ -406,13 +413,14 @@ public class UnitController : ControllerBase
                 foreach (var itemId in itemIds)
                     await SetItemStatusRaw(conn, type, itemId, 2, tx);
 
-                using var deleteCmd = new MySqlCommand(
+                using var deleteMapping = new MySqlCommand(
                     $"DELETE FROM `{mappingTable}` WHERE record_id = @recordId",
                     conn, tx);
-                deleteCmd.Parameters.AddWithValue("@recordId", slotVal.Value);
-                await deleteCmd.ExecuteNonQueryAsync();
+                deleteMapping.Parameters.AddWithValue("@recordId", slotVal.Value);
+                await deleteMapping.ExecuteNonQueryAsync();
             }
 
+            // ── 2. Grab the locid before deleting the unit row ────────────────
             using var locCmd = new MySqlCommand(
                 "SELECT locid FROM units WHERE id = @id", conn, tx);
             locCmd.Parameters.AddWithValue("@id", id);
@@ -420,18 +428,44 @@ public class UnitController : ControllerBase
             int? locId = (locIdVal == null || locIdVal == DBNull.Value)
                 ? null : Convert.ToInt32(locIdVal);
 
+            // ── 3. Delete the unit row ─────────────────────────────────────────
             using var deleteUnit = new MySqlCommand(
                 "DELETE FROM units WHERE id = @id", conn, tx);
             deleteUnit.Parameters.AddWithValue("@id", id);
             await deleteUnit.ExecuteNonQueryAsync();
 
+            // ── 4. Clean up the loc row ───────────────────────────────────────
+            // Find every table that has a FK referencing loc(id) dynamically so
+            // we never miss a table (e.g. tv, sysunit, avr, monitor, etc.) and
+            // null their locid before deleting the loc row.
             if (locId.HasValue)
             {
-                using var clearSysUnit = new MySqlCommand(
-                    "UPDATE sysunit SET locid = NULL WHERE locid = @locId", conn, tx);
-                clearSysUnit.Parameters.AddWithValue("@locId", locId.Value);
-                await clearSysUnit.ExecuteNonQueryAsync();
+                // Query information_schema for all tables that FK-reference loc(id)
+                var refTables = new List<(string tableName, string columnName)>();
+                using (var fkCmd = new MySqlCommand(@"
+                    SELECT TABLE_NAME, COLUMN_NAME
+                    FROM information_schema.KEY_COLUMN_USAGE
+                    WHERE TABLE_SCHEMA          = @db
+                      AND REFERENCED_TABLE_NAME = 'loc'
+                      AND REFERENCED_COLUMN_NAME = 'id'", conn, tx))
+                {
+                    fkCmd.Parameters.AddWithValue("@db", dbName);
+                    using var reader = await fkCmd.ExecuteReaderAsync();
+                    while (await reader.ReadAsync())
+                        refTables.Add((reader.GetString(0), reader.GetString(1)));
+                }
 
+                // Null out locid on every referencing table
+                foreach (var (tbl, col) in refTables)
+                {
+                    using var nullCmd = new MySqlCommand(
+                        $"UPDATE `{EscapeIdentifier(tbl)}` SET `{EscapeIdentifier(col)}` = NULL WHERE `{EscapeIdentifier(col)}` = @locId",
+                        conn, tx);
+                    nullCmd.Parameters.AddWithValue("@locId", locId.Value);
+                    await nullCmd.ExecuteNonQueryAsync();
+                }
+
+                // Now safe to delete the loc row
                 using var deleteLoc = new MySqlCommand(
                     "DELETE FROM loc WHERE id = @id", conn, tx);
                 deleteLoc.Parameters.AddWithValue("@id", locId.Value);
