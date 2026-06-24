@@ -1,11 +1,11 @@
 using Microsoft.AspNetCore.Mvc;
-using MySqlConnector;
+using MySql.Data.MySqlClient;
 using Microsoft.Extensions.Configuration;
-using inventoryweb.Controllers;
+using INVENTORYAPP.API.Models;
 using MailKit.Net.Smtp;
 using MimeKit;
 
-namespace inventoryweb.Controllers
+namespace INVENTORYAPP.API.Controllers
 {
     [ApiController]
     [Route("api/password")]
@@ -48,9 +48,9 @@ namespace inventoryweb.Controllers
                 _otpStore[request.Email] = (otp, DateTime.UtcNow.AddMinutes(5));
 
                 var message = new MimeMessage();
-                message.From.Add(new MailboxAddress(
-                    _config["Email:DisplayName"],
-                    _config["Email:From"]));
+                var fromEmail = _config["Email:From"] ?? throw new InvalidOperationException("Email:From not configured");
+                var displayName = _config["Email:DisplayName"] ?? "Simplified Monitoring And Resource Tracking";
+                message.From.Add(new MailboxAddress(displayName, fromEmail));
                 message.To.Add(MailboxAddress.Parse(request.Email));
                 message.Subject = "Your OTP Code - Simplified Monitoring And Resource Tracking";
                 message.Body = new TextPart("html")
@@ -108,7 +108,7 @@ namespace inventoryweb.Controllers
                         <tr>
                             <td style='background:#f8f9fa; border-top:1px solid #f0f0f0; padding:20px 32px; text-align:center;'>
                                 <p style='margin:0; font-size:11px; color:#bbbbbb; letter-spacing:0.5px;'>
-                                    © 2026 S.M.A.R.T.
+                                    © {DateTime.Now.Year} S.M.A.R.T.
                                 </p>
                             </td>
                         </tr>
@@ -134,6 +134,7 @@ namespace inventoryweb.Controllers
                 return StatusCode(500, new { message = "Server error: " + ex.Message });
             }
         }
+
         [HttpPost("verify-otp")]
         public IActionResult VerifyOtp([FromBody] VerifyOtpRequest request)
         {
@@ -201,8 +202,4 @@ namespace inventoryweb.Controllers
             }
         }
     }
-
-    public class OtpRequest { public string Email { get; set; } = ""; }
-    public class VerifyOtpRequest { public string Email { get; set; } = ""; public string Otp { get; set; } = ""; }
-    public class ResetPasswordRequest { public string Email { get; set; } = ""; public string Otp { get; set; } = ""; public string NewPassword { get; set; } = ""; }
 }
