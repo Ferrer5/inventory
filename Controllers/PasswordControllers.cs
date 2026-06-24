@@ -5,7 +5,7 @@ using INVENTORYAPP.API.Models;
 using MailKit.Net.Smtp;
 using MimeKit;
 
-namespace INVENTORYAPP.API.Controllers
+namespace inventoryweb.Controllers
 {
     [ApiController]
     [Route("api/password")]
