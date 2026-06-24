@@ -644,3 +644,334 @@ td.pulled-out { background: #fef2f2; }
   border-bottom:2px solid white;
   border-right:2px solid white;
 }
+
+
+
+
+/* ── ADD THESE TO THE BOTTOM OF unit.css ──────────────────────────────────── */
+
+/* ── Register panel overlay (dims background) ──────────────────────────────── */
+.reg-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.3);
+  z-index: 500;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ── Slide-in panel ─────────────────────────────────────────────────────────── */
+.reg-panel {
+  width: 360px;
+  height: 100%;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  box-shadow: -4px 0 24px rgba(0, 0, 0, 0.15);
+  animation: slideInRight 0.22s ease;
+  overflow: hidden;
+}
+
+@keyframes slideInRight {
+  from { transform: translateX(100%); }
+  to   { transform: translateX(0); }
+}
+
+/* ── Panel header ────────────────────────────────────────────────────────────── */
+.reg-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid #e5e7eb;
+  flex-shrink: 0;
+}
+
+.reg-panel-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #1a1a1a;
+  margin: 0;
+}
+
+.reg-close-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+  color: #6b7280;
+  display: flex;
+  align-items: center;
+  transition: background 0.15s;
+}
+.reg-close-btn:hover { background: #f3f4f6; }
+
+/* ── Panel body ──────────────────────────────────────────────────────────────── */
+.reg-panel-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.reg-panel-body::-webkit-scrollbar { width: 6px; }
+.reg-panel-body::-webkit-scrollbar-track  { background: #f9fafb; }
+.reg-panel-body::-webkit-scrollbar-thumb  { background: #d1d5db; border-radius: 3px; }
+
+/* ── Sections ────────────────────────────────────────────────────────────────── */
+.reg-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.reg-section-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #6b7280;
+  margin: 0;
+}
+
+/* ── Fields ──────────────────────────────────────────────────────────────────── */
+.reg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.reg-label {
+  font-size: 12px;
+  color: #374151;
+  font-weight: 500;
+}
+
+.reg-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 8px;
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.15s;
+  background: #fff;
+}
+.reg-input:focus { border-color: #4285f4; }
+
+/* ── Dropdown lists (building / room / item search) ─────────────────────────── */
+.reg-dropdown { position: relative; }
+
+.reg-dropdown-list {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  z-index: 600;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.reg-dropdown-item {
+  padding: 8px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  color: #1a1a1a;
+  transition: background 0.1s;
+}
+.reg-dropdown-item:hover { background: #f0f5ff; }
+
+.reg-dropdown-empty {
+  padding: 8px 12px;
+  font-size: 12px;
+  color: #9ca3af;
+}
+
+/* ── Category rows in register panel ────────────────────────────────────────── */
+.reg-cat-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.reg-cat-label {
+  font-size: 12px;
+  color: #374151;
+  font-weight: 500;
+}
+
+/* ── Panel footer ────────────────────────────────────────────────────────────── */
+.reg-panel-footer {
+  padding: 14px 20px;
+  border-top: 1px solid #e5e7eb;
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+
+.reg-btn {
+  padding: 9px 20px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: background 0.15s;
+}
+
+.reg-btn-cancel {
+  background: #f5f5f5;
+  color: #555;
+  border-color: #ddd;
+}
+.reg-btn-cancel:hover { background: #e8e8e8; }
+
+.reg-btn-save {
+  background: #1a1a1a;
+  color: #fff;
+  border-color: #1a1a1a;
+}
+.reg-btn-save:hover { background: #333; }
+
+.reg-btn-save:disabled {
+  background: #9ca3af;
+  border-color: #9ca3af;
+  cursor: not-allowed;
+}
+
+/* ── Accordion sub-rows ──────────────────────────────────────────────────────── */
+/* The main data row */
+tr.unit-main-row { cursor: pointer; }
+tr.unit-main-row:hover td { background: #fafafa; }
+
+/* The expand toggle cell */
+td.expand-cell {
+  width: 28px;
+  text-align: center;
+  padding: 0 4px;
+  vertical-align: middle;
+}
+
+.expand-chevron {
+  display: inline-block;
+  transition: transform 0.18s ease;
+  color: #9ca3af;
+  font-size: 11px;
+  line-height: 1;
+}
+.expand-chevron.open { transform: rotate(90deg); }
+
+/* Sub-rows container — hidden by default */
+tr.unit-sub-row { display: none; }
+tr.unit-sub-row.visible { display: table-row; }
+
+tr.unit-sub-row td {
+  background: #f8faff;
+  border-bottom: 1px solid #e5e7eb;
+  font-size: 11px;
+  padding: 6px 0;
+}
+
+/* The sub-row item cell spans the full table width */
+td.sub-row-cell {
+  padding-left: 48px !important;
+  text-align: left !important;
+}
+
+.sub-item-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  padding: 3px 10px;
+  font-size: 11px;
+  color: #374151;
+  margin: 2px 4px 2px 0;
+}
+
+
+/* ── Manage categories panel ─────────────────────────────────────────────────── */
+
+.manage-cat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.manage-cat-row:last-child { border-bottom: none; }
+
+.manage-cat-name {
+  font-size: 13px;
+  color: #1a1a1a;
+  font-weight: 500;
+}
+
+.manage-cat-type {
+  font-size: 11px;
+  color: #9ca3af;
+  margin-top: 1px;
+}
+
+/* ── Toggle switch ───────────────────────────────────────────────────────────── */
+.toggle-switch {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.toggle-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.toggle-slider {
+  position: absolute;
+  inset: 0;
+  background: #d1d5db;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.toggle-slider::before {
+  content: '';
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  left: 3px;
+  top: 3px;
+  background: white;
+  border-radius: 50%;
+  transition: transform 0.2s;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+}
+
+.toggle-switch input:checked + .toggle-slider {
+  background: #16a34a;
+}
+
+.toggle-switch input:checked + .toggle-slider::before {
+  transform: translateX(16px);
+}
+
+.toggle-switch input:disabled + .toggle-slider {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

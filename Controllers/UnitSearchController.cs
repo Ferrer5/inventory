@@ -15,96 +15,88 @@ public class UnitSearchController : ControllerBase
         _connStr = configuration.GetConnectionString("DefaultConnection");
     }
 
+    // ── GET /api/unitsearch/available/{column} ────────────────────────────────
+    // Returns available (inactive) items for a given category type,
+    // or lookup results for static columns (building, room, from).
+    //
+    // Static columns: building, room, from
+    // Dynamic columns: any type in type_peri (monitor, keyboard, avrs, sysunit, etc.)
+    //   — table name is resolved directly from type_peri.type
+    //   — all use the same pattern: join status, filter inactive
     [HttpGet("available/{column}")]
     public async Task<IActionResult> Search(string column, [FromQuery] string q = "")
     {
-        // static non-peripheral columns
-        var staticAllowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "building", "room", "from"
-        };
-
         using var conn = new MySqlConnection(_connStr);
         await conn.OpenAsync();
 
+        var safeCol = column.ToLower().Trim();
+
         string sql;
-        var cmd = new MySqlCommand();
-        cmd.Connection = conn;
+        MySqlCommand cmd;
 
-        var safeCol = column.ToLower();
-
+        // ── Static non-item columns ───────────────────────────────────────────
         if (safeCol == "building")
         {
             sql = @"SELECT id, name AS tag FROM building
                     WHERE (@q = '' OR name LIKE @qlike)
                     ORDER BY name LIMIT 20";
-        }
-        else if (safeCol == "sysunit")
-        {
-            sql = @"SELECT s.id, s.tag FROM sysunit s
-                    JOIN status st ON s.status_id = st.id
-                    WHERE LOWER(st.status) = 'inactive'
-                    AND (@q = '' OR s.tag LIKE @qlike)
-                    ORDER BY s.tag LIMIT 20";
+            cmd = new MySqlCommand(sql, conn);
         }
         else if (safeCol == "room")
         {
             sql = @"SELECT id, name AS tag FROM room
                     WHERE (@q = '' OR name LIKE @qlike)
                     ORDER BY name LIMIT 20";
+            cmd = new MySqlCommand(sql, conn);
         }
         else if (safeCol == "from")
         {
             sql = @"SELECT id, source AS tag FROM `from`
                     WHERE (@q = '' OR source LIKE @qlike)
                     ORDER BY source LIMIT 20";
+            cmd = new MySqlCommand(sql, conn);
         }
+        // ── type lookup (for Add Item form type field) ────────────────────────
         else if (safeCol == "type")
         {
             sql = @"SELECT id, display_name AS tag FROM type_peri
                     WHERE (@q = '' OR type LIKE @qlike OR display_name LIKE @qlike)
                     ORDER BY display_name LIMIT 20";
+            cmd = new MySqlCommand(sql, conn);
         }
-        else if (safeCol == "powercord")
-        {
-            sql = @"SELECT p.id, p.tag FROM powercord p
-                    JOIN status s ON p.status_id = s.id
-                    WHERE LOWER(s.status) = 'inactive'
-                    AND (@q = '' OR p.tag LIKE @qlike)
-                    ORDER BY p.tag LIMIT 20";
-        }
-        else if (safeCol == "powercordcpu")
-        {
-            sql = @"SELECT p.id, p.tag FROM powercordcpu p
-                    JOIN status s ON p.status_id = s.id
-                    WHERE LOWER(s.status) = 'inactive'
-                    AND (@q = '' OR p.tag LIKE @qlike)
-                    ORDER BY p.tag LIMIT 20";
-        }
-    
         else
         {
-            // dynamically look up actual table name from type_peri
-            var typeCmd = new MySqlCommand(
-                @"SELECT type FROM type_peri 
-                  WHERE LOWER(@col) LIKE CONCAT(LOWER(type), '%')
-                  OR LOWER(type) LIKE CONCAT(LOWER(@col), '%')
-                  LIMIT 1", conn);
-            typeCmd.Parameters.AddWithValue("@col", safeCol);
-            var tableName = await typeCmd.ExecuteScalarAsync() as string;
+            // ── Dynamic item column — resolve table name from type_peri ───────
+            // Exact match on type first, then fallback to prefix/suffix match
+            // to handle column names like "avrs" → type "avrs", etc.
+            var resolveCmd = new MySqlCommand(@"
+                SELECT type FROM type_peri
+                WHERE LOWER(type) = LOWER(@exact)
+                   OR LOWER(@exact) LIKE CONCAT(LOWER(type), '%')
+                   OR LOWER(type) LIKE CONCAT(LOWER(@exact), '%')
+                ORDER BY
+                    CASE WHEN LOWER(type) = LOWER(@exact) THEN 0 ELSE 1 END
+                LIMIT 1", conn);
+            resolveCmd.Parameters.AddWithValue("@exact", safeCol);
+
+            var tableName = await resolveCmd.ExecuteScalarAsync() as string;
 
             if (string.IsNullOrEmpty(tableName))
-                return BadRequest("Invalid column.");
+                return BadRequest($"Unknown column: {column}");
 
-            sql = $@"SELECT p.id, p.tag FROM `{tableName}` p
+            // All item tables share the same schema: id, tag, status_id → status
+            // Only return inactive items (status_id = 2 / status = 'inactive')
+            // so they can be assigned to a unit
+            sql = $@"SELECT p.id, p.tag
+                     FROM `{tableName.Replace("`", "``")}` p
                      JOIN status s ON p.status_id = s.id
                      WHERE LOWER(s.status) = 'inactive'
                      AND (@q = '' OR p.tag LIKE @qlike)
                      ORDER BY p.tag LIMIT 20";
+            cmd = new MySqlCommand(sql, conn);
         }
 
-        cmd.CommandText = sql;
-        cmd.Parameters.AddWithValue("@q", q);
+        cmd.Parameters.AddWithValue("@q",     q);
         cmd.Parameters.AddWithValue("@qlike", $"%{q}%");
 
         var results = new List<object>();
