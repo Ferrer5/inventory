@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
-using MySql.Data.MySqlClient;
+using MySqlConnector;
 using Microsoft.Extensions.Configuration;
-using INVENTORYAPP.API.Models;
+using inventoryweb.Models;
 using MailKit.Net.Smtp;
 using MimeKit;
 
