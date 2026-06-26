@@ -36,16 +36,10 @@ public class InventoryController : ControllerBase
 
     private static string EscapeSqlString(string value)  => value.Replace("'", "''");
     private static string EscapeIdentifier(string value) => value.Replace("`", "``");
-
-    // Mapping table name convention: u{type}
-    private static string MappingTable(string type) => $"u{type}";
+    private static string MappingTable(string type)      => $"u{type}";
 
     // ─────────────────────────────
     // GET LIST
-    // Builds a UNION ALL across all type_peri types.
-    // unit_no is resolved via the u{type} mapping table:
-    //   u{type}.item_id = p.id → u{type}.record_id = units.{type}_id → units.id
-    // Falls back to the item's own locid for building/room if not assigned to a unit.
     // ─────────────────────────────
     [HttpGet("list")]
     public async Task<IActionResult> GetList()
@@ -66,65 +60,106 @@ public class InventoryController : ControllerBase
 
         if (typeNames.Count == 0) return Ok(new List<object>());
 
-        // 2. Build UNION ALL — one SELECT per type
-        // unit_no: look up via u{type} mapping table
-        //   - u{type}.item_id = p.id  → gives us record_id (= units.{type}_id slot value)
-        //   - units.{type}_id = record_id → gives us units.id
-        // building/room: prefer the unit's location, fall back to item's own locid
+        // 2. Check which mapping tables actually exist in the DB right now.
+        //    Categories that were toggled OFF have their u{type} tables dropped,
+        //    so we must not reference them in the UNION ALL subqueries.
+        var existingMappingTables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var tablesCmd = new MySqlCommand(@"
+            SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
+            WHERE TABLE_SCHEMA = DATABASE()
+              AND TABLE_NAME LIKE 'u%'", connection))
+        using (var tablesReader = await tablesCmd.ExecuteReaderAsync())
+            while (await tablesReader.ReadAsync())
+                existingMappingTables.Add(tablesReader.GetString(0));
+
+        // Also check which slot columns still exist on units
+        var existingSlotColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var colsCmd = new MySqlCommand(@"
+            SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'units'", connection))
+        using (var colsReader = await colsCmd.ExecuteReaderAsync())
+            while (await colsReader.ReadAsync())
+                existingSlotColumns.Add(colsReader.GetString(0));
+
+        // 3. Build UNION ALL — one SELECT per type
         var unionParts = typeNames.Select(t =>
         {
-            var typeTable    = EscapeIdentifier(t.type);
-            var mappingTable = EscapeIdentifier(MappingTable(t.type));
-            var slotCol      = EscapeIdentifier($"{t.type}_id");
+            var typeTable       = EscapeIdentifier(t.type);
+            var mappingTableKey = MappingTable(t.type);
+            var slotColName     = $"{t.type}_id";
 
-            var unitIdSubquery = $@"(
-                SELECT u.id FROM `{mappingTable}` m
-                JOIN units u ON u.`{slotCol}` = m.record_id
-                WHERE m.item_id = p.id
-                LIMIT 1
-            )";
+            // Only use the mapping table subquery if both the u{type} table
+            // and the units.{type}_id slot column actually exist
+            bool hasMappingTable = existingMappingTables.Contains(mappingTableKey);
+            bool hasSlotColumn   = existingSlotColumns.Contains(slotColName);
+            bool canJoinMapping  = hasMappingTable && hasSlotColumn;
 
-            var buildingExpr = $@"COALESCE(
-                (SELECT b.name
-                 FROM `{mappingTable}` m
-                 JOIN units u   ON u.`{slotCol}` = m.record_id
-                 JOIN loc l     ON u.locid = l.id
-                 JOIN building b ON l.buildingid = b.id
-                 WHERE m.item_id = p.id LIMIT 1),
-                (SELECT b.name
-                 FROM loc l JOIN building b ON l.buildingid = b.id
-                 WHERE l.id = p.locid)
-            )";
+            string unitIdSubquery;
+            string buildingExpr;
+            string roomExpr;
+            string buildingIdExpr;
+            string roomIdExpr;
 
-            var roomExpr = $@"COALESCE(
-                (SELECT r.name
-                 FROM `{mappingTable}` m
-                 JOIN units u ON u.`{slotCol}` = m.record_id
-                 JOIN loc l  ON u.locid = l.id
-                 JOIN room r ON l.roomid = r.id
-                 WHERE m.item_id = p.id LIMIT 1),
-                (SELECT r.name
-                 FROM loc l JOIN room r ON l.roomid = r.id
-                 WHERE l.id = p.locid)
-            )";
+            if (canJoinMapping)
+            {
+                var mappingTable = EscapeIdentifier(mappingTableKey);
+                var slotCol      = EscapeIdentifier(slotColName);
 
-            var buildingIdExpr = $@"COALESCE(
-                (SELECT l.buildingid
-                 FROM `{mappingTable}` m
-                 JOIN units u ON u.`{slotCol}` = m.record_id
-                 JOIN loc l  ON u.locid = l.id
-                 WHERE m.item_id = p.id LIMIT 1),
-                (SELECT l.buildingid FROM loc l WHERE l.id = p.locid)
-            )";
+                unitIdSubquery = $@"(
+                    SELECT u.id FROM `{mappingTable}` m
+                    JOIN units u ON u.`{slotCol}` = m.record_id
+                    WHERE m.item_id = p.id
+                    LIMIT 1
+                )";
 
-            var roomIdExpr = $@"COALESCE(
-                (SELECT l.roomid
-                 FROM `{mappingTable}` m
-                 JOIN units u ON u.`{slotCol}` = m.record_id
-                 JOIN loc l  ON u.locid = l.id
-                 WHERE m.item_id = p.id LIMIT 1),
-                (SELECT l.roomid FROM loc l WHERE l.id = p.locid)
-            )";
+                buildingExpr = $@"COALESCE(
+                    (SELECT b.name
+                     FROM `{mappingTable}` m
+                     JOIN units u    ON u.`{slotCol}` = m.record_id
+                     JOIN loc l      ON u.locid = l.id
+                     JOIN building b ON l.buildingid = b.id
+                     WHERE m.item_id = p.id LIMIT 1),
+                    (SELECT b.name FROM loc l JOIN building b ON l.buildingid = b.id WHERE l.id = p.locid)
+                )";
+
+                roomExpr = $@"COALESCE(
+                    (SELECT r.name
+                     FROM `{mappingTable}` m
+                     JOIN units u ON u.`{slotCol}` = m.record_id
+                     JOIN loc l  ON u.locid = l.id
+                     JOIN room r ON l.roomid = r.id
+                     WHERE m.item_id = p.id LIMIT 1),
+                    (SELECT r.name FROM loc l JOIN room r ON l.roomid = r.id WHERE l.id = p.locid)
+                )";
+
+                buildingIdExpr = $@"COALESCE(
+                    (SELECT l.buildingid
+                     FROM `{mappingTable}` m
+                     JOIN units u ON u.`{slotCol}` = m.record_id
+                     JOIN loc l  ON u.locid = l.id
+                     WHERE m.item_id = p.id LIMIT 1),
+                    (SELECT l.buildingid FROM loc l WHERE l.id = p.locid)
+                )";
+
+                roomIdExpr = $@"COALESCE(
+                    (SELECT l.roomid
+                     FROM `{mappingTable}` m
+                     JOIN units u ON u.`{slotCol}` = m.record_id
+                     JOIN loc l  ON u.locid = l.id
+                     WHERE m.item_id = p.id LIMIT 1),
+                    (SELECT l.roomid FROM loc l WHERE l.id = p.locid)
+                )";
+            }
+            else
+            {
+                // Mapping table or slot column doesn't exist (category toggled off)
+                // Fall back to item's own locid only — no unit_no available
+                unitIdSubquery = "NULL";
+                buildingExpr   = "(SELECT b.name FROM loc l JOIN building b ON l.buildingid = b.id WHERE l.id = p.locid)";
+                roomExpr       = "(SELECT r.name FROM loc l JOIN room r ON l.roomid = r.id WHERE l.id = p.locid)";
+                buildingIdExpr = "(SELECT l.buildingid FROM loc l WHERE l.id = p.locid)";
+                roomIdExpr     = "(SELECT l.roomid FROM loc l WHERE l.id = p.locid)";
+            }
 
             return $@"
                 SELECT
@@ -212,11 +247,6 @@ public class InventoryController : ControllerBase
 
     // ─────────────────────────────
     // ADD ITEM
-    // When a new type is created:
-    //   1. Creates the item table ({type})
-    //   2. Creates the mapping table (u{type})
-    //   3. Adds a column {type}_id to units (nullable, unique)
-    //   4. Registers in type_peri with iscoretype = 0 (dynamic/deletable)
     // ─────────────────────────────
     [HttpPost("additem")]
     public async Task<IActionResult> AddItem([FromBody] AddItemDto dto)
@@ -226,7 +256,6 @@ public class InventoryController : ControllerBase
 
         var inputType = dto.Type.Trim();
 
-        // Resolve actual type name (handles display_name aliases e.g. Unit → sysunit)
         var resolveCmd = new MySqlCommand(@"
             SELECT type FROM type_peri
             WHERE LOWER(type) = LOWER(@input)
@@ -237,11 +266,9 @@ public class InventoryController : ControllerBase
 
         var newType = (resolvedType ?? inputType).ToLower().Trim();
 
-        // Sanitize — only allow alphanumeric and underscores
         if (!System.Text.RegularExpressions.Regex.IsMatch(newType, @"^[a-z0-9_]+$"))
             return BadRequest("Invalid type name. Only letters, numbers, and underscores allowed.");
 
-        // ── Only create new tables/columns if type truly doesn't exist ────────
         var typeCheck = new MySqlCommand(
             "SELECT COUNT(*) FROM type_peri WHERE LOWER(type) = @type", connection);
         typeCheck.Parameters.AddWithValue("@type", newType);
@@ -266,8 +293,6 @@ public class InventoryController : ControllerBase
                 .ExecuteNonQueryAsync();
 
             // 2. Create mapping table u{type}
-            //    record_id → units.{type}_id (slot key)
-            //    item_id   → {type}.id
             await new MySqlCommand($@"
                 CREATE TABLE IF NOT EXISTS `{EscapeIdentifier(MappingTable(newType))}` (
                     id        INT NOT NULL AUTO_INCREMENT,
@@ -280,7 +305,6 @@ public class InventoryController : ControllerBase
                 .ExecuteNonQueryAsync();
 
             // 3. Add slot column to units table (nullable, unique)
-            //    Wrapped in try/catch — safe if column already exists
             try
             {
                 await new MySqlCommand($@"
@@ -351,9 +375,7 @@ public class InventoryController : ControllerBase
             var existingLoc = await locCheck.ExecuteScalarAsync();
 
             if (existingLoc != null)
-            {
                 locId = Convert.ToInt32(existingLoc);
-            }
             else
             {
                 var locCmd = new MySqlCommand(
