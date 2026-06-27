@@ -192,7 +192,8 @@ padding-left:8px;
 .MCHleft .active,
 .MCHleft .inactive,
 .MCHleft .defect,
-.MCHleft .borrow {
+.MCHleft .borrow
+.MCHleft .lost {
   height:24px;
   display: inline-flex;
   align-items: center;       
@@ -685,6 +686,10 @@ padding-left:8px;
 .status.borrowed {
   background: #DFF7F4;
   color: #115E59;
+}
+.status.lost {
+  background: #FEF3C7;
+  color: #fcd6ac;
 }
 
 .status-badge.lost {

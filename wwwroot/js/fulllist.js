@@ -609,10 +609,10 @@ async function loadData() {
 }
 
 // ── Status filter buttons ─────────────────────────────────────────────────────
-document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect, .MCHleft .borrow")
+document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect, .MCHleft .borrow, .MCHleft .lost")
     .forEach(btn => {
         btn.addEventListener("click", () => {
-            const map     = { active: "active", inactive: "inactive", defect: "defect", borrow: "borrowed" };
+            const map     = { active: "active", inactive: "inactive", defect: "defect", borrow: "borrowed", lost: "lost" };
             const clicked = btn.textContent.trim().toLowerCase();
             const mapped  = map[clicked] ?? clicked;
 
