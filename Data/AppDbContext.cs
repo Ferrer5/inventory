@@ -449,7 +449,7 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.MonitorId).HasColumnType("int(11)").HasColumnName("monitor_id");
             entity.Property(e => e.KeyboardId).HasColumnType("int(11)").HasColumnName("keyboard_id");
             entity.Property(e => e.MouseId).HasColumnType("int(11)").HasColumnName("mouse_id");
-            entity.Property(e => e.AvrId).HasColumnType("int(11)").HasColumnName("avr_id");
+            entity.Property(e => e.AvrId).HasColumnType("int(11)").HasColumnName("avrs_id");
             entity.Property(e => e.LanId).HasColumnType("int(11)").HasColumnName("lan_id");
             entity.Property(e => e.HdmiId).HasColumnType("int(11)").HasColumnName("hdmi_id");
             entity.Property(e => e.PowercordId).HasColumnType("int(11)").HasColumnName("powercord_id");

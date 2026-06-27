@@ -368,6 +368,7 @@ async function openEditOverlay(entry) {
                         <option value="active"  ${(entry.status ?? '').toLowerCase() === 'active'  ? 'selected' : ''}>Active</option>
                         ${!isInUnit ? `<option value="inactive" ${(entry.status ?? '').toLowerCase() === 'inactive' ? 'selected' : ''}>Inactive</option>` : ''}
                         <option value="defect"  ${(entry.status ?? '').toLowerCase() === 'defect'  ? 'selected' : ''}>Defect</option>
+                        ${(entry.status ?? '').toLowerCase() !== 'borrowed' ? `<option value="lost" ${(entry.status ?? '').toLowerCase() === 'lost' ? 'selected' : ''}>Lost</option>` : ''}
                     </select>
                     ${isInUnit ? `<p style="font-size:11px; color:#888; margin-top:4px;">This item is part of a unit — Inactive is not available.</p>` : ''}
                 </div>
@@ -619,7 +620,7 @@ document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defec
                 activeStatus = null;
                 btn.classList.remove("active-status");
             } else {
-                document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect, .MCHleft .borrow")
+                document.querySelectorAll(".MCHleft .active, .MCHleft .inactive, .MCHleft .defect, .MCHleft .borrow, .MCHleft .lost")
                     .forEach(b => b.classList.remove("active-status"));
                 activeStatus = mapped;
                 btn.classList.add("active-status");
