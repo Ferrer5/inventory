@@ -381,9 +381,9 @@ async function openEditOverlay(entry) {
 
     document.body.appendChild(modal);
 
-    initEditDropdown(modal, { id: "edit-building-dropdown", items: editOptions.buildings ?? [], initialId: entry.building_id, initialName: entry.building });
-    initEditDropdown(modal, { id: "edit-room-dropdown",     items: editOptions.rooms     ?? [], initialId: entry.room_id,     initialName: entry.room });
-    initEditDropdown(modal, { id: "edit-from-dropdown",     items: editOptions.froms     ?? [], initialId: entry.from_id,     initialName: entry.from, allowNew: true });
+    initEditDropdown(modal, { id: "edit-building-dropdown", items: editOptions.buildings ?? [], initialId: entry.building_id, initialName: entry.building, allowNew: true });
+    initEditDropdown(modal, { id: "edit-room-dropdown",     items: editOptions.rooms     ?? [], initialId: entry.room_id,     initialName: entry.room,     allowNew: true });
+    initEditDropdown(modal, { id: "edit-from-dropdown",     items: editOptions.froms     ?? [], initialId: entry.from_id,     initialName: entry.from,     allowNew: true });
 
     modal.querySelector("#edit-close-btn").addEventListener("click",  () => modal.remove());
     modal.querySelector("#edit-cancel-btn").addEventListener("click", () => modal.remove());
@@ -461,15 +461,19 @@ function openDefectRemarks(entry, editModal) {
 }
 
 async function saveEdit(entry, modal) {
-    const rawFromId = modal.querySelector("#edit-from-dropdown .edit-dropdown-id").value;
+    const rawFromId     = modal.querySelector("#edit-from-dropdown .edit-dropdown-id").value;
+    const rawBuildingId = modal.querySelector("#edit-building-dropdown .edit-dropdown-id").value;
+    const rawRoomId     = modal.querySelector("#edit-room-dropdown .edit-dropdown-id").value;
     const payload   = {
-        tag:        document.getElementById("edit-tag").value,
-        serial:     document.getElementById("edit-serial").value,
-        buildingId: parseInt(modal.querySelector("#edit-building-dropdown .edit-dropdown-id").value) || null,
-        roomId:     parseInt(modal.querySelector("#edit-room-dropdown .edit-dropdown-id").value)     || null,
-        fromId:     rawFromId.startsWith("__new__") ? null : (parseInt(rawFromId) || null),
-        newFrom:    rawFromId.startsWith("__new__") ? rawFromId.replace("__new__", "") : null,
-        status:     document.getElementById("edit-status").value
+        tag:         document.getElementById("edit-tag").value,
+        serial:      document.getElementById("edit-serial").value,
+        buildingId:  rawBuildingId.startsWith("__new__") ? null : (parseInt(rawBuildingId) || null),
+        newBuilding: rawBuildingId.startsWith("__new__") ? rawBuildingId.replace("__new__", "") : null,
+        roomId:      rawRoomId.startsWith("__new__") ? null : (parseInt(rawRoomId) || null),
+        newRoom:     rawRoomId.startsWith("__new__") ? rawRoomId.replace("__new__", "") : null,
+        fromId:      rawFromId.startsWith("__new__") ? null : (parseInt(rawFromId) || null),
+        newFrom:     rawFromId.startsWith("__new__") ? rawFromId.replace("__new__", "") : null,
+        status:      document.getElementById("edit-status").value
     };
 
     const res = await fetch(`/api/action/edit/${entry.type_key}/${entry.id}`, {

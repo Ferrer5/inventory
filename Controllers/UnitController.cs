@@ -411,7 +411,16 @@ public class UnitController : ControllerBase
                         itemIds.Add(reader.GetInt32(0));
 
                 foreach (var itemId in itemIds)
-                    await SetItemStatusRaw(conn, type, itemId, 2, tx);
+                {
+                    // Check current status — keep defect items as defect (status_id = 3)
+                    using var statusCheck = new MySqlCommand(
+                        $"SELECT status_id FROM `{EscapeIdentifier(type)}` WHERE id = @id",
+                        conn, tx);
+                    statusCheck.Parameters.AddWithValue("@id", itemId);
+                    var currentStatus = Convert.ToInt32(await statusCheck.ExecuteScalarAsync());
+                    if (currentStatus != 3)
+                        await SetItemStatusRaw(conn, type, itemId, 2, tx);
+                }
 
                 using var deleteMapping = new MySqlCommand(
                     $"DELETE FROM `{mappingTable}` WHERE record_id = @recordId",

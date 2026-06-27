@@ -94,7 +94,7 @@ public class InventoryController : ControllerBase
             bool hasSlotColumn   = existingSlotColumns.Contains(slotColName);
             bool canJoinMapping  = hasMappingTable && hasSlotColumn;
 
-            string unitIdSubquery;
+            string unitTagSubquery;
             string buildingExpr;
             string roomExpr;
             string buildingIdExpr;
@@ -105,8 +105,8 @@ public class InventoryController : ControllerBase
                 var mappingTable = EscapeIdentifier(mappingTableKey);
                 var slotCol      = EscapeIdentifier(slotColName);
 
-                unitIdSubquery = $@"(
-                    SELECT u.id FROM `{mappingTable}` m
+                unitTagSubquery = $@"(
+                    SELECT u.tag FROM `{mappingTable}` m
                     JOIN units u ON u.`{slotCol}` = m.record_id
                     WHERE m.item_id = p.id
                     LIMIT 1
@@ -153,8 +153,8 @@ public class InventoryController : ControllerBase
             else
             {
                 // Mapping table or slot column doesn't exist (category toggled off)
-                // Fall back to item's own locid only — no unit_no available
-                unitIdSubquery = "NULL";
+                // Fall back to item's own locid only — no unit tag available
+                unitTagSubquery = "NULL";
                 buildingExpr   = "(SELECT b.name FROM loc l JOIN building b ON l.buildingid = b.id WHERE l.id = p.locid)";
                 roomExpr       = "(SELECT r.name FROM loc l JOIN room r ON l.roomid = r.id WHERE l.id = p.locid)";
                 buildingIdExpr = "(SELECT l.buildingid FROM loc l WHERE l.id = p.locid)";
@@ -169,7 +169,7 @@ public class InventoryController : ControllerBase
                     p.tag,
                     p.serialno                              AS serial,
                     s.status                                AS status,
-                    {unitIdSubquery}                        AS unit_no,
+                    {unitTagSubquery}                       AS unit_no,
                     {buildingIdExpr}                        AS building_id,
                     {buildingExpr}                          AS building,
                     {roomIdExpr}                            AS room_id,
@@ -196,8 +196,8 @@ public class InventoryController : ControllerBase
                 tag      = reader["tag"]?.ToString(),
                 serial   = reader["serial"]?.ToString(),
                 unit_no  = reader.IsDBNull(reader.GetOrdinal("unit_no"))
-                               ? (int?)null
-                               : Convert.ToInt32(reader["unit_no"]),
+                               ? (string?)null
+                               : reader["unit_no"].ToString(),
                 building_id = reader.IsDBNull(reader.GetOrdinal("building_id"))
                                ? (int?)null
                                : Convert.ToInt32(reader["building_id"]),
