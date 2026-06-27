@@ -21,7 +21,6 @@ public partial class PowercordCpu : IHasStatus
 
     public virtual Loc? Loc { get; set; }
 
-    public virtual ICollection<Peripernalium> Peripernalia { get; set; } = new List<Peripernalium>();
 
     public virtual Status? Status { get; set; }
 }
