@@ -144,6 +144,30 @@ async function loadActivityLog() {
 // ─────────────────────────────────────────────
 
 const dash = '<span style="color:#aaa;font-size:0.75rem">-</span>';
+let defectReportData = [];
+
+function renderDefectReportRows(data) {
+  const tbody = document.getElementById('defect-report-table');
+
+  if (!data.length) {
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:#888;">No defect reports found.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = data.map(row => `
+    <tr>
+      <td>${escapeHtml(row.type)}</td>
+      <td style="text-align:center">${row.unit_no ?? dash}</td>
+      <td>${row.tag ? escapeHtml(row.tag) : dash}</td>
+      <td>${escapeHtml(row.issue)}</td>
+      <td>${row.building ? escapeHtml(row.building) : dash}</td>
+      <td>${row.room ? escapeHtml(row.room) : dash}</td>
+      <td>${row.date}</td>
+      <td>${row.time}</td>
+      <td><span class="badge badge-defective">${row.status}</span></td>
+    </tr>
+  `).join('');
+}
 
 async function loadDefectReport() {
   const tbody = document.getElementById('defect-report-table');
@@ -153,30 +177,31 @@ async function loadDefectReport() {
     const res  = await fetch('/Defect/defect-report');
     const data = await res.json();
 
-    if (!data.length) {
-      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:#888;">No defect reports found.</td></tr>`;
-      return;
-    }
-
-    tbody.innerHTML = data.map(row => `
-      <tr>
-        <td>${escapeHtml(row.type)}</td>
-        <td style="text-align:center">${row.unit_no ?? dash}</td>
-        <td>${row.tag ? escapeHtml(row.tag) : dash}</td>
-        <td>${escapeHtml(row.issue)}</td>
-        <td>${row.building ? escapeHtml(row.building) : dash}</td>
-        <td>${row.room ? escapeHtml(row.room) : dash}</td>
-        <td>${row.date}</td>
-        <td>${row.time}</td>
-        <td><span class="badge badge-defective">${row.status}</span></td>
-      </tr>
-    `).join('');
+    defectReportData = data ?? [];
+    renderDefectReportRows(defectReportData);
 
   } catch (err) {
     tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:red;">Failed to load defect report.</td></tr>`;
     console.error('Defect report fetch error:', err);
   }
 }
+
+document.getElementById('defect-search-input').addEventListener('input', function () {
+  const q = this.value.trim().toLowerCase();
+
+  if (!q) { renderDefectReportRows(defectReportData); return; }
+
+  const filtered = defectReportData.filter(row =>
+    (row.type     ?? '').toLowerCase().includes(q) ||
+    (row.tag      ?? '').toLowerCase().includes(q) ||
+    (row.issue    ?? '').toLowerCase().includes(q) ||
+    (row.building ?? '').toLowerCase().includes(q) ||
+    (row.room     ?? '').toLowerCase().includes(q) ||
+    String(row.unit_no ?? '').toLowerCase().includes(q)
+  );
+
+  renderDefectReportRows(filtered);
+});
 
 function escapeHtml(str) {
   return String(str)
