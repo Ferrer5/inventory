@@ -5,6 +5,50 @@ using inventoryweb.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Runtime authentication settings are kept outside the container image so
+// administrator password resets survive deploys and rollbacks.
+var runtimeConfigDir = builder.Configuration["RUNTIME_CONFIG_DIR"];
+if (string.IsNullOrWhiteSpace(runtimeConfigDir))
+    runtimeConfigDir = Path.Combine(builder.Environment.ContentRootPath, "runtime");
+Directory.CreateDirectory(runtimeConfigDir);
+builder.Configuration.AddJsonFile(
+    Path.Combine(runtimeConfigDir, "authsettings.json"),
+    optional: true,
+    reloadOnChange: true);
+
+// Match the flat environment-variable contract used by the Docker deployment,
+// while retaining appsettings.json as a local-development fallback.
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+var dbHost = builder.Configuration["DB_HOST"];
+if (!string.IsNullOrWhiteSpace(dbHost))
+{
+    var dbPort = builder.Configuration["DB_PORT"] ?? "3306";
+    var dbName = builder.Configuration["DB_NAME"] ?? "inventorywebdb";
+    var dbUser = builder.Configuration["DB_USER"] ?? "root";
+    var dbPassword = builder.Configuration["DB_PASSWORD"] ?? "";
+    connectionString = $"Server={dbHost};Port={dbPort};Database={dbName};User={dbUser};Password={dbPassword};SslMode=None;";
+}
+
+if (string.IsNullOrWhiteSpace(connectionString))
+    throw new InvalidOperationException("Database connection is not configured.");
+
+builder.Configuration["ConnectionStrings:DefaultConnection"] = connectionString;
+
+static void MapEnvironmentSetting(IConfiguration configuration, string environmentKey, string configurationKey)
+{
+    var value = configuration[environmentKey];
+    if (value is not null)
+        configuration[configurationKey] = value;
+}
+
+MapEnvironmentSetting(builder.Configuration, "SMTP_HOST", "Smtp:Host");
+MapEnvironmentSetting(builder.Configuration, "SMTP_PORT", "Smtp:Port");
+MapEnvironmentSetting(builder.Configuration, "SMTP_SSL", "Smtp:EnableSsl");
+MapEnvironmentSetting(builder.Configuration, "SMTP_USERNAME", "Smtp:Username");
+MapEnvironmentSetting(builder.Configuration, "SMTP_PASSWORD", "Smtp:Password");
+MapEnvironmentSetting(builder.Configuration, "SMTP_USERNAME", "Email:From");
+MapEnvironmentSetting(builder.Configuration, "SMTP_PASSWORD", "Email:Password");
+
 builder.Services.AddControllersWithViews().AddJsonOptions(options =>
 {
     options.JsonSerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
@@ -12,8 +56,8 @@ builder.Services.AddControllersWithViews().AddJsonOptions(options =>
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseMySql(
-        builder.Configuration.GetConnectionString("DefaultConnection"),
-        ServerVersion.AutoDetect(builder.Configuration.GetConnectionString("DefaultConnection"))
+        connectionString,
+        ServerVersion.AutoDetect(connectionString)
     ));
 
 builder.Services.AddControllers();
@@ -49,8 +93,7 @@ builder.Services.AddSession(options =>
 
 var app = builder.Build();
 
-var connStr = builder.Configuration.GetConnectionString("DefaultConnection");
-_ = ReservationChecker.Start(connStr!);
+_ = ReservationChecker.Start(connectionString);
 
 app.UseForwardedHeaders();
 app.UseCors("AllowAll");

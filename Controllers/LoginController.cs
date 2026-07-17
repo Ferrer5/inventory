@@ -9,7 +9,7 @@ namespace inventoryweb.Controllers
         private readonly IConfiguration _config;
         private readonly IConfigurationRoot _configRoot;
         private readonly EmailService _emailService;
-        private readonly IWebHostEnvironment _env;
+        private readonly string _runtimeAuthPath;
         private const string AuthKey = "Authenticated";
         private const string TabsKey = "ActiveTabs";
 
@@ -18,7 +18,10 @@ namespace inventoryweb.Controllers
             _config = config;
             _configRoot = (IConfigurationRoot)config;
             _emailService = emailService;
-            _env = env;
+            var runtimeConfigDir = config["RUNTIME_CONFIG_DIR"];
+            if (string.IsNullOrWhiteSpace(runtimeConfigDir))
+                runtimeConfigDir = Path.Combine(env.ContentRootPath, "runtime");
+            _runtimeAuthPath = Path.Combine(runtimeConfigDir, "authsettings.json");
         }
 
         // GET /Login
@@ -34,12 +37,14 @@ namespace inventoryweb.Controllers
         [HttpPost]
         public IActionResult Index(string password)
         {
-            var systemPassword = _config["Auth:SystemPassword"];
-            if (password == systemPassword)
+            var systemPassword = GetAuthValue("SystemPassword", "SYSTEM_PASSWORD");
+            if (!string.IsNullOrEmpty(systemPassword) && password == systemPassword)
             {
                 HttpContext.Session.SetString(AuthKey, "true");
                 HttpContext.Session.SetString(TabsKey, "[]");
-                HttpContext.Session.SetString("PasswordVersion", _config["Auth:PasswordVersion"] ?? "1");
+                HttpContext.Session.SetString(
+                    "PasswordVersion",
+                    GetAuthValue("PasswordVersion", "PASSWORD_VERSION") ?? "1");
                 return RedirectToAction("Dashboard", "Home");
             }
             ViewBag.Error = "Incorrect password.";
@@ -95,11 +100,12 @@ namespace inventoryweb.Controllers
             var token = Guid.NewGuid().ToString("N");
             var expiry = DateTime.UtcNow.AddMinutes(30).ToString("o");
 
-            await WriteAppSettingAsync("Auth:ResetToken", token);
-            await WriteAppSettingAsync("Auth:ResetTokenExpiry", expiry);
+            await WriteRuntimeAuthSettingAsync("ResetToken", token);
+            await WriteRuntimeAuthSettingAsync("ResetTokenExpiry", expiry);
             _configRoot.Reload();
 
-            var recoveryEmail = _config["Auth:RecoveryEmail"]!;
+            var recoveryEmail = GetAuthValue("RecoveryEmail", "RECOVERY_EMAIL")
+                ?? throw new InvalidOperationException("Recovery email is not configured.");
             var host = $"{Request.Scheme}://{Request.Host}";
             var resetLink = $"{host}/Login/ResetPassword?token={token}";
 
@@ -152,12 +158,13 @@ namespace inventoryweb.Controllers
                 return View();
             }
 
-            await WriteAppSettingAsync("Auth:SystemPassword", newPassword);
-            await WriteAppSettingAsync("Auth:ResetToken", "");
-            await WriteAppSettingAsync("Auth:ResetTokenExpiry", "");
+            await WriteRuntimeAuthSettingAsync("SystemPassword", newPassword);
+            await WriteRuntimeAuthSettingAsync("ResetToken", "");
+            await WriteRuntimeAuthSettingAsync("ResetTokenExpiry", "");
             // Bump password version to invalidate all active sessions
-            var currentVersion = int.TryParse(_config["Auth:PasswordVersion"], out var v) ? v : 1;
-            await WriteAppSettingAsync("Auth:PasswordVersion", (currentVersion + 1).ToString());
+            var currentVersion = int.TryParse(
+                GetAuthValue("PasswordVersion", "PASSWORD_VERSION"), out var v) ? v : 1;
+            await WriteRuntimeAuthSettingAsync("PasswordVersion", (currentVersion + 1).ToString());
             _configRoot.Reload();
 
             ViewBag.Success = "Password updated successfully. All active sessions have been logged out.";
@@ -168,32 +175,53 @@ namespace inventoryweb.Controllers
         private bool IsValidToken(string token)
         {
             if (string.IsNullOrWhiteSpace(token)) return false;
-            var stored = _config["Auth:ResetToken"];
-            var expiryStr = _config["Auth:ResetTokenExpiry"];
+            var stored = GetAuthValue("ResetToken");
+            var expiryStr = GetAuthValue("ResetTokenExpiry");
             if (stored != token) return false;
             if (!DateTime.TryParse(expiryStr, out var expiry)) return false;
             return DateTime.UtcNow <= expiry;
         }
 
-        private async Task WriteAppSettingAsync(string key, string value)
+        private string? GetAuthValue(string key, string? environmentKey = null)
         {
-            var filePath = Path.Combine(_env.ContentRootPath, "appsettings.json");
-            var json = await System.IO.File.ReadAllTextAsync(filePath);
-            var doc = System.Text.Json.Nodes.JsonNode.Parse(json)!.AsObject();
-            var parts = key.Split(':');
-            System.Text.Json.Nodes.JsonObject node = doc;
-            for (int i = 0; i < parts.Length - 1; i++)
+            var runtimeValue = _config[$"RuntimeAuth:{key}"];
+            if (runtimeValue is not null) return runtimeValue;
+
+            if (environmentKey is not null)
             {
-                if (node[parts[i]] is not System.Text.Json.Nodes.JsonObject child)
-                {
-                    child = new System.Text.Json.Nodes.JsonObject();
-                    node[parts[i]] = child;
-                }
-                node = child;
+                var environmentValue = _config[environmentKey];
+                if (environmentValue is not null) return environmentValue;
             }
-            node[parts[^1]] = value;
+
+            return _config[$"Auth:{key}"];
+        }
+
+        private async Task WriteRuntimeAuthSettingAsync(string key, string value)
+        {
+            var directory = Path.GetDirectoryName(_runtimeAuthPath)!;
+            Directory.CreateDirectory(directory);
+
+            System.Text.Json.Nodes.JsonObject doc;
+            if (System.IO.File.Exists(_runtimeAuthPath))
+            {
+                var json = await System.IO.File.ReadAllTextAsync(_runtimeAuthPath);
+                doc = System.Text.Json.Nodes.JsonNode.Parse(json)?.AsObject()
+                    ?? new System.Text.Json.Nodes.JsonObject();
+            }
+            else
+            {
+                doc = new System.Text.Json.Nodes.JsonObject();
+            }
+
+            if (doc["RuntimeAuth"] is not System.Text.Json.Nodes.JsonObject auth)
+            {
+                auth = new System.Text.Json.Nodes.JsonObject();
+                doc["RuntimeAuth"] = auth;
+            }
+            auth[key] = value;
+
             var options = new System.Text.Json.JsonSerializerOptions { WriteIndented = true };
-            await System.IO.File.WriteAllTextAsync(filePath, doc.ToJsonString(options));
+            await System.IO.File.WriteAllTextAsync(_runtimeAuthPath, doc.ToJsonString(options));
         }
 
         private List<string> GetTabs()

@@ -18,11 +18,13 @@ namespace inventoryweb.Services
             var smtpPort = int.Parse(_config["Smtp:Port"]!);
             var smtpUser = _config["Smtp:Username"];
             var smtpPass = _config["Smtp:Password"];
+            var enableSsl = !bool.TryParse(_config["Smtp:EnableSsl"], out var configuredSsl)
+                || configuredSsl;
 
             using var client = new SmtpClient(smtpHost, smtpPort)
             {
                 Credentials = new NetworkCredential(smtpUser, smtpPass),
-                EnableSsl = true
+                EnableSsl = enableSsl
             };
 
             var mail = new MailMessage

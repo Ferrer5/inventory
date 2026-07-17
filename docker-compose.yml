@@ -1,0 +1,105 @@
+services:
+  inventoryweb-mysql:
+    image: mysql:8.4
+    container_name: inventoryweb-mysql
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - inventoryweb-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    expose:
+      - "3306"
+    networks:
+      - inventoryweb-network
+
+  inventoryweb-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: inventoryweb-app:latest
+    container_name: inventoryweb-app
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8084/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    expose:
+      - "8084"
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
+      APP_PORT: ${APP_PORT}
+      PROJECT_DIR: ${PROJECT_DIR}
+      RUNTIME_CONFIG_DIR: /app/runtime
+      DB_HOST: inventoryweb-mysql
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT}
+      SMTP_SSL: ${SMTP_SSL}
+      SMTP_USERNAME: ${SMTP_USERNAME}
+      SMTP_PASSWORD: ${SMTP_PASSWORD}
+      SYSTEM_PASSWORD: ${SYSTEM_PASSWORD}
+      RECOVERY_EMAIL: ${RECOVERY_EMAIL}
+      PASSWORD_VERSION: ${PASSWORD_VERSION:-1}
+    volumes:
+      - ${PROJECT_DIR}/runtime:/app/runtime
+    depends_on:
+      inventoryweb-mysql:
+        condition: service_healthy
+    networks:
+      - inventoryweb-network
+
+  inventoryweb-nginx:
+    image: nginx:alpine
+    container_name: inventoryweb-nginx
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    ports:
+      - "${APP_PORT}:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    depends_on:
+      inventoryweb-app:
+        condition: service_healthy
+    networks:
+      - inventoryweb-network
+
+volumes:
+  inventoryweb-mysql-data:
+
+networks:
+  inventoryweb-network:
+    name: inventoryweb-network
+    driver: bridge
