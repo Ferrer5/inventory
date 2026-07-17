@@ -1,6 +1,7 @@
 using inventoryweb.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.HttpOverrides;
+using MySqlConnector;
 using inventoryweb.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -32,6 +33,12 @@ if (!string.IsNullOrWhiteSpace(dbHost))
 if (string.IsNullOrWhiteSpace(connectionString))
     throw new InvalidOperationException("Database connection is not configured.");
 
+var connectionStringBuilder = new MySqlConnectionStringBuilder(connectionString)
+{
+    AllowPublicKeyRetrieval = true
+};
+connectionString = connectionStringBuilder.ConnectionString;
+
 builder.Configuration["ConnectionStrings:DefaultConnection"] = connectionString;
 
 static void MapEnvironmentSetting(IConfiguration configuration, string environmentKey, string configurationKey)
@@ -57,7 +64,7 @@ builder.Services.AddControllersWithViews().AddJsonOptions(options =>
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseMySql(
         connectionString,
-        ServerVersion.AutoDetect(connectionString)
+        new MySqlServerVersion(new Version(8, 4, 0))
     ));
 
 builder.Services.AddControllers();
