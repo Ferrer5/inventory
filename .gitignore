@@ -6,6 +6,9 @@
 # dotenv files
 .env
 
+# Persistent runtime configuration (mounted into the app container)
+runtime/
+
 # User-specific files
 *.rsuser
 *.suo

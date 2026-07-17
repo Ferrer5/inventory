@@ -7,11 +7,15 @@ namespace inventoryweb.Controllers
     public class DashboardController : Controller
     {
         private readonly string _connectionString;
+        private readonly ILogger<DashboardController> _logger;
 
-        public DashboardController(IConfiguration configuration)
+        public DashboardController(
+            IConfiguration configuration,
+            ILogger<DashboardController> logger)
         {
             _connectionString = configuration.GetConnectionString("DefaultConnection")
                 ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+            _logger = logger;
         }
 
         public IActionResult Index() => View();
@@ -59,62 +63,83 @@ public IActionResult GetActivityLog()
         // ─────────────────────────────
         // STATS
         // ─────────────────────────────
+        [HttpGet]
         public IActionResult GetStats()
         {
             using var conn = new MySqlConnection(_connectionString);
             conn.Open();
 
-            int total = 0, operational = 0, nonOperational = 0, defectsToday = 0;
-
-            string dynamicSql;
-
+            var tableNames = new List<string>();
             using (var cmd = new MySqlCommand(@"
-                SELECT GROUP_CONCAT(CONCAT('(SELECT COUNT(*) FROM `', type, '`)') SEPARATOR ' + ')
-                FROM type_peri WHERE type IS NOT NULL;
-            ", conn))
+                SELECT DISTINCT tp.type
+                FROM type_peri tp
+                INNER JOIN information_schema.tables t
+                    ON t.table_schema = DATABASE()
+                   AND t.table_name = tp.type
+                   AND t.table_type = 'BASE TABLE'
+                INNER JOIN information_schema.columns c
+                    ON c.table_schema = t.table_schema
+                   AND c.table_name = t.table_name
+                   AND c.column_name = 'status_id'
+                WHERE tp.type IS NOT NULL
+                  AND tp.type <> ''
+                ORDER BY tp.type", conn))
+            using (var reader = cmd.ExecuteReader())
             {
-                var result = cmd.ExecuteScalar()?.ToString();
-                dynamicSql = string.IsNullOrEmpty(result) ? "SELECT 0" : $"SELECT {result}";
+                while (reader.Read())
+                {
+                    var tableName = reader["type"].ToString();
+                    if (!string.IsNullOrWhiteSpace(tableName)
+                        && tableName.Length <= 64
+                        && System.Text.RegularExpressions.Regex.IsMatch(tableName, @"^[a-zA-Z0-9_]+$"))
+                    {
+                        tableNames.Add(tableName);
+                    }
+                }
             }
 
-            using (var cmd = new MySqlCommand(dynamicSql, conn))
-                total = Convert.ToInt32(cmd.ExecuteScalar());
-
-            using (var cmd = new MySqlCommand(@"
-                SELECT GROUP_CONCAT(CONCAT('(SELECT COUNT(*) FROM `', type, '` WHERE status_id = 1)') SEPARATOR ' + ')
-                FROM type_peri WHERE type IS NOT NULL;
-            ", conn))
+            int total = 0, operational = 0, nonOperational = 0;
+            foreach (var tableName in tableNames)
             {
-                var result = cmd.ExecuteScalar()?.ToString();
-                dynamicSql = string.IsNullOrEmpty(result) ? "SELECT 0" : $"SELECT {result}";
+                try
+                {
+                    using var cmd = new MySqlCommand($@"
+                        SELECT
+                            COUNT(*) AS total,
+                            COALESCE(SUM(CASE WHEN status_id = 1 THEN 1 ELSE 0 END), 0) AS operational,
+                            COALESCE(SUM(CASE WHEN status_id = 2 THEN 1 ELSE 0 END), 0) AS non_operational
+                        FROM `{tableName}`", conn);
+                    using var reader = cmd.ExecuteReader();
+
+                    if (reader.Read())
+                    {
+                        total += Convert.ToInt32(reader["total"]);
+                        operational += Convert.ToInt32(reader["operational"]);
+                        nonOperational += Convert.ToInt32(reader["non_operational"]);
+                    }
+                }
+                catch (MySqlException ex)
+                {
+                    // A category can be removed while this request is running.
+                    // Keep the remaining dashboard totals available in that case.
+                    _logger.LogWarning(ex, "Skipping inventory table {TableName} while calculating dashboard statistics.", tableName);
+                }
             }
 
-            using (var cmd = new MySqlCommand(dynamicSql, conn))
-                operational = Convert.ToInt32(cmd.ExecuteScalar());
-
-            using (var cmd = new MySqlCommand(@"
-                SELECT GROUP_CONCAT(CONCAT('(SELECT COUNT(*) FROM `', type, '` WHERE status_id = 2)') SEPARATOR ' + ')
-                FROM type_peri WHERE type IS NOT NULL;
-            ", conn))
+            var defectsToday = 0;
+            try
             {
-                var result = cmd.ExecuteScalar()?.ToString();
-                dynamicSql = string.IsNullOrEmpty(result) ? "SELECT 0" : $"SELECT {result}";
-            }
-
-            using (var cmd = new MySqlCommand(dynamicSql, conn))
-                nonOperational = Convert.ToInt32(cmd.ExecuteScalar());
-
-            using (var cmd = new MySqlCommand(@"
-                SELECT GROUP_CONCAT(CONCAT('(SELECT COUNT(*) FROM `', type, '` WHERE status_id = 3)') SEPARATOR ' + ')
-                FROM type_peri WHERE type IS NOT NULL;
-            ", conn))
-            {
-                var result = cmd.ExecuteScalar()?.ToString();
-                dynamicSql = string.IsNullOrEmpty(result) ? "SELECT 0" : $"SELECT {result}";
-            }
-
-            using (var cmd = new MySqlCommand(dynamicSql, conn))
+                using var cmd = new MySqlCommand(@"
+                    SELECT COUNT(*)
+                    FROM defective_info
+                    WHERE `date` >= CURRENT_DATE()
+                      AND `date` < CURRENT_DATE() + INTERVAL 1 DAY", conn);
                 defectsToday = Convert.ToInt32(cmd.ExecuteScalar());
+            }
+            catch (MySqlException ex)
+            {
+                _logger.LogWarning(ex, "Unable to calculate today's defect count.");
+            }
 
             double uptime = total > 0 ? (double)operational / total * 100 : 0;
 

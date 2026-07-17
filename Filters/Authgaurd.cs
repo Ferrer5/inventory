@@ -18,7 +18,10 @@ namespace inventoryweb.Filters
 
             // Invalidate session if password was changed since login
             var config = context.HttpContext.RequestServices.GetService<IConfiguration>();
-            var currentVersion = config?["Auth:PasswordVersion"] ?? "1";
+            var currentVersion = config?["RuntimeAuth:PasswordVersion"]
+                ?? config?["PASSWORD_VERSION"]
+                ?? config?["Auth:PasswordVersion"]
+                ?? "1";
             var sessionVersion = session.GetString("PasswordVersion") ?? "1";
 
             if (sessionVersion != currentVersion)
