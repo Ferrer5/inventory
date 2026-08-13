@@ -83,22 +83,22 @@
         <div id="statcards">
           <div id="totalperipherals" class="card">
             <p>Total peripherals</p>
-            <p id="total_peripheral_value">~</p>
+            <p id="total_peripheral_value" aria-live="polite">0</p>
             <p>Inventory items</p>
           </div>
           <div id="operational" class="card">
             <p>Active</p>
-            <p id="operational_value">~</p>
+            <p id="operational_value" aria-live="polite">0</p>
             <p><span id="percentage">0%</span> utilized</p>
           </div>
           <div id="nonoperational" class="card">
             <p>Inactive</p>
-            <p id="non-operational_value">~</p>
+            <p id="non-operational_value" aria-live="polite">0</p>
             <p>Unavailable</p>
           </div>
           <div id="defect" class="card">
             <p>Defects today</p>
-            <p id="defect_value">~</p>
+            <p id="defect_value" aria-live="polite">0</p>
             <p>Needs attention</p>
           </div>
         </div>
@@ -272,7 +272,7 @@
   </div>
   <!-- END container -->
 
-  <script src="~/js/dashboard.js"></script>
+  <script src="~/js/dashboard.js" asp-append-version="true"></script>
 </body>
 
 </html>

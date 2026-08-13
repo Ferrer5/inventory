@@ -122,8 +122,17 @@ namespace inventoryweb.Controllers
 };
 
                 using var smtp = new SmtpClient();
-                await smtp.ConnectAsync("smtp.gmail.com", 587, MailKit.Security.SecureSocketOptions.StartTls);
-                await smtp.AuthenticateAsync(_config["Email:From"], _config["Email:Password"]);
+                var smtpHost = _config["Smtp:Host"] ?? "smtp.gmail.com";
+                var smtpPort = int.TryParse(_config["Smtp:Port"], out var configuredPort)
+                    ? configuredPort
+                    : 587;
+                var enableSsl = !bool.TryParse(_config["Smtp:EnableSsl"], out var configuredSsl)
+                    || configuredSsl;
+                var socketOptions = enableSsl
+                    ? MailKit.Security.SecureSocketOptions.StartTls
+                    : MailKit.Security.SecureSocketOptions.None;
+                await smtp.ConnectAsync(smtpHost, smtpPort, socketOptions);
+                await smtp.AuthenticateAsync(_config["Smtp:Username"], _config["Smtp:Password"]);
                 await smtp.SendAsync(message);
                 await smtp.DisconnectAsync(true);
 

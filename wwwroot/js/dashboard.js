@@ -66,17 +66,47 @@ async function apiPost(url, body) {
 // 1. STAT CARDS
 // ─────────────────────────────────────────────
 
+function showStatsUnavailable() {
+  [
+    'total_peripheral_value',
+    'operational_value',
+    'non-operational_value',
+    'defect_value'
+  ].forEach(id => {
+    const value = document.getElementById(id);
+    value.textContent = 'N/A';
+    value.title = 'Unable to load inventory statistics';
+  });
+
+  document.getElementById('percentage').textContent = 'N/A';
+}
+
 async function loadStats() {
   const data = await apiFetch('/Dashboard/GetStats');
-  if (!data) return;
+  if (!data) {
+    showStatsUnavailable();
+    return;
+  }
 
-  document.getElementById('total_peripheral_value').textContent = data.total;
-  document.getElementById('operational_value').textContent      = data.operational;
-  document.getElementById('non-operational_value').textContent  = data.nonOperational;
-  document.getElementById('defect_value').textContent           = data.defectsToday;
+  const stats = {
+    total: Number(data.total),
+    operational: Number(data.operational),
+    nonOperational: Number(data.nonOperational),
+    defectsToday: Number(data.defectsToday)
+  };
 
-  const uptime = data.total > 0
-    ? ((data.operational / data.total) * 100).toFixed(1)
+  if (Object.values(stats).some(value => !Number.isFinite(value))) {
+    showStatsUnavailable();
+    return;
+  }
+
+  document.getElementById('total_peripheral_value').textContent = stats.total;
+  document.getElementById('operational_value').textContent      = stats.operational;
+  document.getElementById('non-operational_value').textContent  = stats.nonOperational;
+  document.getElementById('defect_value').textContent           = stats.defectsToday;
+
+  const uptime = stats.total > 0
+    ? ((stats.operational / stats.total) * 100).toFixed(1)
     : 0;
 
   document.getElementById("percentage").textContent = uptime + "%";
@@ -591,8 +621,6 @@ function hideSkeleton() {
   }
 }
 
-let notifTimeout = null;
-
 function showNotification(title, message, duration = 3000) {
   const card = document.createElement('div');
   card.className = 'notification-card';
@@ -635,10 +663,3 @@ function repositionNotifs() {
     offset += c.offsetHeight + 10;
   });
 }
-
-document.getElementById('notification-card').addEventListener('click', () => {
-  if (notifTimeout) clearTimeout(notifTimeout);
-  const card = document.getElementById('notification-card');
-  card.classList.remove('show');
-  card.classList.add('hide');
-});
