@@ -2,10 +2,10 @@
 
 ## Project Overview
 
-S.M.A.R.T. is an institutional inventory management system designed to track, manage, and facilitate the borrowing of computer equipment and peripherals. The system serves two main user groups:
+S.M.A.R.T. is an inventory management system designed to track, manage, and facilitate the borrowing of computer equipment and peripherals. The system architecture separates concerns across two client platforms:
 
-- **Administrators**: Manage equipment inventory, handle borrow requests, control access
-- **Students**: Request equipment, check availability, manage their profile
+- **Administrators**: Web dashboard for managing equipment inventory, handling borrow requests, controlling access
+- **Students**: Mobile app for requesting equipment, checking availability, managing their profile
 
 The application supports complex equipment catalogs where individual items can be organized into:
 - **Units** (PC-Sets): Composite groupings that combine multiple equipment types (system unit, monitor, keyboard, mouse, etc.)
@@ -41,7 +41,7 @@ Equipment tracking includes location (building/room), status, origin/source, and
 - **Import/Export**: Bulk CSV import of equipment data
 - **Statistics**: Real-time inventory statistics by status and source
 
-### Student Portal
+### Student App
 - **Account management**: Self-registration with student ID, email, phone, year/section
 - **Profile management**: Update personal information
 - **Borrowing history**: View current and past borrow requests
@@ -60,10 +60,17 @@ Equipment tracking includes location (building/room), status, origin/source, and
 - **Email**: MailKit 4.16.0 + MimeKit for SMTP
 
 ### Frontend
+
+**Admin Dashboard (Web)**:
 - **Views**: ASP.NET Core Razor (`.cshtml`)
 - **Styling**: CSS (in `wwwroot/css`)
 - **Client logic**: JavaScript (in `wwwroot/js`)
 - **Libraries**: Available in `wwwroot/lib`
+
+**Student Mobile App**:
+- Separate native/cross-platform mobile application
+- Consumes REST API endpoints from backend
+- Authentication via student credentials (email + password)
 
 ### Database
 - **Engine**: MySQL 8.4
@@ -91,64 +98,69 @@ Equipment tracking includes location (building/room), status, origin/source, and
 ### High-Level System Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                        Client Browsers                           │
-│              (Admin Dashboard / Student Portal)                  │
-└────────────────────────┬────────────────────────────────────────┘
-                         │ HTTP/HTTPS (MVC + API)
-                         ▼
-┌─────────────────────────────────────────────────────────────────┐
-│              ASP.NET Core Application (Port 8084)               │
+┌─────────────────────────────────────────────────────────────────────┐
+│                       Client Applications                           │
+│  ┌──────────────────────────────┐      ┌─────────────────────────┐  │
+│  │    Admin Dashboard           │      │  Student Mobile App     │  │
+│  │    (Web Browser)             │      │  (Android)              │  │
+│  └─────────────┬────────────────┘      └──────────┬──────────────┘  │
+└────────────────┼─────────────────────────────────┼──────────────────┘
+                 │ HTTP/HTTPS                      │ HTTP/HTTPS
+                 │ (MVC Views + API)               │ (REST API)
+                 └──────────────┬──────────────────┘
+                                ▼
+┌────────────────────────────────────────────────────────────────┐
+│              ASP.NET Core Application (Port 8084)              │
 │  ┌──────────────────────────────────────────────────────────┐  │
-│  │  Controllers (API Endpoints + MVC Views)                │  │
-│  │  - LoginController (Session Auth)                       │  │
-│  │  - HomeController (Admin Dashboard)                     │  │
-│  │  - UnitController (PC-Set Management)                   │  │
-│  │  - InventoryController (Equipment Management)           │  │
-│  │  - BorrowController + BorrowActionController            │  │
-│  │  - ImportController, EditDeleteController               │  │
-│  │  - AuthController, RecordController                     │  │
-│  │  - StatisticsController, ActionController               │  │
-│  │  - DashboardController, NotifController                 │  │
+│  │  Controllers (API Endpoints + MVC Views)                 │  │
+│  │  - LoginController (Session Auth)                        │  │
+│  │  - HomeController (Admin Dashboard)                      │  │
+│  │  - UnitController (PC-Set Management)                    │  │
+│  │  - InventoryController (Equipment Management)            │  │
+│  │  - BorrowController + BorrowActionController             │  │
+│  │  - ImportController, EditDeleteController                │  │
+│  │  - AuthController, RecordController                      │  │
+│  │  - StatisticsController, ActionController                │  │
+│  │  - DashboardController, NotifController                  │  │
 │  └──────────────────────────────────────────────────────────┘  │
 │  ┌──────────────────────────────────────────────────────────┐  │
-│  │  Services                                               │  │
-│  │  - EmailService (SMTP for password resets)             │  │
-│  │  - ReservationChecker (Background task)                │  │
-│  │  - AuthGuard (Action Filter for session protection)    │  │
+│  │  Services                                                │  │
+│  │  - EmailService (SMTP for password resets)               │  │
+│  │  - ReservationChecker (Background task)                  │  │
+│  │  - AuthGuard (Action Filter for session protection)      │  │
 │  └──────────────────────────────────────────────────────────┘  │
 │  ┌──────────────────────────────────────────────────────────┐  │
-│  │  Data Layer                                             │  │
-│  │  - AppDbContext (Entity Framework)                      │  │
-│  │  - Raw SQL queries for dynamic type operations         │  │
+│  │  Data Layer                                              │  │
+│  │  - AppDbContext (Entity Framework)                       │  │
+│  │  - Raw SQL queries for dynamic type operations           │  │
 │  └──────────────────────────────────────────────────────────┘  │
-└────────────────────────────┬────────────────────────────────────┘
-                         │ MySQL Protocol (Port 3306)
-                         ▼
-┌─────────────────────────────────────────────────────────────────┐
-│           MySQL Database (inventorywebdb)                        │
+└────────────────────────────┬───────────────────────────────────┘
+                             │ MySQL Protocol (Port 3306)
+                             ▼
+┌────────────────────────────────────────────────────────────────┐
+│           MySQL Database (inventorywebdb)                      │
 │  ┌──────────────────────────────────────────────────────────┐  │
-│  │  Reference/Config Tables                                │  │
-│  │  - type_peri (Equipment categories)                     │  │
-│  │  - status (Equipment conditions)                        │  │
-│  │  - bstatus (Borrow request statuses)                   │  │
-│  │  - from (Equipment sources)                             │  │
-│  │  - building, room, loc (Locations)                     │  │
-│  └──────────────────────────────────────────────────────────┘  │
-│  ┌──────────────────────────────────────────────────────────┐  │
-│  │  Inventory Tables                                       │  │
-│  │  - avr, hdmi, keyboard, monitor, mouse                  │  │
-│  │  - sysunit, lan, powercord, powercordcpu                │  │
-│  │  - units (PC-Sets)                                      │  │
-│  │  - u{type} (Mapping tables for unit slots)             │  │
+│  │  Reference/Config Tables                                 │  │
+│  │  - type_peri (Equipment categories)                      │  │
+│  │  - status (Equipment conditions)                         │  │
+│  │  - bstatus (Borrow request statuses)                     │  │
+│  │  - from (Equipment sources)                              │  │
+│  │  - building, room, loc (Locations)                       │  │
 │  └──────────────────────────────────────────────────────────┘  │
 │  ┌──────────────────────────────────────────────────────────┐  │
-│  │  Borrowing & User Tables                                │  │
-│  │  - borrow (Borrow requests)                             │  │
-│  │  - borrowlist (Available equipment inventory)           │  │
-│  │  - record, recorditem (Audit trail)                     │  │
-│  │  - studentinfo, accounts (User accounts)                │  │
-│  │  - notifications, activity_log                          │  │
+│  │  Inventory Tables                                        │  │
+│  │  - avr, hdmi, keyboard, monitor, mouse                   │  │
+│  │  - sysunit, lan, powercord, powercordcpu                 │  │
+│  │  - units (PC-Sets)                                       │  │
+│  │  - u{type} (Mapping tables for unit slots)               │  │
+│  └──────────────────────────────────────────────────────────┘  │
+│  ┌──────────────────────────────────────────────────────────┐  │
+│  │  Borrowing & User Tables                                 │  │
+│  │  - borrow (Borrow requests)                              │  │
+│  │  - borrowlist (Available equipment inventory)            │  │
+│  │  - record, recorditem (Audit trail)                      │  │
+│  │  - studentinfo, accounts (User accounts)                 │  │
+│  │  - notifications, activity_log                           │  │
 │  └──────────────────────────────────────────────────────────┘  │
 └─────────────────────────────────────────────────────────────────┘
 ```
@@ -643,238 +655,6 @@ Student ──→ Accounts
 4. **Mapping Table Cleanup**: Deleting equipment also removes related mapping entries automatically via foreign key constraints.
 
 5. **Slot Columns on Units**: If all items are removed from a unit slot, the corresponding `{type}_id` column should be NULL. This is handled in code via `ActionController` and `UnitController`.
-
----
-
-## Docker / Deployment
-
-### Docker Architecture
-
-The application uses Docker Compose to orchestrate two services:
-
-#### Service 1: MySQL Database
-- **Image**: `mysql:8.4`
-- **Container Name**: `inventoryweb-mysql`
-- **Port**: 3306 (exposed to network only, not host)
-- **Volume**: `inventoryweb-mysql-data` (persistent database storage)
-- **Network**: `inventoryweb-network`
-- **Health Check**: MySQL ping every 10 seconds
-- **Auto-Restart**: Unless stopped
-- **Log Management**: JSON logs, max 10MB per file, 5 files retained
-
-#### Service 2: ASP.NET Core Application
-- **Image**: `inventoryweb-app:latest` (built from Dockerfile)
-- **Container Name**: `inventoryweb-app`
-- **Port**: 8084 (exposed to network)
-- **Network**: `inventoryweb-network` (can reach MySQL at `inventoryweb-mysql:3306`)
-- **Volume**: `inventoryweb-runtime` (persistent runtime configuration)
-- **Environment Variables**: Set via `.env` file
-- **Health Check**: HTTP GET `http://localhost:8084/` every 30 seconds
-- **Auto-Restart**: Unless stopped
-- **Startup**: Waits for MySQL health check to pass
-
-### Docker Build Process
-
-The `Dockerfile` uses a multi-stage build:
-
-```dockerfile
-# Stage 1: Build
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
-WORKDIR /src
-COPY inventoryweb.csproj ./
-RUN dotnet restore
-COPY . .
-RUN dotnet publish -c Release -o /app/publish
-
-# Stage 2: Runtime
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
-RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
-WORKDIR /app
-COPY --from=build /app/publish ./
-RUN mkdir -p /app/runtime
-ENV ASPNETCORE_URLS=http://+:8084
-ENV RUNTIME_CONFIG_DIR=/app/runtime
-EXPOSE 8084
-ENTRYPOINT ["dotnet", "inventoryweb.dll"]
-```
-
-**Build stages:**
-1. **Build stage**: Compiles application in Release mode
-2. **Runtime stage**: Minimal ASP.NET Core image (~200MB) with curl for health checks
-3. **Runtime directory**: Created for persistent auth settings
-
-### Docker Compose Configuration
-
-Key configuration from `docker-compose.yml`:
-
-```yaml
-services:
-  inventoryweb-mysql:
-    environment:
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
-      MYSQL_DATABASE: ${DB_NAME}
-      MYSQL_USER: ${DB_USER}
-      MYSQL_PASSWORD: ${DB_PASSWORD}
-    volumes:
-      - inventoryweb-mysql-data:/var/lib/mysql
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  inventoryweb-app:
-    depends_on:
-      inventoryweb-mysql:
-        condition: service_healthy
-    environment:
-      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
-      APP_PORT: ${APP_PORT}
-      DB_HOST: inventoryweb-mysql
-      DB_PORT: 3306
-      DB_NAME: ${DB_NAME}
-      DB_USER: ${DB_USER}
-      DB_PASSWORD: ${DB_PASSWORD}
-    volumes:
-      - inventoryweb-runtime:/app/runtime
-
-volumes:
-  inventoryweb-mysql-data:
-  inventoryweb-runtime:
-
-networks:
-  inventoryweb-network:
-```
-
-### Environment File (`.env`)
-
-Create `.env` file in project root:
-
-```env
-# Database
-DB_HOST=inventoryweb-mysql
-DB_PORT=3306
-DB_NAME=inventorywebdb
-DB_USER=inventoryweb
-DB_PASSWORD=your_secure_password_here
-DB_ROOT_PASSWORD=root_password_here
-
-# Application
-ASPNETCORE_ENVIRONMENT=Production
-APP_PORT=8084
-
-# Admin Authentication
-SYSTEM_PASSWORD=your_admin_password_here
-PASSWORD_VERSION=1
-
-# Email/SMTP
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-SMTP_SSL=true
-SMTP_USERNAME=your-email@gmail.com
-SMTP_PASSWORD=your-app-password
-
-# Runtime
-RUNTIME_CONFIG_DIR=/app/runtime
-```
-
-### Running with Docker Compose
-
-```bash
-# Build and start services
-docker-compose up -d
-
-# Verify services are running
-docker-compose ps
-
-# View logs
-docker-compose logs -f inventoryweb-app
-docker-compose logs -f inventoryweb-mysql
-
-# Stop services
-docker-compose down
-
-# Stop and remove volumes (CAUTION: deletes database)
-docker-compose down -v
-```
-
-### First Run Setup
-
-After starting containers:
-
-```bash
-# Wait for MySQL to be ready (~30 seconds)
-# Then run database initialization if schema doesn't exist
-docker-compose exec inventoryweb-mysql mysql -u root -p$DB_ROOT_PASSWORD < database-setup.sql
-```
-
-### Deployment Considerations
-
-1. **Database Persistence**: `inventoryweb-mysql-data` volume persists data across container restarts
-2. **Runtime Configuration**: `inventoryweb-runtime` volume persists authentication settings for password change survival across deployments
-3. **Network Security**: Containers communicate via internal network; only expose port 8084 to reverse proxy/load balancer
-4. **SSL/TLS**: Use nginx/HAProxy reverse proxy with SSL termination (see `nginx/nginx.conf`)
-5. **Backups**: Use `backup-db.sh` script for regular database backups before major updates
-6. **Rollback**: Use `rollback.sh` script for emergency rollback to previous version
-
----
-
-## Running the Application
-
-### Development
-
-```bash
-# Restore dependencies
-dotnet restore
-
-# Build solution
-dotnet build
-
-# Run application (hot reload enabled by default)
-dotnet run
-
-# Application runs on http://localhost:5000
-# Access admin dashboard at: http://localhost:5000/Login
-# Access student portal at: http://localhost:5000/api/auth/login (API endpoint)
-```
-
-### Production (Docker)
-
-```bash
-# Create .env file with production values
-nano .env
-
-# Build and start services
-docker-compose up -d
-
-# Application runs on http://container-host:8084
-# Access through reverse proxy (nginx, HAProxy, etc.)
-```
-
-### Production Build (Without Docker)
-
-```bash
-# Build Release version
-dotnet publish -c Release -o ./publish
-
-# Run from published directory
-cd publish
-dotnet inventoryweb.dll
-
-# Set environment variables before running:
-export ASPNETCORE_ENVIRONMENT=Production
-export DB_HOST=your-db-host
-export SYSTEM_PASSWORD=your-password
-export SMTP_HOST=smtp.gmail.com
-# ... (other variables)
-```
-
-### Important Startup Notes
-
-- **Database Connection**: Must succeed before app starts. If MySQL is unreachable, application will throw `InvalidOperationException`.
-- **Runtime Config Directory**: Auto-created if doesn't exist. Requires write permissions.
-- **Background Services**: `ReservationChecker` starts automatically, runs every hour.
-- **First Access**: Default route is `/Login` (admin login). Students use API at `/api/auth/login`.
 
 ---
 
@@ -1538,7 +1318,7 @@ Unit now appears as composite PC-Set in dashboard
 ```
 STEP 1: Student submits borrow request
 ────────────────────────────────────
-Student (via API or portal) makes request:
+Student (via App) makes request:
     POST /api/borrow/request
     {
       "studentid": 2024001,
