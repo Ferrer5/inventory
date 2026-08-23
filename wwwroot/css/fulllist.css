@@ -9,13 +9,30 @@
   --select:none;
 }  
 
+#category::-webkit-scrollbar {
+  height: 4px;
+}
+
+#category::-webkit-scrollbar-track {
+  background: #353a3e;
+}
+
+#category::-webkit-scrollbar-thumb {
+  background: hsl(0, 0%, 25%);
+  border-radius: 4px;
+}
+
+#category::-webkit-scrollbar-thumb:hover {
+  background: #555;
+}
+
 body::-webkit-scrollbar {
   width: 10px;
   height:4px;
 }
 
 body::-webkit-scrollbar-track {
-  background: #f1f1f1;
+  background: #353a3e;
 }
 
 body::-webkit-scrollbar-thumb {
@@ -24,6 +41,11 @@ body::-webkit-scrollbar-thumb {
 
 body::-webkit-scrollbar-thumb:hover {
   background: #555;
+}
+
+
+*{
+  scrollbar-width: 4px;
 }
 
 
@@ -220,7 +242,7 @@ padding-left:8px;
 }
 
 .MCHleft .search-wrapper {
-  border:1px solid #000000;
+  border:1px solid #9d9d9d;
   border-radius:18px;
   margin:16px 0 16px 16px;
   height:38px;
@@ -558,6 +580,7 @@ padding-left:8px;
   font-size:12px;
   color:#969696;
   cursor:pointer;
+  overflow-x:auto;
 }
 
 #table th {

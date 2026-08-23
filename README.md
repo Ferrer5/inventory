@@ -44,7 +44,6 @@ Equipment tracking includes location (building/room), status, origin/source, and
 ### Student App
 - **Account management**: Self-registration with student ID, email, phone, year/section
 - **Profile management**: Update personal information
-- **Borrowing history**: View current and past borrow requests
 - **Equipment discovery**: Browse available equipment and make requests
 
 ---

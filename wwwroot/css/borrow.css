@@ -15,7 +15,7 @@ body::-webkit-scrollbar {
 }
 
 body::-webkit-scrollbar-track {
-  background: #f1f1f1;
+  background: #353a3e;
 }
 
 body::-webkit-scrollbar-thumb {
@@ -340,6 +340,7 @@ body {
   border-bottom: 1px solid #E5E7EB;
   white-space: nowrap;
   color: #333;
+  text-align:center;
 }
 
 .borrow-table tr:last-child td {
