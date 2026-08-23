@@ -63,6 +63,7 @@ services:
       SYSTEM_PASSWORD: ${SYSTEM_PASSWORD}
       RECOVERY_EMAIL: ${RECOVERY_EMAIL}
       PASSWORD_VERSION: ${PASSWORD_VERSION:-1}
+      AI_API_KEY: ${AI_API_KEY:-}
     volumes:
       - ${PROJECT_DIR}/runtime:/app/runtime
     depends_on:
